@@ -11,7 +11,7 @@ import { withTempDir } from '../helpers/mcp-fixture.ts';
 // B10: get_skill_rules serving an installed paid copy put its watermark above the one written at
 // install, so an answer could carry two license ids. One line now: the current license's.
 const LINE =
-  /^<!-- Fredo QA Skills Provenance: License=[^;]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/;
+  /^<!-- Fredo QA Skills Provenance: License=[^;]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/u;
 
 function write(dir: string, files: Record<string, string>): void {
   for (const [rel, text] of Object.entries(files)) {
@@ -52,7 +52,7 @@ describe('skills › skill-rules-watermark', () => {
       const now = signedLicense({ tier: 'pro', license_id: 'LIC-2026-000002' });
       const [first, blank, ...body] = rules(now, dir, 'qa-security').split('\n');
       assert.match(first, LINE);
-      assert.match(first, /License=LIC-2026-000002;/);
+      assert.match(first, /License=LIC-2026-000002;/u);
       assert.equal(blank, '');
       assert.equal(body.join('\n'), '# rules\n', 'no second watermark, no other license id');
     });

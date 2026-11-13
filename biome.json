@@ -37,7 +37,8 @@
       "performance": {
         "noAccumulatingSpread": "error",
         "noDelete": "warn",
-        "noNamespaceImport": "error"
+        "noNamespaceImport": "error",
+        "useTopLevelRegex": "error"
       },
       "security": {
         "noBlankTarget": "error",
@@ -67,7 +68,9 @@
         "useNodeAssertStrict": "error",
         "useConsistentArrowReturn": "error",
         "useExplicitLengthCheck": "error",
-        "useReadonlyClassProperties": "error"
+        "useReadonlyClassProperties": "error",
+        "useUnicodeRegex": "error",
+        "useNamedCaptureGroup": "error"
       },
       "suspicious": {
         "noArrayIndexKey": "warn",
@@ -119,6 +122,16 @@
           },
           "style": {
             "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "useTopLevelRegex": "off"
           }
         }
       }

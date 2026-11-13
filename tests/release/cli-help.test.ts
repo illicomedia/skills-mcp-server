@@ -76,12 +76,12 @@ describe('release › cli-help', () => {
     ]) {
       assert.ok(RELEASE_HELP.includes(flag), flag);
     }
-    assert.match(RELEASE_HELP, /^Usage: pnpm release/);
-    assert.match(RELEASE_HELP, /patch\|minor\|major/);
-    assert.match(RELEASE_HELP, /2FA/);
-    assert.match(RELEASE_HELP, /never publishes/);
-    assert.match(RELEASE_HELP, /docs\/operations\/release-runbook\.md/);
-    assert.match(RELEASE_HELP, /Emergency rollback/);
+    assert.match(RELEASE_HELP, /^Usage: pnpm release/u);
+    assert.match(RELEASE_HELP, /patch\|minor\|major/u);
+    assert.match(RELEASE_HELP, /2FA/u);
+    assert.match(RELEASE_HELP, /never publishes/u);
+    assert.match(RELEASE_HELP, /docs\/operations\/release-runbook\.md/u);
+    assert.match(RELEASE_HELP, /Emergency rollback/u);
     const order = ['1.', '2.', '3.', '4.', '5.'].map((step) => RELEASE_HELP.indexOf(`\n  ${step}`));
     assert.deepEqual(
       [...order].sort((a, b) => a - b),
@@ -101,7 +101,7 @@ describe('release › cli-help', () => {
     ]) {
       assert.ok(SETTINGS_HELP.includes(text), text);
     }
-    assert.match(SETTINGS_HELP, /^Usage: node scripts\/github-settings\.mjs --check/);
+    assert.match(SETTINGS_HELP, /^Usage: node scripts\/github-settings\.mjs --check/u);
   });
 
   test('every help text fits a terminal and holds no secret-looking value', () => {
@@ -110,26 +110,26 @@ describe('release › cli-help', () => {
       for (const line of help.split('\n')) {
         assert.ok(line.length <= 100, `${line.length}: ${line}`);
       }
-      assert.doesNotMatch(help, /gh[pousr]_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}/);
+      assert.doesNotMatch(help, /gh[pousr]_[A-Za-z0-9]{20,}|npm_[A-Za-z0-9]{20,}/u);
     }
   });
 
   for (const [name, args, usage] of [
-    ['release.mjs', ['--help'], /^Usage: pnpm release/],
-    ['release.mjs', ['-h'], /^Usage: pnpm release/],
-    ['release.mjs', ['--promote', '9.9.9', '--yes', '--help'], /^Usage: pnpm release/],
-    ['release.mjs', ['--deprecate', '1.0.0', '--message', 'x', '-h'], /^Usage: pnpm release/],
-    ['release.mjs', ['--no-such-flag', '--help'], /^Usage: pnpm release/],
-    ['github-settings.mjs', ['--help'], /^Usage: node scripts\/github-settings\.mjs --check/],
+    ['release.mjs', ['--help'], /^Usage: pnpm release/u],
+    ['release.mjs', ['-h'], /^Usage: pnpm release/u],
+    ['release.mjs', ['--promote', '9.9.9', '--yes', '--help'], /^Usage: pnpm release/u],
+    ['release.mjs', ['--deprecate', '1.0.0', '--message', 'x', '-h'], /^Usage: pnpm release/u],
+    ['release.mjs', ['--no-such-flag', '--help'], /^Usage: pnpm release/u],
+    ['github-settings.mjs', ['--help'], /^Usage: node scripts\/github-settings\.mjs --check/u],
     [
       'github-settings.mjs',
       ['--apply', '--yes', '-h'],
-      /^Usage: node scripts\/github-settings\.mjs --check/,
+      /^Usage: node scripts\/github-settings\.mjs --check/u,
     ],
-    ['check-clean.mjs', ['--help'], /^Usage: pnpm run check:clean/],
-    ['check-clean.mjs', ['-h'], /^Usage: pnpm run check:clean/],
-    ['run-coverage.mjs', ['--help'], /^Usage: pnpm run test:coverage/],
-    ['run-coverage.mjs', ['-h'], /^Usage: pnpm run test:coverage/],
+    ['check-clean.mjs', ['--help'], /^Usage: pnpm run check:clean/u],
+    ['check-clean.mjs', ['-h'], /^Usage: pnpm run check:clean/u],
+    ['run-coverage.mjs', ['--help'], /^Usage: pnpm run test:coverage/u],
+    ['run-coverage.mjs', ['-h'], /^Usage: pnpm run test:coverage/u],
   ] as const) {
     test(`${name} ${args.join(' ')}: prints its help, exits 0, does nothing else`, () => {
       const result = run(process.execPath, [script(name), ...args]);
@@ -146,8 +146,8 @@ describe('release › cli-help', () => {
     for (const flag of ['--help', '-h']) {
       const result = run('bash', [script('github-audit.sh'), flag]);
       assert.equal(result.status, 0, result.stderr);
-      assert.match(result.stdout, /^Usage: .*github-audit\.sh \[owner\/repo\]/);
-      assert.match(result.stdout, /~\/\.config\/gh-setup\/token/);
+      assert.match(result.stdout, /^Usage: .*github-audit\.sh \[owner\/repo\]/u);
+      assert.match(result.stdout, /~\/\.config\/gh-setup\/token/u);
       assert.equal(result.stderr, '');
     }
   });
@@ -156,7 +156,7 @@ describe('release › cli-help', () => {
     for (const name of ['release.mjs', 'github-settings.mjs']) {
       const result = run(process.execPath, [script(name), '--no-such-flag']);
       assert.equal(result.status, 1);
-      assert.match(result.stderr, /--help/);
+      assert.match(result.stderr, /--help/u);
       assert.equal(result.stdout, '');
     }
   });

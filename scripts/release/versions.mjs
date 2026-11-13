@@ -2,13 +2,19 @@
 // SPDX-License-Identifier: MIT
 
 /** Version numbers and tags: comparison, bumps, tarball and tag names. */
-export const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 
-export const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const SCOPE_PREFIX = /^@/u;
+/** x.y.z, or a release candidate x.y.z-<preid>.<n>. */
+const VERSION_PARTS =
+  /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-(?<preid>[a-z]+)\.(?<candidate>\d+))?$/u;
+const TAG_REF_PREFIX = /^refs\/tags\//u;
+export const EXACT_VERSION = /^\d+\.\d+\.\d+$/u;
+
+export const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
 export const BUMPS = ['patch', 'minor', 'major', 'prerelease', 'release'];
 
-export const PREID = /^[a-z]+$/;
+export const PREID = /^[a-z]+$/u;
 
 /** True when `version` (x.y.z, optionally with a pre-release) is at least `minimum` (x.y.z). */
 export function versionAtLeast(version, minimum) {
@@ -24,7 +30,7 @@ export function versionAtLeast(version, minimum) {
 
 /** The file name `pnpm pack` / `npm pack` gives a package: @scope/name 1.2.3 -> scope-name-1.2.3.tgz */
 export function tarballFileName(name, version) {
-  return `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
+  return `${name.replace(SCOPE_PREFIX, '').replace('/', '-')}-${version}.tgz`;
 }
 
 /** The GitHub step outputs the release workflow needs, after checking the tag. */
@@ -39,12 +45,13 @@ export function ciTagOutputs(tag, pkg) {
  * `release` turns a candidate into its final version (3.0.0-rc.1 -> 3.0.0).
  */
 export function bumpVersion(currentVersion, type, preid = null) {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([a-z]+)\.(\d+))?$/.exec(currentVersion);
+  const match = VERSION_PARTS.exec(currentVersion);
   if (!match) {
     throw new Error(`Cannot parse semantic version: ${currentVersion}`);
   }
-  const [major, minor, patch] = match.slice(1, 4).map(Number);
-  const [candidateId, candidate] = [match[4], Number(match[5])];
+  const { groups } = match;
+  const [major, minor, patch] = [groups.major, groups.minor, groups.patch].map(Number);
+  const [candidateId, candidate] = [groups.preid, Number(groups.candidate)];
   if (type === 'prerelease' || type === 'release') {
     if (!candidateId) {
       throw new Error(`${currentVersion} is not a release candidate; --bump ${type} needs one.`);
@@ -73,7 +80,7 @@ export function tagForVersion(version) {
 
 /** Throws unless `tag` is exactly the tag of `version` (refs/tags/ prefix tolerated). */
 export function checkTagMatchesVersion(tag, version) {
-  const name = tag.replace(/^refs\/tags\//, '');
+  const name = tag.replace(TAG_REF_PREFIX, '');
   if (name !== tagForVersion(version)) {
     throw new Error(`Tag ${name} does not match package.json version ${version}`);
   }

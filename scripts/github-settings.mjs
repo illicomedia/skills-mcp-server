@@ -19,6 +19,11 @@ import { fileURLToPath } from 'node:url';
 import { SETTINGS_HELP, wantsHelp } from './cli-help.mjs';
 import { applySettings, checkSettings, parseSettingsArgs } from './github-settings-flow.mjs';
 
+/** A GitHub personal access token: fine-grained or classic. */
+const TOKEN_SHAPE = /^(?:github_pat_|ghp_)\w+$/u;
+/** A yes, in English or French. */
+const YES = /^(?:y|yes|o|oui)$/iu;
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const COLOR = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
 const say = (code, symbol) => (msg) =>
@@ -52,13 +57,13 @@ function readToken(file, repo) {
       throw new Error(`${file} is readable by other users: chmod 600 it first.`);
     }
     const token = readFileSync(file, 'utf8').trim();
-    if (!/^(github_pat_|ghp_)\w+$/.test(token)) {
+    if (!TOKEN_SHAPE.test(token)) {
       throw new Error(`${file} does not hold a GitHub token.`);
     }
     return token;
   }
   const envToken = (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '').trim();
-  if (envToken && /^(github_pat_|ghp_)\w+$/.test(envToken)) {
+  if (envToken && TOKEN_SHAPE.test(envToken)) {
     return envToken;
   }
   printTokenGuidance(`No token found at ${file} or in GH_TOKEN / GITHUB_TOKEN.`, repo);
@@ -86,7 +91,7 @@ function apiWith(token) {
 async function confirm(question) {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
-    return /^(y|yes|o|oui)$/i.test((await rl.question(`[github] ? ${question} [y/N] `)).trim());
+    return YES.test((await rl.question(`[github] ? ${question} [y/N] `)).trim());
   } finally {
     rl.close();
   }

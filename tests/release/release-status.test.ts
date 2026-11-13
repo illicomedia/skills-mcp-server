@@ -9,7 +9,7 @@ import { status } from '../../scripts/release/status.mjs';
 describe('release › release-status', () => {
   const PKG = { name: '@illicomedia/skills-mcp-server', version: '3.2.0' };
   const READ_ONLY =
-    /^(git (rev-parse|status --porcelain|tag --list|rev-list --count|log)( |$)|npm view )/;
+    /^(?:git (?:rev-parse|status --porcelain|tag --list|rev-list --count|log)(?: |$)|npm view )/u;
 
   interface World {
     changelog: string;
@@ -78,7 +78,7 @@ describe('release › release-status', () => {
     }
     assert.equal(parseReleaseArgs(['--bump', 'patch']).action, 'prepare');
     assert.equal(parseReleaseArgs(['--bump', 'minor', '--dry-run']).action, 'prepare');
-    assert.throws(() => parseReleaseArgs(['--preid', 'rc']), /--preid only applies with --bump/);
+    assert.throws(() => parseReleaseArgs(['--preid', 'rc']), /--preid only applies with --bump/u);
     assert.deepEqual(parseReleaseArgs(['--undeprecate', '3.1.0', '--dry-run']), {
       action: 'undeprecate',
       dryRun: true,
@@ -86,26 +86,29 @@ describe('release › release-status', () => {
       version: '3.1.0',
     });
     for (const bad of [['--undeprecate'], ['--undeprecate', 'latest'], ['--undeprecate', '3.1']]) {
-      assert.throws(() => parseReleaseArgs(bad), /--undeprecate/, bad.join(' '));
+      assert.throws(() => parseReleaseArgs(bad), /--undeprecate/u, bad.join(' '));
     }
     assert.throws(
       () => parseReleaseArgs(['--undeprecate', '3.1.0', '--message', 'x']),
-      /--message/,
+      /--message/u,
     );
     // A word without dashes, a switch given a value, a value option given last: clear errors.
-    assert.throws(() => parseReleaseArgs(['patch']), /^Error: Unknown option: patch$/);
-    assert.throws(() => parseReleaseArgs(['-z']), /^Error: Unknown option: -z$/);
+    assert.throws(() => parseReleaseArgs(['patch']), /^Error: Unknown option: patch$/u);
+    assert.throws(() => parseReleaseArgs(['-z']), /^Error: Unknown option: -z$/u);
     assert.throws(
       () => parseReleaseArgs(['--bump', 'minor', 'now']),
-      /^Error: Unknown option: now$/,
+      /^Error: Unknown option: now$/u,
     );
-    assert.throws(() => parseReleaseArgs(['--yes=no']), /^Error: --yes takes no value$/);
-    assert.throws(() => parseReleaseArgs(['--dry-run=1']), /^Error: --dry-run takes no value$/);
-    assert.throws(() => parseReleaseArgs(['--bump']), /^Error: --bump expects one of patch/);
-    assert.throws(() => parseReleaseArgs(['--bump', '--dry-run']), /^Error: --bump expects one of/);
+    assert.throws(() => parseReleaseArgs(['--yes=no']), /^Error: --yes takes no value$/u);
+    assert.throws(() => parseReleaseArgs(['--dry-run=1']), /^Error: --dry-run takes no value$/u);
+    assert.throws(() => parseReleaseArgs(['--bump']), /^Error: --bump expects one of patch/u);
+    assert.throws(
+      () => parseReleaseArgs(['--bump', '--dry-run']),
+      /^Error: --bump expects one of/u,
+    );
     assert.throws(
       () => parseReleaseArgs(['--promote=']),
-      /^Error: --promote expects an exact version/,
+      /^Error: --promote expects an exact version/u,
     );
     assert.equal(parseReleaseArgs(['--bump=minor']).bump, 'minor');
   });
@@ -156,9 +159,9 @@ describe('release › release-status', () => {
       dirty: 0,
       bump: null,
     });
-    assert.match(text(), /npm latest: v3\.2\.0/);
-    assert.match(text(), /Nothing to release/);
-    assert.doesNotMatch(text(), /pnpm release --/);
+    assert.match(text(), /npm latest: v3\.2\.0/u);
+    assert.match(text(), /Nothing to release/u);
+    assert.doesNotMatch(text(), /pnpm release --/u);
   });
 
   test('status: pending commits and changelog notes: lists them and the next command', async () => {
@@ -175,23 +178,23 @@ describe('release › release-status', () => {
     assert.equal(result.dirty, 2);
     assert.equal(result.bump, 'minor');
     const out = text();
-    assert.match(out, /14 commits since v3\.2\.0/);
-    assert.match(out, /fix: change 1\b/);
-    assert.match(out, /fix: change 10\b/);
-    assert.doesNotMatch(out, /fix: change 11\b/);
-    assert.match(out, /and 4 more/);
-    assert.match(out, /4 commits not pushed/);
-    assert.match(out, /2 uncommitted files/);
-    assert.match(out, /Unreleased notes: 2 \(Added, Fixed\)/);
-    assert.match(out, /pnpm release --bump minor --dry-run/);
+    assert.match(out, /14 commits since v3\.2\.0/u);
+    assert.match(out, /fix: change 1\b/u);
+    assert.match(out, /fix: change 10\b/u);
+    assert.doesNotMatch(out, /fix: change 11\b/u);
+    assert.match(out, /and 4 more/u);
+    assert.match(out, /4 commits not pushed/u);
+    assert.match(out, /2 uncommitted files/u);
+    assert.match(out, /Unreleased notes: 2 \(Added, Fixed\)/u);
+    assert.match(out, /pnpm release --bump minor --dry-run/u);
   });
 
   test('status: commits without changelog notes: asks for notes, suggests no bump', async () => {
     const { ctx, text } = world({ sinceTag: ['docs: typo'] });
     const result = await status(ctx, PKG);
     assert.equal(result.bump, null);
-    assert.match(text(), /1 commit since v3\.2\.0/);
-    assert.match(text(), /no notes under "## Unreleased"/);
+    assert.match(text(), /1 commit since v3\.2\.0/u);
+    assert.match(text(), /no notes under "## Unreleased"/u);
   });
 
   test('status: a version waiting under "next" points to --promote', async () => {
@@ -203,8 +206,8 @@ describe('release › release-status', () => {
     });
     const result = await status(ctx, PKG);
     assert.equal(result.next, '3.2.0');
-    assert.match(text(), /npm next: +v3\.2\.0/);
-    assert.match(text(), /pnpm release --promote 3\.2\.0/);
+    assert.match(text(), /npm next: +v3\.2\.0/u);
+    assert.match(text(), /pnpm release --promote 3\.2\.0/u);
   });
 
   test('status: version of package.json not tagged or not on npm yet', async () => {
@@ -215,18 +218,18 @@ describe('release › release-status', () => {
     const result = await status(ctx, PKG);
     assert.equal(result.tagged, false);
     assert.equal(result.commitsSinceTag, null);
-    assert.match(text(), /v3\.2\.0 is not tagged/);
-    assert.match(text(), /not on npm/);
+    assert.match(text(), /v3\.2\.0 is not tagged/u);
+    assert.match(text(), /not on npm/u);
   });
 
   test('status: npm unreachable or package unknown: reported, never thrown', async () => {
     const offline = world({ npm: new Error('ENOTFOUND registry.npmjs.org') });
     assert.equal((await status(offline.ctx, PKG)).latest, null);
-    assert.match(offline.text(), /npm registry not reachable/);
+    assert.match(offline.text(), /npm registry not reachable/u);
 
     const unknown = world({ npm: new Error('npm error code E404') });
     assert.equal((await status(unknown.ctx, PKG)).latest, null);
-    assert.match(unknown.text(), /never published/);
+    assert.match(unknown.text(), /never published/u);
   });
 
   test('status: notes without any heading still count, as a patch', async () => {
@@ -234,8 +237,8 @@ describe('release › release-status', () => {
       changelog: '# Changelog\n\n## Unreleased\n\n- loose\n\n## 3.2.0 - x\n',
     });
     assert.equal((await status(ctx, PKG)).bump, 'patch');
-    assert.match(text(), /Unreleased notes: 1 in CHANGELOG\.md/);
-    assert.match(text(), /pnpm release --bump patch --dry-run/);
+    assert.match(text(), /Unreleased notes: 1 in CHANGELOG\.md/u);
+    assert.match(text(), /pnpm release --bump patch --dry-run/u);
   });
 
   test('status: published versions without a "latest" tag show none', async () => {
@@ -243,13 +246,13 @@ describe('release › release-status', () => {
     const result = await status(ctx, PKG);
     assert.equal(result.latest, null);
     assert.equal(result.next, null);
-    assert.match(text(), /npm latest: none/);
+    assert.match(text(), /npm latest: none/u);
   });
 
   test('status: another branch is named', async () => {
     const { ctx, text } = world({ branch: 'feature/x' });
     await status(ctx, PKG);
-    assert.match(text(), /On branch feature\/x \(releases are cut from main\)/);
+    assert.match(text(), /On branch feature\/x \(releases are cut from main\)/u);
   });
 
   test('status: runs read-only commands only, writes nothing, asks nothing', async () => {

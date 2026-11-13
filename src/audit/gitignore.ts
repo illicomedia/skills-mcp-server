@@ -1,5 +1,13 @@
 import type { AuditContext } from './types.js';
 
+const GLOB_CHARS = /[*?]/u;
+const BYTE_ORDER_MARK = /^\uFEFF/u;
+const TRAILING_CR = /\r$/u;
+/** Trailing spaces, unless the last one is escaped (gitignore rule). */
+const UNESCAPED_TRAILING_SPACES = /(?<!\\) +$/u;
+/** A slash, a bracket or a backslash: the pattern needs the full matcher. */
+const PATH_OR_CLASS_CHARS = /[/[\\]/u;
+
 /**
  * Reading .gitignore the way git does, for the audit's "is this secret kept out of git" checks.
  * Pure logic over the file's text: the audit context does the reading.
@@ -23,7 +31,7 @@ interface GitignoreRule {
 
 /** A glob without "/", "[" or a backslash ("*" and "?" stop at "/"); plain names skip RegExp. */
 function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => boolean {
-  if (!/[*?]/.test(pattern)) {
+  if (!GLOB_CHARS.test(pattern)) {
     const wanted = ignoreCase ? pattern.toLowerCase() : pattern;
     return (name) => (ignoreCase ? name.toLowerCase() : name) === wanted;
   }
@@ -36,7 +44,7 @@ function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => bo
       if (char === '?') {
         return '[^/]';
       }
-      return char.replace(/[.+^${}()|]/g, '\\$&');
+      return char.replace(/[.+^${}()|]/gu, '\\$&');
     })
     .join('');
   const glob = new RegExp(`^${body}$`, ignoreCase ? 'i' : '');
@@ -56,11 +64,8 @@ function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => bo
 function parseRules(content: string, fromParent: boolean): GitignoreRule[] {
   const rules: GitignoreRule[] = [];
   const seen = new Set<string>();
-  for (const raw of content
-    .replace(/^\uFEFF/, '')
-    .split('\n')
-    .reverse()) {
-    const line = raw.replace(/\r$/, '').replace(/(?<!\\) +$/, '');
+  for (const raw of content.replace(BYTE_ORDER_MARK, '').split('\n').reverse()) {
+    const line = raw.replace(TRAILING_CR, '').replace(UNESCAPED_TRAILING_SPACES, '');
     if (line === '' || line.startsWith('#') || seen.has(line)) {
       continue;
     }
@@ -83,7 +88,7 @@ function parseRules(content: string, fromParent: boolean): GitignoreRule[] {
     if (pattern === '' || (anchored && fromParent)) {
       continue;
     }
-    const matches = /[/[\\]/.test(pattern) ? null : nameMatcher(pattern, negated);
+    const matches = PATH_OR_CLASS_CHARS.test(pattern) ? null : nameMatcher(pattern, negated);
     rules.push({ negated, anchored, folderOnly, matches });
   }
   return rules;

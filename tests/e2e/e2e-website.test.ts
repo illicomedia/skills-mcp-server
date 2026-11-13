@@ -109,7 +109,7 @@ describe('e2e › e2e-website', () => {
       assert.strictEqual(initResult.protocolVersion, '2024-11-05');
       assert.strictEqual(initResult.serverInfo.name, '@illicomedia/skills-mcp-server');
       assert.strictEqual(initResult.serverInfo.version, SERVER_VERSION);
-      assert.match(SERVER_VERSION, /^\d+\.\d+\.\d+$/);
+      assert.match(SERVER_VERSION, /^\d+\.\d+\.\d+$/u);
 
       // Send initialized notification
       client.sendNotification('notifications/initialized', {});
@@ -185,13 +185,13 @@ describe('e2e › e2e-website', () => {
         });
         assert.strictEqual(syncRes.error, undefined);
         const syncText = (syncRes.result as { content: Array<{ text: string }> }).content[0].text;
-        assert.match(syncText, /# Fredo QA Skills Workspace Sync/);
-        assert.match(syncText, /Active Plan: \*\*FREE\*\*/);
-        assert.match(syncText, /qa-javascript-typescript/);
-        assert.match(syncText, /qa-core/);
-        assert.match(syncText, /dev-flow/);
-        assert.match(syncText, /qa-bash/);
-        assert.match(syncText, /qa-php/);
+        assert.match(syncText, /# Fredo QA Skills Workspace Sync/u);
+        assert.match(syncText, /Active Plan: \*\*FREE\*\*/u);
+        assert.match(syncText, /qa-javascript-typescript/u);
+        assert.match(syncText, /qa-core/u);
+        assert.match(syncText, /dev-flow/u);
+        assert.match(syncText, /qa-bash/u);
+        assert.match(syncText, /qa-php/u);
       } finally {
         fs.rmSync(sandboxDir, { recursive: true, force: true });
       }
@@ -203,8 +203,8 @@ describe('e2e › e2e-website', () => {
       });
       assert.strictEqual(rulesRes.error, undefined);
       const rulesText = (rulesRes.result as { content: Array<{ text: string }> }).content[0].text;
-      assert.match(rulesText, /qa-core/i);
-      assert.match(rulesText, /qa:starter/);
+      assert.match(rulesText, /qa-core/iu);
+      assert.match(rulesText, /qa:starter/u);
 
       // 6. Test Free Tier Access Protection on Pro Skill (qa-security)
       const secRulesRes = await client.sendRequest('tools/call', {
@@ -214,8 +214,8 @@ describe('e2e › e2e-website', () => {
       assert.strictEqual(secRulesRes.error, undefined);
       const secRulesText = (secRulesRes.result as { content: Array<{ text: string }> }).content[0]
         .text;
-      assert.match(secRulesText, /Access Restricted: qa-security/);
-      assert.match(secRulesText, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/);
+      assert.match(secRulesText, /Access Restricted: qa-security/u);
+      assert.match(secRulesText, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
       // 7. Verify License Status under Free mode
       const licStatusRes = await client.sendRequest('tools/call', {

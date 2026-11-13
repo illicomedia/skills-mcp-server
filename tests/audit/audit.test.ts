@@ -7,7 +7,7 @@ import { runComplianceAudit } from '../../dist/audit/index.js';
 import { expectCheck } from '../helpers/audit-fixture.ts';
 
 describe('audit › audit', () => {
-  const OVERCLAIMS = /\b(valid|correctly|compliant|ensures?|verified|soundness)\b/i;
+  const OVERCLAIMS = /\b(?:valid|correctly|compliant|ensures?|verified|soundness)\b/iu;
 
   function auditOf(files: Record<string, string>): ReturnType<typeof runComplianceAudit> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-audit-'));
@@ -39,7 +39,7 @@ describe('audit › audit', () => {
       assert.strictEqual(preview.requiresConfirmation, true);
       assert.strictEqual(preview.score, 0);
       assert.strictEqual(preview.totalChecks, 0);
-      assert.match(preview.message || '', /requires explicit user confirmation/i);
+      assert.match(preview.message || '', /requires explicit user confirmation/iu);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -72,8 +72,8 @@ describe('audit › audit', () => {
 
   test('Audit: the report states its scope', () => {
     const report = auditOf({});
-    assert.match(report.scope, /presence/i);
-    assert.match(report.scope, /not (executed|run)/i);
+    assert.match(report.scope, /presence/iu);
+    assert.match(report.scope, /not (?:executed|run)/iu);
   });
 
   test('Audit: report lists stack, summary.ok, and summary.attention', () => {
@@ -118,7 +118,7 @@ describe('audit › audit', () => {
     assert.equal(blockers.length, 0);
     const qaCheck = report.results.find((r) => r.category === 'quality');
     assert.equal(qaCheck?.passed, true);
-    assert.match(qaCheck?.details || '', /Rust/i);
+    assert.match(qaCheck?.details || '', /Rust/iu);
   });
 
   test('Audit: pure Go project passes without package.json or security.txt', () => {
@@ -147,7 +147,7 @@ describe('audit › audit', () => {
       '.github/workflows/ci.yml': 'name: CI\n',
     });
     const secCheck = expectCheck(report, 'SECURITY.md present', { passed: true });
-    assert.match(secCheck?.details || '', /security\.txt not required/i);
+    assert.match(secCheck?.details || '', /security\.txt not required/iu);
     assert.ok(
       !report.recommendations.some((rec) => rec.includes('security.txt')),
       'must not recommend security.txt for non-web Node packages',
@@ -188,7 +188,7 @@ describe('audit › audit', () => {
       '.github/workflows/ci.yml': 'name: CI\n',
     });
     const sec = expectCheck(report, 'security.txt present', { passed: false, severity: 'blocker' });
-    assert.match(sec.details, /web projects should also publish/i);
+    assert.match(sec.details, /web projects should also publish/iu);
   });
 
   test('Audit: non-web project without SECURITY.md warns for missing disclosure', () => {
@@ -200,7 +200,7 @@ describe('audit › audit', () => {
       '.gitignore': 'target/\n',
     });
     const sec = expectCheck(report, 'SECURITY.md present', { passed: false, severity: 'warning' });
-    assert.match(sec.details, /No SECURITY\.md found/i);
+    assert.match(sec.details, /No SECURITY\.md found/iu);
   });
 
   test('Audit: flags expired exceptions in .qa-exceptions.yaml as blocker', () => {
@@ -216,7 +216,7 @@ describe('audit › audit', () => {
       passed: false,
       severity: 'blocker',
     });
-    assert.match(excCheck?.details || '', /expired entry/i);
+    assert.match(excCheck?.details || '', /expired entry/iu);
     assert.ok(report.recommendations.some((rec) => rec.includes('expired exceptions')));
   });
 
@@ -230,7 +230,7 @@ describe('audit › audit', () => {
       '.qa-exceptions.yaml': `exceptions:\n  - id: EXC-002\n    expires_at: "${futureYear}-12-31"\n    reason: "Active temporary exception"\n`,
     });
     const excCheck = expectCheck(report, '.qa-exceptions.yaml present', { passed: true });
-    assert.match(excCheck?.details || '', /active/i);
+    assert.match(excCheck?.details || '', /active/iu);
   });
 
   test('Audit: Addition 1 - missing root LICENSE flags warning recommendation', () => {
@@ -253,7 +253,7 @@ describe('audit › audit', () => {
       passed: false,
       severity: 'warning',
     });
-    assert.match(lockCheck?.details || '', /lockfile/i);
+    assert.match(lockCheck?.details || '', /lockfile/iu);
     assert.ok(report.recommendations.some((rec) => rec.includes('lockfile')));
   });
 
@@ -290,7 +290,7 @@ describe('audit › audit', () => {
       passed: false,
       severity: 'blocker',
     });
-    assert.match(keyCheck?.details || '', /Raw private key/i);
+    assert.match(keyCheck?.details || '', /Raw private key/iu);
   });
 
   test('Audit: Java project passes with Maven/Gradle quality gates and type safety', () => {
@@ -379,10 +379,10 @@ describe('audit › audit', () => {
     });
     assert.match(
       agentsCheck?.details || '',
-      /Recommended to provide repository-level QA guidelines/i,
+      /Recommended to provide repository-level QA guidelines/iu,
     );
     assert.equal(report.status, 'needs_attention');
-    assert.match(report.prerequisites, /\d+\/\d+ met/);
+    assert.match(report.prerequisites, /\d+\/\d+ met/u);
   });
 
   test('Audit: missing AGENTS.md in human-only repository passes with advisory info and status ready', () => {
@@ -399,7 +399,7 @@ describe('audit › audit', () => {
       passed: true,
       severity: 'info',
     });
-    assert.match(agentsCheck?.details || '', /Optional for human-only workflows/i);
+    assert.match(agentsCheck?.details || '', /Optional for human-only workflows/iu);
     assert.equal(report.status, 'ready');
     assert.equal(report.score, 100);
   });
@@ -438,7 +438,7 @@ describe('audit › audit', () => {
       passed: false,
       severity: 'blocker',
     });
-    assert.match(keyCheck?.details || '', /certs\/server\.key/);
+    assert.match(keyCheck?.details || '', /certs\/server\.key/u);
   });
 
   test('Audit Robustness: alternative expiration syntax (valid_until / expiry) in .qa-exceptions.yaml flags blocker', () => {
@@ -452,7 +452,7 @@ describe('audit › audit', () => {
       passed: false,
       severity: 'blocker',
     });
-    assert.match(excCheck?.details || '', /expired entry/i);
+    assert.match(excCheck?.details || '', /expired entry/iu);
   });
 
   test('Audit Robustness: polyglot project credits secondary stack test suite', () => {
@@ -462,7 +462,7 @@ describe('audit › audit', () => {
       'Cargo.toml': '[package]\nname = "backend"\n',
     });
     const testCheck = expectCheck(report, 'automated test suite declared', { passed: true });
-    assert.match(testCheck?.details || '', /Rust test framework/i);
+    assert.match(testCheck?.details || '', /Rust test framework/iu);
   });
 
   test('Audit: Multi-Forge CI detection recognizes diverse providers', () => {
@@ -496,7 +496,7 @@ describe('audit › audit', () => {
     ];
 
     for (const files of runners) {
-      assert.match(passingCiCheck(files).details || '', /Local QA automation detected/i);
+      assert.match(passingCiCheck(files).details || '', /Local QA automation detected/iu);
     }
   });
 

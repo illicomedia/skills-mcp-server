@@ -42,7 +42,7 @@ describe('release › workflows', () => {
   /** Every workflow file, so a new one is checked by the general rules without being listed. */
   const WORKFLOW_FILES = fs
     .readdirSync(path.join(ROOT, '.github', 'workflows'))
-    .filter((name) => /\.ya?ml$/.test(name))
+    .filter((name) => /\.ya?ml$/u.test(name))
     .map((name) => `.github/workflows/${name}`)
     .sort();
   const ci = parse(read(FILES.ci)) as Workflow;
@@ -69,17 +69,17 @@ describe('release › workflows', () => {
   /** The major lines of package.json "engines", e.g. ^22.0.0 || ^24.0.0 || >=26.0.0 -> 22, 24, 26. */
   function engineLines(): number[] {
     const range = JSON.parse(read('package.json')).engines.node as string;
-    return range.split('||').map((part) => Number(/(\d+)\./.exec(part)?.[1]));
+    return range.split('||').map((part) => Number(/(?<major>\d+)\./u.exec(part)?.groups?.major));
   }
 
   test('D9: every third-party action is pinned to a full commit SHA, with its version noted', () => {
     for (const file of WORKFLOW_FILES) {
-      for (const [, ref, rest] of read(file).matchAll(/uses:\s*(\S+)(.*)$/gm)) {
+      for (const [, ref, rest] of read(file).matchAll(/uses:\s*(?<ref>\S+)(?<rest>.*)$/gmu)) {
         if (ref.startsWith('./')) {
           continue;
         }
-        assert.match(ref, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/, `${file}: ${ref}`);
-        assert.match(rest, /#\s*v\d+\.\d+\.\d+/, `${file}: ${ref} needs a "# vX.Y.Z" comment`);
+        assert.match(ref, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/u, `${file}: ${ref}`);
+        assert.match(rest, /#\s*v\d+\.\d+\.\d+/u, `${file}: ${ref} needs a "# vX.Y.Z" comment`);
       }
     }
   });
@@ -101,8 +101,9 @@ describe('release › workflows', () => {
       .map((entry) => entry.name);
     assert.deepStrictEqual(images.sort(), ['actionlint', 'zizmor']);
     for (const image of images) {
-      const from = read(`.github/${image}/Dockerfile`).match(/^FROM\s+(\S+)/m)?.[1] ?? '';
-      assert.match(from, /:[\w.-]+@sha256:[0-9a-f]{64}$/, `${image}: ${from}`);
+      const from =
+        read(`.github/${image}/Dockerfile`).match(/^FROM\s+(?<image>\S+)/mu)?.groups?.image ?? '';
+      assert.match(from, /:[\w.-]+@sha256:[0-9a-f]{64}$/u, `${image}: ${from}`);
       assert.ok(dockerDirs.includes(`/.github/${image}`), `Dependabot does not watch ${image}`);
     }
     const ecosystems = dependabot.updates.map((update) => update['package-ecosystem']);
@@ -150,9 +151,9 @@ describe('release › workflows', () => {
 
   test('D18: workflows stay thin: every run calls a tested command or a pinned tool', () => {
     const allowed = [
-      /^node scripts\/release\.mjs --[a-z-]+( |$)/,
-      /^pnpm (install --frozen-lockfile|run [a-z:]+|pack --pack-destination \w+)$/,
-      /^docker (build --quiet --tag [a-z-]+ \.github\/[a-z]+|run --rm )/,
+      /^node scripts\/release\.mjs --[a-z-]+(?: |$)/u,
+      /^pnpm (?:install --frozen-lockfile|run [a-z:]+|pack --pack-destination \w+)$/u,
+      /^docker (?:build --quiet --tag [a-z-]+ \.github\/[a-z]+|run --rm )/u,
     ];
     for (const [file, job, step] of allSteps()) {
       if (step.run) {
@@ -182,13 +183,13 @@ describe('release › workflows', () => {
         assert.ok(run.includes(flag), `${run}\nmissing ${flag}`);
       }
     }
-    assert.ok(dockerRuns.some((run) => /zizmor-pinned --offline/.test(run)));
+    assert.ok(dockerRuns.some((run) => /zizmor-pinned --offline/u.test(run)));
   });
 
   test('D1, D2, D4: npm only through staging, after the full CI of the tag', () => {
     for (const [file, job, step] of allSteps()) {
       assert.ok(
-        !/\bnpm publish\b/.test(step.run ?? ''),
+        !/\bnpm publish\b/u.test(step.run ?? ''),
         `${file}:${job} must not publish directly`,
       );
     }
@@ -251,7 +252,7 @@ describe('release › workflows', () => {
 
   test('D8: pnpm is pinned by version and hash (Corepack verifies the download)', () => {
     const { packageManager } = JSON.parse(read('package.json')) as { packageManager: string };
-    assert.match(packageManager, /^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/);
+    assert.match(packageManager, /^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/u);
   });
 
   test('dependencies: none at runtime, and no WebAssembly fallback tree in the lockfile', () => {
@@ -263,7 +264,7 @@ describe('release › workflows', () => {
     for (const name of ['tslib', '@emnapi/core', '@napi-rs/wasm-runtime', 'binding-wasm32-wasi']) {
       assert.equal(lock.includes(`${name}@`), false, `${name} is back in pnpm-lock.yaml`);
     }
-    assert.match(read('pnpm-workspace.yaml'), /ignoredOptionalDependencies:/);
+    assert.match(read('pnpm-workspace.yaml'), /ignoredOptionalDependencies:/u);
   });
 
   test('D18: CI runs every quality gate: lint, test types, dead code, duplicates, coverage, package metadata', () => {
@@ -284,8 +285,8 @@ describe('release › workflows', () => {
     const { version } = JSON.parse(read('package.json')) as { version: string };
     const changelog = read('CHANGELOG.md');
     const match = new RegExp(
-      `^## \\[?${version.replace(/\\./g, '\\.')}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`,
-      'm',
+      `^## \\[?${version.replace(/\./gu, '\\.')}\\]?\\s*-\\s*(\\d{4}-\\d{2}-\\d{2})`,
+      'mu',
     ).exec(changelog);
     assert.ok(
       match,

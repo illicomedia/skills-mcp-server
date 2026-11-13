@@ -16,7 +16,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.id, 101);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_601);
-    assert.match(res.error.message, /Method not found/i);
+    assert.match(res.error.message, /Method not found/iu);
   });
 
   test('MCP Protocol Negative: Unknown tool name returns code -32601', () => {
@@ -34,7 +34,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.id, 102);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_601);
-    assert.match(res.error.message, /Tool not found/i);
+    assert.match(res.error.message, /Tool not found/iu);
   });
 
   test('MCP Protocol Negative: Missing required parameter returns code -32602', () => {
@@ -52,7 +52,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.id, 103);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
-    assert.match(res.error.message, /Missing required parameter: 'skill_id'/i);
+    assert.match(res.error.message, /Missing required parameter: 'skill_id'/iu);
   });
 
   test('MCP Protocol Negative: Undeclared property violates additionalProperties: false with code -32602', () => {
@@ -73,7 +73,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.id, 104);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
-    assert.match(res.error.message, /does not allow additional properties/i);
+    assert.match(res.error.message, /does not allow additional properties/iu);
   });
 
   test('MCP Protocol Negative: String passed where boolean is expected returns code -32602', () => {
@@ -96,7 +96,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
-      /Invalid type for parameter 'confirm': expected boolean, received string/i,
+      /Invalid type for parameter 'confirm': expected boolean, received string/iu,
     );
   });
 
@@ -120,7 +120,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
-      /Invalid type for parameter 'confirm': expected boolean, received number/i,
+      /Invalid type for parameter 'confirm': expected boolean, received number/iu,
     );
   });
 
@@ -143,7 +143,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
-      /Invalid type for parameter 'category': expected string, received number/i,
+      /Invalid type for parameter 'category': expected string, received number/iu,
     );
   });
 
@@ -166,7 +166,7 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
-      /Invalid type for parameter 'skills': expected array, received string/i,
+      /Invalid type for parameter 'skills': expected array, received string/iu,
     );
   });
 
@@ -187,6 +187,6 @@ describe('server › protocol-negative', () => {
     assert.strictEqual(res.id, 108);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
-    assert.match(res.error.message, /all items must be strings/i);
+    assert.match(res.error.message, /all items must be strings/iu);
   });
 });

@@ -86,7 +86,7 @@ describe('skills › skill-empty', () => {
     } catch (error) {
       assert.ok(error instanceof SkillFileEmptyError);
       assert.ok(error.message.includes(path.join(dir, 'skills', 'free', 'qa-core', 'SKILL.md')));
-      assert.match(error.message, /illicomedia\.com\/qa-skills\/skills\/qa-core/);
+      assert.match(error.message, /illicomedia\.com\/qa-skills\/skills\/qa-core/u);
       assert.equal(error instanceof SkillNotInstalledError, false);
     }
   });
@@ -111,7 +111,7 @@ describe('skills › skill-empty', () => {
   });
 
   test('loadSkillContent: an unknown skill is still unknown', () => {
-    assert.throws(() => loadSkillContent('nope', project({})), /Unknown skill/);
+    assert.throws(() => loadSkillContent('nope', project({})), /Unknown skill/u);
   });
 
   test('installSkill: an empty source fails for preview and for confirm, and writes nothing', () => {
@@ -121,7 +121,7 @@ describe('skills › skill-empty', () => {
       assert.equal(res.success, false, `confirm=${confirm}`);
       assert.equal(res.requiresAuth, undefined);
       assert.deepEqual(res.installedFiles, []);
-      assert.match(res.message, /empty/);
+      assert.match(res.message, /empty/u);
       assert.equal(fs.existsSync(path.join(dir, '.agents')), false);
     }
   });
@@ -161,7 +161,7 @@ describe('skills › skill-empty', () => {
       'skills/qa-javascript-typescript/SKILL.md': '# js\n',
     });
     const res = syncWorkspaceSkills(dir, undefined, undefined, { confirm: true });
-    assert.ok(res.failed.some((r) => r.skillId === 'qa-core' && /empty/.test(r.message)));
+    assert.ok(res.failed.some((r) => r.skillId === 'qa-core' && /empty/u.test(r.message)));
     assert.ok(res.installed.some((r) => r.skillId === 'dev-flow'));
     assert.equal(
       res.skippedUnauthorized.some((r) => r.skillId === 'qa-core'),
@@ -179,7 +179,7 @@ describe('skills › skill-empty', () => {
     });
     const result = res.result as { isError?: boolean; content: { text: string }[] };
     assert.equal(result.isError, true);
-    assert.match(result.content[0].text, /empty/);
-    assert.doesNotMatch(result.content[0].text, /Provenance/);
+    assert.match(result.content[0].text, /empty/u);
+    assert.doesNotMatch(result.content[0].text, /Provenance/u);
   });
 });

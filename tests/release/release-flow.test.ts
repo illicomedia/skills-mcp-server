@@ -326,7 +326,7 @@ describe('release › release-flow', () => {
       versions: [],
       distTags: {},
     });
-    assert.throws(() => registryState(fakeWorld({ registryBroken: true }).ctx, NAME), /ETIMEDOUT/);
+    assert.throws(() => registryState(fakeWorld({ registryBroken: true }).ctx, NAME), /ETIMEDOUT/u);
   });
 
   test('prepare: gates, stamps the changelog, commits, tags and pushes atomically', async () => {
@@ -340,7 +340,7 @@ describe('release › release-flow', () => {
     );
     assert.match(
       files.get('/repo/CHANGELOG.md') as string,
-      /## Unreleased\n\n## 1\.5\.0 - 2026-11-03/,
+      /## Unreleased\n\n## 1\.5\.0 - 2026-11-03/u,
     );
     const order = [
       'pnpm run lint',
@@ -413,13 +413,13 @@ describe('release › release-flow', () => {
   test('prepare: needs changelog notes before anything else', async () => {
     const { ctx, files, calls } = fakeWorld();
     files.set('/repo/CHANGELOG.md', '# Changelog\n');
-    await assert.rejects(prepare(ctx, PKG, { bump: 'patch' }), /no notes under "## Unreleased"/);
+    await assert.rejects(prepare(ctx, PKG, { bump: 'patch' }), /no notes under "## Unreleased"/u);
     assert.strictEqual(calls.length, 0);
   });
 
   test('prepare: a failing gate restores package.json and CHANGELOG.md', async () => {
     const { ctx, calls } = fakeWorld({ failScript: 'test:coverage' });
-    await assert.rejects(prepare(ctx, PKG, { bump: 'patch' }), /test:coverage failed/);
+    await assert.rejects(prepare(ctx, PKG, { bump: 'patch' }), /test:coverage failed/u);
     assert.ok(has(calls, 'git checkout -- package.json CHANGELOG.md'));
     assert.ok(!has(calls, 'git commit'));
   });
@@ -434,7 +434,7 @@ describe('release › release-flow', () => {
     assert.ok(declined.logs.some((line) => line.includes('git push --atomic origin main v1.4.1')));
 
     const unattended = fakeWorld({ interactive: false });
-    await assert.rejects(prepare(unattended.ctx, PKG, { bump: 'patch' }), /pass --yes/);
+    await assert.rejects(prepare(unattended.ctx, PKG, { bump: 'patch' }), /pass --yes/u);
     assert.ok(!has(unattended.calls, 'git push'));
 
     const yes = fakeWorld({ interactive: false });
@@ -459,7 +459,7 @@ describe('release › release-flow', () => {
 
     const broken = fakeWorld({ smokeFails: true });
     broken.dirs.set('/ci', ['illicomedia-skills-mcp-server-1.4.0.tgz']);
-    await assert.rejects(smoke(broken.ctx, PKG, { tarballDir: '/ci' }), /server crashed/);
+    await assert.rejects(smoke(broken.ctx, PKG, { tarballDir: '/ci' }), /server crashed/u);
     assert.strictEqual(broken.removed.length, 1, 'cleans up after a failure too');
   });
 
@@ -468,10 +468,10 @@ describe('release › release-flow', () => {
     dirs.set('/r', ['illicomedia-skills-mcp-server-1.4.0.tgz', 'NOTES.md']);
     assert.strictEqual(findTarball(ctx, PKG, '/r'), '/r/illicomedia-skills-mcp-server-1.4.0.tgz');
     dirs.set('/two', ['illicomedia-skills-mcp-server-1.4.0.tgz', 'other-1.0.0.tgz']);
-    assert.throws(() => findTarball(ctx, PKG, '/two'), /found: illicomedia.*other/);
+    assert.throws(() => findTarball(ctx, PKG, '/two'), /found: illicomedia.*other/u);
     dirs.set('/old', ['illicomedia-skills-mcp-server-1.3.0.tgz']);
-    assert.throws(() => findTarball(ctx, PKG, '/old'), /Expected exactly .*1\.4\.0\.tgz/);
-    assert.throws(() => findTarball(ctx, PKG, '/empty'), /found: none/);
+    assert.throws(() => findTarball(ctx, PKG, '/old'), /Expected exactly .*1\.4\.0\.tgz/u);
+    assert.throws(() => findTarball(ctx, PKG, '/empty'), /found: none/u);
   });
 
   test('stage: stages the tarball by absolute path under next, with provenance, then explains', () => {
@@ -486,7 +486,7 @@ describe('release › release-flow', () => {
     assert.ok(!has(calls, 'npm publish'), 'never publishes directly');
     assert.match(
       summaries[0],
-      /staged, not public yet[\s\S]*npm stage approve[\s\S]*--promote 1\.4\.0/,
+      /staged, not public yet[\s\S]*npm stage approve[\s\S]*--promote 1\.4\.0/u,
     );
   });
 
@@ -499,7 +499,7 @@ describe('release › release-flow', () => {
     const old = fakeWorld({ npmVersion: '10.9.2', versions: ['1.3.0'] });
     assert.throws(
       () => stage(old.ctx, PKG, { tarballDir: 'release' }),
-      /npm 10\.9\.2 cannot stage/,
+      /npm 10\.9\.2 cannot stage/u,
     );
     assert.ok(!has(old.calls, 'npm stage'));
   });
@@ -528,7 +528,7 @@ describe('release › release-flow', () => {
     assert.strictEqual(rehearsed.devDependencies, undefined);
     assert.ok(
       calls.some((call) =>
-        /^npm stage publish \/tmp\/.*\/illicomedia-skills-mcp-server-1\.4\.0-ci\.42\.2\.tgz --tag next --access public --dry-run$/.test(
+        /^npm stage publish \/tmp\/.*\/illicomedia-skills-mcp-server-1\.4\.0-ci\.42\.2\.tgz --tag next --access public --dry-run$/u.test(
           call,
         ),
       ),
@@ -540,7 +540,7 @@ describe('release › release-flow', () => {
   test('rehearse: refuses missing notes, an old npm or a wrong tarball; local runs are labelled', () => {
     const noNotes = fakeWorld();
     noNotes.files.set('/repo/CHANGELOG.md', '## Unreleased\n');
-    assert.throws(() => rehearse(noNotes.ctx, PKG, { tarballDir: 'packed' }), /no release notes/);
+    assert.throws(() => rehearse(noNotes.ctx, PKG, { tarballDir: 'packed' }), /no release notes/u);
 
     const withNotes = (overrides: Partial<World> = {}) => {
       const world = fakeWorld(overrides);
@@ -548,9 +548,9 @@ describe('release › release-flow', () => {
       return world;
     };
     const oldNpm = withNotes({ npmVersion: '11.5.0' });
-    assert.throws(() => rehearse(oldNpm.ctx, PKG, { tarballDir: 'packed' }), /cannot stage/);
+    assert.throws(() => rehearse(oldNpm.ctx, PKG, { tarballDir: 'packed' }), /cannot stage/u);
     const noTarball = withNotes();
-    assert.throws(() => rehearse(noTarball.ctx, PKG, { tarballDir: 'packed' }), /found: none/);
+    assert.throws(() => rehearse(noTarball.ctx, PKG, { tarballDir: 'packed' }), /found: none/u);
 
     const local = withNotes();
     local.dirs.set('packed', ['illicomedia-skills-mcp-server-1.4.0.tgz']);
@@ -566,7 +566,7 @@ describe('release › release-flow', () => {
     const create = calls.find((call) => call.startsWith('gh release create')) as string;
     assert.match(
       create,
-      /^gh release create v1\.4\.0 release\/illicomedia-skills-mcp-server-1\.4\.0\.tgz --verify-tag --title v1\.4\.0 --notes-file \S+NOTES\.md$/,
+      /^gh release create v1\.4\.0 release\/illicomedia-skills-mcp-server-1\.4\.0\.tgz --verify-tag --title v1\.4\.0 --notes-file \S+NOTES\.md$/u,
     );
     const notes = [...files.entries()].find(([file]) => file.endsWith('NOTES.md'));
     assert.strictEqual(notes?.[1], '- Notes.\n');
@@ -630,7 +630,7 @@ describe('release › release-flow', () => {
     });
     await assert.rejects(
       approveStaged(ctx, PKG, { version: '1.5.0' }),
-      /Do not approve; reject it: npm stage reject stage-1/,
+      /Do not approve; reject it: npm stage reject stage-1/u,
     );
     assert.ok(!has(calls, 'npm stage approve'));
   });
@@ -641,20 +641,20 @@ describe('release › release-flow', () => {
     });
     await assert.rejects(
       approveStaged(failed.ctx, PKG, { version: '1.5.0' }),
-      /ended "failure": https:\/\/github\.com\/run\/2/,
+      /ended "failure": https:\/\/github\.com\/run\/2/u,
     );
 
     const noTarball = fakeWorld({ stage: STAGE_ENTRY, run: RUN });
     await assert.rejects(
       approveStaged(noTarball.ctx, PKG, { version: '1.5.0' }),
-      /tarball is not available/,
+      /tarball is not available/u,
     );
 
     for (const run of ['unreachable', 'empty'] as const) {
       const never = fakeWorld({ run });
       await assert.rejects(
         approveStaged(never.ctx, PKG, { version: '1.5.0' }),
-        /not staged within the hour/,
+        /not staged within the hour/u,
       );
     }
 
@@ -682,7 +682,7 @@ describe('release › release-flow', () => {
     });
     await assert.rejects(
       approveStaged(stuck.ctx, PKG, { version: '1.5.0', yes: true }),
-      /approved but is not public yet/,
+      /approved but is not public yet/u,
     );
   });
 
@@ -692,7 +692,7 @@ describe('release › release-flow', () => {
     assert.strictEqual(slow.calls.filter((call) => call.startsWith('npm install')).length, 3);
 
     const missing = fakeWorld({ installFailures: REGISTRY_ATTEMPTS });
-    await assert.rejects(verifyFromRegistry(missing.ctx, PKG, '1.4.0'), /failed verification/);
+    await assert.rejects(verifyFromRegistry(missing.ctx, PKG, '1.4.0'), /failed verification/u);
   });
 
   const STAGED = { versions: ['1.4.0', '1.5.0'], distTags: { latest: '1.4.0', next: '1.5.0' } };
@@ -737,11 +737,11 @@ describe('release › release-flow', () => {
   });
 
   test('promote: refuses unpublished, deprecated or unauthenticated promotions', async () => {
-    await assert.rejects(promote(fakeWorld().ctx, PKG, { version: '9.9.9' }), /not published/);
+    await assert.rejects(promote(fakeWorld().ctx, PKG, { version: '9.9.9' }), /not published/u);
     const deprecated = fakeWorld({ ...STAGED, deprecated: { '1.5.0': 'Broken. Use 1.5.1.' } });
-    await assert.rejects(promote(deprecated.ctx, PKG, { version: '1.5.0' }), /is deprecated/);
+    await assert.rejects(promote(deprecated.ctx, PKG, { version: '1.5.0' }), /is deprecated/u);
     const loggedOut = fakeWorld({ ...STAGED, loggedIn: false });
-    await assert.rejects(promote(loggedOut.ctx, PKG, { version: '1.5.0' }), /npm login/);
+    await assert.rejects(promote(loggedOut.ctx, PKG, { version: '1.5.0' }), /npm login/u);
   });
 
   test('deprecate: one version, never latest, a D21 message, after a yes', async () => {
@@ -761,17 +761,17 @@ describe('release › release-flow', () => {
     const vague = fakeWorld(STAGED);
     await assert.rejects(
       deprecate(vague.ctx, PKG, { version: '1.5.0', message: 'Broken. Use 1.5.1.' }),
-      /does not follow D21/,
+      /does not follow D21/u,
     );
     assert.ok(!has(vague.calls, 'npm'), 'a bad message is refused before any registry call');
 
     await assert.rejects(
       deprecate(fakeWorld().ctx, PKG, { version: '1.4.0', message }),
-      /is `latest`/,
+      /is `latest`/u,
     );
     await assert.rejects(
       deprecate(fakeWorld().ctx, PKG, { version: '9.9.9', message }),
-      /not published/,
+      /not published/u,
     );
   });
 
@@ -781,7 +781,7 @@ describe('release › release-flow', () => {
     await undeprecate(live.ctx, PKG, { version: '1.4.0' });
     assert.ok(live.calls.includes(`npm deprecate ${NAME}@1.4.0 `), live.calls.join('\n'));
     assert.ok(has(live.calls, 'npm whoami'), 'needs an npm login');
-    assert.ok(live.questions.some((q) => /Un-deprecate v1\.4\.0/.test(q)));
+    assert.ok(live.questions.some((q) => /Un-deprecate v1\.4\.0/u.test(q)));
 
     const no = fakeWorld({ ...DEPRECATED, answer: false });
     await undeprecate(no.ctx, PKG, { version: '1.4.0' });
@@ -793,19 +793,19 @@ describe('release › release-flow', () => {
     assert.ok(dry.logs.some((line) => line.includes(`npm deprecate ${NAME}@1.4.0 ""`)));
 
     const headless = fakeWorld({ ...DEPRECATED, interactive: false });
-    await assert.rejects(undeprecate(headless.ctx, PKG, { version: '1.4.0' }), /--yes/);
+    await assert.rejects(undeprecate(headless.ctx, PKG, { version: '1.4.0' }), /--yes/u);
     assert.ok(!has(headless.calls, 'npm deprecate'));
 
     await assert.rejects(
       undeprecate(fakeWorld(STAGED).ctx, PKG, { version: '1.4.0' }),
-      /is not deprecated/,
+      /is not deprecated/u,
     );
     await assert.rejects(
       undeprecate(fakeWorld(DEPRECATED).ctx, PKG, { version: '9.9.9' }),
-      /not published/,
+      /not published/u,
     );
     const loggedOut = fakeWorld({ ...DEPRECATED, loggedIn: false });
-    await assert.rejects(undeprecate(loggedOut.ctx, PKG, { version: '1.4.0' }), /npm login/);
+    await assert.rejects(undeprecate(loggedOut.ctx, PKG, { version: '1.4.0' }), /npm login/u);
   });
 
   test('ship: prepare, wait for CI, verify, promote; never deprecates anything', async () => {
@@ -861,11 +861,11 @@ describe('release › release-flow', () => {
   test('prepare: refuses when CI status cannot be read or the repository is not on GitHub', async () => {
     await assert.rejects(
       prepare(fakeWorld({ ci: 'unreachable' }).ctx, PKG, { bump: 'patch' }),
-      /Could not read CI status from GitHub: 403 rate limit exceeded/,
+      /Could not read CI status from GitHub: 403 rate limit exceeded/u,
     );
     await assert.rejects(
       prepare(fakeWorld().ctx, { name: NAME, version: '1.4.0' }, { bump: 'patch' }),
-      /not a GitHub URL/,
+      /not a GitHub URL/u,
     );
   });
 
@@ -885,7 +885,7 @@ describe('release › release-flow', () => {
 
     const starts = fakeWorld({ refuses: false });
     starts.dirs.set('packed', ['illicomedia-skills-mcp-server-1.4.0.tgz']);
-    await assert.rejects(expectRefusal(starts.ctx, PKG, { tarballDir: 'packed' }), /got exit 0/);
+    await assert.rejects(expectRefusal(starts.ctx, PKG, { tarballDir: 'packed' }), /got exit 0/u);
     assert.strictEqual(starts.removed.length, 1, 'cleans up after a failure too');
   });
 
@@ -894,7 +894,10 @@ describe('release › release-flow', () => {
     const result = await prepare(ctx, PKG, { bump: 'major', preid: 'rc', yes: true });
     assert.deepStrictEqual(result, { version: '2.0.0-rc.0', pushed: true });
     const changelog = files.get('/repo/CHANGELOG.md') as string;
-    assert.match(changelog, /## Unreleased\n\n- Fix\.\n\n## 2\.0\.0-rc\.0 - 2026-11-03\n\n- Fix\./);
+    assert.match(
+      changelog,
+      /## Unreleased\n\n- Fix\.\n\n## 2\.0\.0-rc\.0 - 2026-11-03\n\n- Fix\./u,
+    );
     assert.ok(calls.includes('git push --atomic origin main refs/tags/v2.0.0-rc.0'));
   });
 
@@ -943,7 +946,7 @@ describe('release › release-flow', () => {
     const { ctx, calls } = withListing('1.4.0');
     await assert.rejects(
       prepare(ctx, PKG, { bump: 'minor', yes: true }),
-      /server\.json is not ready/,
+      /server\.json is not ready/u,
     );
     assert.ok(calls.includes('git checkout -- package.json CHANGELOG.md server.json'));
     assert.ok(!has(calls, 'git commit'));
@@ -984,23 +987,23 @@ describe('release › release-flow', () => {
     const staged = withListing('1.5.0');
     await assert.rejects(
       publishListing(staged.ctx, LISTED_PKG, { version: '1.5.0' }),
-      /not public on npm/,
+      /not public on npm/u,
     );
 
     const stale = withListing('1.4.0', PUBLIC_150);
-    await assert.rejects(publishListing(stale.ctx, LISTED_PKG, { version: '1.5.0' }), /not ready/);
+    await assert.rejects(publishListing(stale.ctx, LISTED_PKG, { version: '1.5.0' }), /not ready/u);
   });
 
   test('publishListing: requires exactly the pinned mcp-publisher', async () => {
     const missing = withListing('1.5.0', { ...PUBLIC_150, publisher: null });
     await assert.rejects(
       publishListing(missing.ctx, LISTED_PKG, { version: '1.5.0' }),
-      /mcp-publisher 1\.8\.9 is required \(found: none\)/,
+      /mcp-publisher 1\.8\.9 is required \(found: none\)/u,
     );
     const newer = withListing('1.5.0', { ...PUBLIC_150, publisher: 'mcp-publisher v1.8.90 (x' });
     await assert.rejects(
       publishListing(newer.ctx, LISTED_PKG, { version: '1.5.0' }),
-      /is required \(found: mcp-publisher v1\.8\.90/,
+      /is required \(found: mcp-publisher v1\.8\.90/u,
     );
     assert.ok(!has(newer.calls, 'mcp-publisher publish'));
   });
@@ -1030,7 +1033,7 @@ describe('release › release-flow', () => {
     const { ctx, calls } = withListing('1.5.0', { ...PUBLIC_150, npmMcpName: '' });
     await assert.rejects(
       publishListing(ctx, LISTED_PKG, { version: '1.5.0', yes: true }),
-      /published with mcpName "", not "io\.github\.illicomedia\/skills-mcp-server"/,
+      /published with mcpName "", not "io\.github\.illicomedia\/skills-mcp-server"/u,
     );
     assert.ok(!has(calls, 'mcp-publisher'));
   });

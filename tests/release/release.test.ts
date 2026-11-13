@@ -86,8 +86,8 @@ describe('release › release', () => {
       yes: false,
       bump: 'minor',
     });
-    assert.throws(() => parseReleaseArgs(['--ship', '--promote', '1.5.0']), /Choose one action/);
-    assert.throws(() => parseReleaseArgs(['--ship', '--bump', 'huge']), /--bump expects/);
+    assert.throws(() => parseReleaseArgs(['--ship', '--promote', '1.5.0']), /Choose one action/u);
+    assert.throws(() => parseReleaseArgs(['--ship', '--bump', 'huge']), /--bump expects/u);
   });
 
   test('Release args: smoke-only runs without the registry, optionally on a tarball folder', () => {
@@ -105,9 +105,9 @@ describe('release › release', () => {
     });
     assert.throws(
       () => parseReleaseArgs(['--tarball-dir', 'packed']),
-      /--tarball-dir only applies/,
+      /--tarball-dir only applies/u,
     );
-    assert.throws(() => parseReleaseArgs(['--tarball', 'x.tgz']), /Unknown option: --tarball/);
+    assert.throws(() => parseReleaseArgs(['--tarball', 'x.tgz']), /Unknown option: --tarball/u);
   });
 
   test('Release args: CI commands stage, rehearse and publish the GitHub Release from a folder', () => {
@@ -133,13 +133,13 @@ describe('release › release', () => {
       yes: false,
       tarballDir: 'packed',
     });
-    assert.throws(() => parseReleaseArgs(['--expect-refusal']), /--tarball-dir expects a folder/);
-    assert.throws(() => parseReleaseArgs(['--stage']), /--tarball-dir expects a folder/);
+    assert.throws(() => parseReleaseArgs(['--expect-refusal']), /--tarball-dir expects a folder/u);
+    assert.throws(() => parseReleaseArgs(['--stage']), /--tarball-dir expects a folder/u);
     assert.throws(
       () => parseReleaseArgs(['--github-release', '', '--tarball-dir', 'r']),
-      /expects a tag/,
+      /expects a tag/u,
     );
-    assert.throws(() => parseReleaseArgs(['--stage', '--rehearse']), /Choose one action/);
+    assert.throws(() => parseReleaseArgs(['--stage', '--rehearse']), /Choose one action/u);
   });
 
   test('versionAtLeast: compares x.y.z, ignoring a pre-release suffix', () => {
@@ -162,7 +162,7 @@ describe('release › release', () => {
       ciTagOutputs('v2.0.2', pkg),
       'ref=refs/tags/v2.0.2\nname=@illicomedia/skills-mcp-server\nversion=2.0.2\n',
     );
-    assert.throws(() => ciTagOutputs('v2.0.3', pkg), /does not match/);
+    assert.throws(() => ciTagOutputs('v2.0.3', pkg), /does not match/u);
   });
 
   test('Release args: CI helpers check the tag and print release notes', () => {
@@ -178,39 +178,42 @@ describe('release › release', () => {
       yes: false,
       version: '1.5.0',
     });
-    assert.throws(() => parseReleaseArgs(['--check-tag']), /--check-tag expects a tag/);
+    assert.throws(() => parseReleaseArgs(['--check-tag']), /--check-tag expects a tag/u);
     assert.strictEqual(parseReleaseArgs(['--release-notes', '2.0.0-rc.1']).version, '2.0.0-rc.1');
-    assert.throws(() => parseReleaseArgs(['--release-notes', 'v1.5.0']), /expects a version/);
+    assert.throws(() => parseReleaseArgs(['--release-notes', 'v1.5.0']), /expects a version/u);
   });
 
   test('Release args: rejects removed lifecycle flags instead of ignoring them', () => {
     assert.throws(
       () => parseReleaseArgs(['--unpublish-older']),
-      /Unknown option: --unpublish-older/,
+      /Unknown option: --unpublish-older/u,
     );
-    assert.throws(() => parseReleaseArgs(['--deprecate-only']), /Unknown option: --deprecate-only/);
+    assert.throws(
+      () => parseReleaseArgs(['--deprecate-only']),
+      /Unknown option: --deprecate-only/u,
+    );
   });
 
   test('Release args: rejects bad values and ambiguous actions', () => {
-    assert.throws(() => parseReleaseArgs(['--bump', 'huge']), /--bump expects/);
-    assert.throws(() => parseReleaseArgs(['--promote']), /--promote expects an exact version/);
+    assert.throws(() => parseReleaseArgs(['--bump', 'huge']), /--bump expects/u);
+    assert.throws(() => parseReleaseArgs(['--promote']), /--promote expects an exact version/u);
     assert.throws(
       () => parseReleaseArgs(['--promote', '<1.5.0']),
-      /--promote expects an exact version/,
+      /--promote expects an exact version/u,
     );
     assert.throws(
       () => parseReleaseArgs(['--deprecate', '<1.5.0', '--message', 'x']),
-      /--deprecate expects an exact version/,
+      /--deprecate expects an exact version/u,
     );
-    assert.throws(() => parseReleaseArgs(['--deprecate', '1.5.0']), /--message expects/);
+    assert.throws(() => parseReleaseArgs(['--deprecate', '1.5.0']), /--message expects/u);
     assert.throws(
       () => parseReleaseArgs(['--message', 'x']),
-      /--message only applies to --deprecate/,
+      /--message only applies to --deprecate/u,
     );
-    assert.throws(() => parseReleaseArgs(['--promote', '1.5.0', '--smoke-only']), /one action/);
+    assert.throws(() => parseReleaseArgs(['--promote', '1.5.0', '--smoke-only']), /one action/u);
     assert.throws(
       () => parseReleaseArgs(['--promote', '1.5.0', '--bump', 'patch']),
-      /--bump only applies/,
+      /--bump only applies/u,
     );
   });
 
@@ -239,9 +242,9 @@ describe('release › release', () => {
     assert.strictEqual(stampChangelog(done, '1.5.0', '2026-11-03'), done);
     assert.throws(
       () => stampChangelog('## Unreleased\n\n## 1.4.0 - x\n', '1.5.0', 'd'),
-      /no notes/,
+      /no notes/u,
     );
-    assert.throws(() => stampChangelog('# Changelog\n', '1.5.0', 'd'), /no notes/);
+    assert.throws(() => stampChangelog('# Changelog\n', '1.5.0', 'd'), /no notes/u);
   });
 
   test('stampReleaseDate: replaces SERVER_RELEASE_DATE with the target ISO date', () => {
@@ -256,8 +259,8 @@ describe('release › release', () => {
     assert.strictEqual(tagForVersion('1.5.0'), 'v1.5.0');
     assert.strictEqual(checkTagMatchesVersion('v1.5.0', '1.5.0'), 'v1.5.0');
     assert.strictEqual(checkTagMatchesVersion('refs/tags/v1.5.0', '1.5.0'), 'v1.5.0');
-    assert.throws(() => checkTagMatchesVersion('v1.5.1', '1.5.0'), /does not match/);
-    assert.throws(() => checkTagMatchesVersion('main', '1.5.0'), /does not match/);
+    assert.throws(() => checkTagMatchesVersion('v1.5.1', '1.5.0'), /does not match/u);
+    assert.throws(() => checkTagMatchesVersion('main', '1.5.0'), /does not match/u);
   });
 
   test('parseRegistryState: reads npm 11 objects and npm 12 arrays', () => {
@@ -275,7 +278,7 @@ describe('release › release', () => {
     assert.strictEqual(bumpVersion('1.4.1', 'patch'), '1.4.2');
     assert.strictEqual(bumpVersion('1.4.1', 'minor'), '1.5.0');
     assert.strictEqual(bumpVersion('1.4.1', 'major'), '2.0.0');
-    assert.throws(() => bumpVersion('1.4', 'patch'), /Cannot parse/);
+    assert.throws(() => bumpVersion('1.4', 'patch'), /Cannot parse/u);
   });
 
   test('nextDistTagAfterPromotion: next is dropped only when it points at the promoted version', () => {
@@ -341,41 +344,41 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 
   test('smokeTestServer: rejects an initialize answer without a protocol version', async () => {
     const bin = fakeServer(RESPONDER({ ...HEALTHY, initialize: '{}' }));
-    await assert.rejects(smokeTestServer(bin, '1.5.0'), /without a protocolVersion/);
+    await assert.rejects(smokeTestServer(bin, '1.5.0'), /without a protocolVersion/u);
   });
 
   test('smokeTestServer: rejects a version mismatch', async () => {
     const bin = fakeServer(RESPONDER({ ...HEALTHY, initialize: INIT('1.4.1') }));
     await assert.rejects(
       smokeTestServer(bin, '1.5.0'),
-      /reports version 1\.4\.1, expected 1\.5\.0/,
+      /reports version 1\.4\.1, expected 1\.5\.0/u,
     );
   });
 
   test('smokeTestServer: rejects a server without tools', async () => {
     const bin = fakeServer(RESPONDER({ ...HEALTHY, 'tools/list': '{}' }));
-    await assert.rejects(smokeTestServer(bin, '1.5.0'), /exposes no tools/);
+    await assert.rejects(smokeTestServer(bin, '1.5.0'), /exposes no tools/u);
   });
 
   test('smokeTestServer: rejects a failing or wrong get_version call', async () => {
     const failing = fakeServer(RESPONDER({ ...HEALTHY, 'tools/call': '{ isError: true }' }));
-    await assert.rejects(smokeTestServer(failing, '1.5.0'), /get_version failed/);
+    await assert.rejects(smokeTestServer(failing, '1.5.0'), /get_version failed/u);
     const stale = fakeServer(RESPONDER({ ...HEALTHY, 'tools/call': GET_VERSION('1.4.1') }));
-    await assert.rejects(smokeTestServer(stale, '1.5.0'), /get_version failed/);
+    await assert.rejects(smokeTestServer(stale, '1.5.0'), /get_version failed/u);
   });
 
   test('smokeTestServer: rejects a server that crashes on start', async () => {
     const bin = fakeServer("throw new Error('missing dist file');");
-    await assert.rejects(smokeTestServer(bin, '1.5.0'), /exited/);
+    await assert.rejects(smokeTestServer(bin, '1.5.0'), /exited/u);
   });
 
   test('smokeTestServer: rejects a server that never answers', async () => {
     const bin = fakeServer('setInterval(() => {}, 1000);');
-    await assert.rejects(smokeTestServer(bin, '1.5.0', 200), /no answer/);
+    await assert.rejects(smokeTestServer(bin, '1.5.0', 200), /no answer/u);
   });
 
   test('smokeTestServer: rejects a command that cannot start', async () => {
-    await assert.rejects(smokeTestServer('/nonexistent/fqa-server', '1.5.0'), /ENOENT/);
+    await assert.rejects(smokeTestServer('/nonexistent/fqa-server', '1.5.0'), /ENOENT/u);
   });
 
   test('githubRepoSlug: reads owner/repo from the usual repository forms', () => {
@@ -404,11 +407,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       }),
       null,
     );
-    assert.match(String(ciProblem({ check_runs: [] })), /no CI checks/);
-    assert.match(String(ciProblem(undefined)), /no CI checks/);
+    assert.match(String(ciProblem({ check_runs: [] })), /no CI checks/u);
+    assert.match(String(ciProblem(undefined)), /no CI checks/u);
     assert.match(
       String(ciProblem({ check_runs: [run('runtime', 'in_progress', null)] })),
-      /still running: runtime/,
+      /still running: runtime/u,
     );
     assert.match(
       String(
@@ -416,7 +419,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
           check_runs: [run('quality', 'completed', 'failure'), run('w', 'completed', 'cancelled')],
         }),
       ),
-      /not green: quality \(failure\), w \(cancelled\)/,
+      /not green: quality \(failure\), w \(cancelled\)/u,
     );
   });
 
@@ -426,25 +429,25 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     );
     assert.match(
       await expectServerRefusal(refuses),
-      /^\[FATAL\] Node\.js v20\.20\.2 is not supported/,
+      /^\[FATAL\] Node\.js v20\.20\.2 is not supported/u,
     );
-    assert.match(await expectServerRefusal(process.execPath, 10_000, [refuses]), /not supported/);
+    assert.match(await expectServerRefusal(process.execPath, 10_000, [refuses]), /not supported/u);
 
     const starts = fakeServer(RESPONDER(HEALTHY));
-    await assert.rejects(expectServerRefusal(starts), /Expected a refusal, got exit 0/);
+    await assert.rejects(expectServerRefusal(starts), /Expected a refusal, got exit 0/u);
     const otherFatal = fakeServer(
       "process.stderr.write('[FATAL] License Pre-Flight Security Lock failed\\n'); process.exit(1);",
     );
-    await assert.rejects(expectServerRefusal(otherFatal), /got exit 1: \[FATAL\] License/);
+    await assert.rejects(expectServerRefusal(otherFatal), /got exit 1: \[FATAL\] License/u);
     const talks = fakeServer(
       "console.log('{}'); process.stderr.write('[FATAL] x is not supported\\n'); process.exit(1);",
     );
-    await assert.rejects(expectServerRefusal(talks), /Expected a refusal/);
+    await assert.rejects(expectServerRefusal(talks), /Expected a refusal/u);
     const silent = fakeServer('process.exit(2);');
-    await assert.rejects(expectServerRefusal(silent), /got exit 2/);
+    await assert.rejects(expectServerRefusal(silent), /got exit 2/u);
     const hangs = fakeServer('setInterval(() => {}, 1000);');
-    await assert.rejects(expectServerRefusal(hangs, 200), /did not exit within 200 ms/);
-    await assert.rejects(expectServerRefusal('/nonexistent/fqa-server'), /ENOENT/);
+    await assert.rejects(expectServerRefusal(hangs, 200), /did not exit within 200 ms/u);
+    await assert.rejects(expectServerRefusal('/nonexistent/fqa-server'), /ENOENT/u);
   });
 
   test('bumpVersion: release candidates, the next candidate, then the final version', () => {
@@ -454,10 +457,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.strictEqual(bumpVersion('3.0.0-rc.0', 'prerelease'), '3.0.0-rc.1');
     assert.strictEqual(bumpVersion('3.0.0-rc.9', 'prerelease'), '3.0.0-rc.10');
     assert.strictEqual(bumpVersion('3.0.0-rc.1', 'release'), '3.0.0');
-    assert.throws(() => bumpVersion('3.0.0-rc.1', 'major'), /is a release candidate/);
-    assert.throws(() => bumpVersion('2.0.2', 'prerelease'), /not a release candidate/);
-    assert.throws(() => bumpVersion('2.0.2', 'release'), /not a release candidate/);
-    assert.throws(() => bumpVersion('3.0.0-weird', 'release'), /Cannot parse/);
+    assert.throws(() => bumpVersion('3.0.0-rc.1', 'major'), /is a release candidate/u);
+    assert.throws(() => bumpVersion('2.0.2', 'prerelease'), /not a release candidate/u);
+    assert.throws(() => bumpVersion('2.0.2', 'release'), /not a release candidate/u);
+    assert.throws(() => bumpVersion('3.0.0-weird', 'release'), /Cannot parse/u);
   });
 
   test('Release args: --preid only with a patch, minor or major bump, in lowercase letters', () => {
@@ -477,9 +480,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     });
     assert.strictEqual(parseReleaseArgs(['--bump', 'prerelease']).bump, 'prerelease');
     assert.strictEqual(parseReleaseArgs(['--bump', 'release']).bump, 'release');
-    assert.throws(() => parseReleaseArgs(['--preid', 'rc']), /--preid only applies/);
-    assert.throws(() => parseReleaseArgs(['--bump', 'release', '--preid', 'rc']), /--preid only/);
-    assert.throws(() => parseReleaseArgs(['--bump', 'major', '--preid', 'RC1']), /lowercase/);
+    assert.throws(() => parseReleaseArgs(['--preid', 'rc']), /--preid only applies/u);
+    assert.throws(() => parseReleaseArgs(['--bump', 'release', '--preid', 'rc']), /--preid only/u);
+    assert.throws(() => parseReleaseArgs(['--bump', 'major', '--preid', 'RC1']), /lowercase/u);
   });
 
   test('stampChangelog: a release candidate copies the notes and leaves them for the final version', () => {
@@ -494,7 +497,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.strictEqual(extractChangelogSection(final, '3.0.0'), '- Big change.');
     assert.match(
       final,
-      /## Unreleased\n\n## 3\.0\.0 - 2026-11-20\n\n- Big change\.\n\n## 3\.0\.0-rc\.0/,
+      /## Unreleased\n\n## 3\.0\.0 - 2026-11-20\n\n- Big change\.\n\n## 3\.0\.0-rc\.0/u,
     );
     const last = stampChangelog('## Unreleased\n\n- Only.', '1.0.0-rc.0', 'd');
     assert.strictEqual(extractChangelogSection(last, '1.0.0-rc.0'), '- Only.');
@@ -522,23 +525,23 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.deepStrictEqual(listingProblems(good, pkg, '3.0.0'), []);
     const problems = (change: Record<string, unknown>) =>
       listingProblems({ ...good, ...change }, pkg, '3.0.0').join(' | ');
-    assert.match(problems({ $schema: 'x' }), /\$schema must be/);
-    assert.match(problems({ name: 'io.github.someone-else/x' }), /name must be/);
-    assert.match(problems({ name: 'com.example/x' }), /name must be/);
-    assert.match(problems({ description: 'x'.repeat(101) }), /1 to 100 characters \(has 101\)/);
-    assert.match(problems({ description: '' }), /has 0/);
+    assert.match(problems({ $schema: 'x' }), /\$schema must be/u);
+    assert.match(problems({ name: 'io.github.someone-else/x' }), /name must be/u);
+    assert.match(problems({ name: 'com.example/x' }), /name must be/u);
+    assert.match(problems({ description: 'x'.repeat(101) }), /1 to 100 characters \(has 101\)/u);
+    assert.match(problems({ description: '' }), /has 0/u);
     assert.match(
       problems({ version: '2.0.2' }),
-      /version and packages\[0\]\.version must be 3\.0\.0/,
+      /version and packages\[0\]\.version must be 3\.0\.0/u,
     );
-    assert.match(problems({ packages: [] }), /exactly one npm package/);
+    assert.match(problems({ packages: [] }), /exactly one npm package/u);
     assert.match(
       problems({ packages: [{ ...good.packages[0], transport: { type: 'sse' } }] }),
-      /over stdio/,
+      /over stdio/u,
     );
     assert.match(
       listingProblems({}, pkg, '3.0.0').join(' | '),
-      /name must be.*description.*version.*packages/,
+      /name must be.*description.*version.*packages/u,
     );
     assert.deepStrictEqual(listingAtVersion({ packages: undefined }, '3.0.0'), {
       packages: [],
@@ -573,11 +576,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.strictEqual(parseReleaseArgs(['--promote', '3.0.0']).withListing, undefined);
     assert.throws(
       () => parseReleaseArgs(['--with-listing']),
-      /only applies to --promote or --ship/,
+      /only applies to --promote or --ship/u,
     );
     assert.throws(
       () => parseReleaseArgs(['--deprecate', '1.0.0', '--message', 'x', '--with-listing']),
-      /only applies to --promote or --ship/,
+      /only applies to --promote or --ship/u,
     );
   });
 
@@ -589,7 +592,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       version: '3.0.0',
     });
     assert.strictEqual(parseReleaseArgs(['--approve', '3.0.0-rc.1']).version, '3.0.0-rc.1');
-    assert.throws(() => parseReleaseArgs(['--approve', 'latest']), /--approve expects a version/);
+    assert.throws(() => parseReleaseArgs(['--approve', 'latest']), /--approve expects a version/u);
   });
 
   test('parseStageList: reads npm stage list blocks; "no staged versions" is empty', () => {
@@ -608,22 +611,22 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     const valid = `End of life: 1.x no longer receives fixes. Upgrade to ${name}@^3.0.0 (requires Node.js 22+).`;
     assert.deepEqual(deprecationProblems(valid, name), []);
     assert.deepEqual(deprecationProblems(`Broken. Upgrade to ${name}@1.5.1 (none).`, name), []);
-    assert.match(deprecationProblems('Broken. Use 1.5.1.', name).join(), /<Cause>\. Upgrade to/);
+    assert.match(deprecationProblems('Broken. Use 1.5.1.', name).join(), /<Cause>\. Upgrade to/u);
     assert.match(
       deprecationProblems('Broken. Upgrade to other-pkg@^3.0.0 (none).', name).join(),
-      /<Cause>/,
+      /<Cause>/u,
     );
     assert.match(
       deprecationProblems(`Broken. Upgrade to ${name}@^3.0.0.`, name).join(),
-      /<prerequisites>/,
+      /<prerequisites>/u,
     );
     const long = `${'Long cause '.repeat(22)}. Upgrade to ${name}@^3.0.0 (none).`;
-    assert.match(deprecationProblems(long, name).join(), /256 at most/);
+    assert.match(deprecationProblems(long, name).join(), /256 at most/u);
     const command = `Broken. Upgrade to ${name}@^3.0.0 (run npm install -g ${name}).`;
-    assert.match(deprecationProblems(command, name).join(), /shell command/);
+    assert.match(deprecationProblems(command, name).join(), /shell command/u);
     assert.match(
       deprecationProblems(`Broken. Upgrade to ${name}@^3.0.0 (curl it).`, name).join(),
-      /shell/,
+      /shell/u,
     );
   });
 });

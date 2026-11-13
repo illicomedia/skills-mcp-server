@@ -9,10 +9,11 @@ export const SUPPORTED_NODE_RANGE = '^22.0.0 || ^24.0.0 || >=26.0.0';
 
 const SUPPORTED_LINES = [22, 24];
 const FIRST_OPEN_ENDED_LINE = 26;
+const NODE_VERSION = /^v?(?<major>\d+)\.\d+\.\d+/u;
 
 /** Null when this Node.js version may run the server, otherwise why it may not. */
 export function unsupportedRuntimeReason(version: string): string | null {
-  const major = Number(/^v?(\d+)\.\d+\.\d+/.exec(version)?.[1]);
+  const major = Number(NODE_VERSION.exec(version)?.groups?.major);
   if (SUPPORTED_LINES.includes(major) || major >= FIRST_OPEN_ENDED_LINE) {
     return null;
   }

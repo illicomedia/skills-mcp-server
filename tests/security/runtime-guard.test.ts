@@ -15,9 +15,9 @@ describe('security › runtime-guard', () => {
       assert.strictEqual(unsupportedRuntimeReason(version), null, version);
     }
     for (const version of ['v18.20.8', 'v20.20.2', 'v21.7.3', 'v23.11.1', 'v25.9.0']) {
-      assert.match(String(unsupportedRuntimeReason(version)), /no longer receives security fixes/);
+      assert.match(String(unsupportedRuntimeReason(version)), /no longer receives security fixes/u);
     }
-    assert.match(String(unsupportedRuntimeReason('not-a-version')), /not supported/);
+    assert.match(String(unsupportedRuntimeReason('not-a-version')), /not supported/u);
   });
 
   test('Runtime guard: enforces exactly what package.json "engines" declares', () => {
@@ -40,6 +40,6 @@ describe('security › runtime-guard', () => {
     });
     assert.strictEqual(run.status, 1);
     assert.strictEqual(run.stdout, '', 'no JSON-RPC answer: the session never starts');
-    assert.match(run.stderr, /\[FATAL\] Node\.js v20\.20\.2 is not supported/);
+    assert.match(run.stderr, /\[FATAL\] Node\.js v20\.20\.2 is not supported/u);
   });
 });

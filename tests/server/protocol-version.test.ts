@@ -28,7 +28,7 @@ describe('server › protocol-version', () => {
       ...SUPPORTED_PROTOCOL_VERSIONS,
     ]);
     for (const version of SUPPORTED_PROTOCOL_VERSIONS) {
-      assert.match(version, /^\d{4}-\d{2}-\d{2}$/);
+      assert.match(version, /^\d{4}-\d{2}-\d{2}$/u);
     }
   });
 

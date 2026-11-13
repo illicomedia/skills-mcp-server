@@ -6,6 +6,9 @@
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 
+/** What the server prints when it refuses an unsupported Node.js. */
+const UNSUPPORTED_RUNTIME = /\[FATAL\].*not supported/u;
+
 const DEFAULT_SMOKE_TIMEOUT_MS = 10_000;
 
 /** MCP protocol revision the smoke test announces as a client. */
@@ -137,7 +140,7 @@ export function expectServerRefusal(command, timeoutMs = DEFAULT_SMOKE_TIMEOUT_M
     });
     server.on('exit', (code) => {
       clearTimeout(timer);
-      if (code === 1 && !output.stdout && /\[FATAL\].*not supported/.test(output.stderr)) {
+      if (code === 1 && !output.stdout && UNSUPPORTED_RUNTIME.test(output.stderr)) {
         resolve(output.stderr.trim());
       } else {
         reject(

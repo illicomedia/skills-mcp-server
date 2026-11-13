@@ -6,11 +6,13 @@ import { exists, readTextBounded } from '../security/path-guard.js';
 import type { LicenseValidationResult } from '../types.js';
 import { SERVER_RELEASE_DATE, TRUSTED_LICENSE_KEYS } from './keys.js';
 
+const BYTE_ORDER_MARK = /^\uFEFF/u;
+
 const HMAC_SALT = 'fredo-qa-skills-provenance-v1';
 export const PRICING_URL = 'https://www.illicomedia.com/qa-skills/pricing';
 const MAX_LICENSE_BYTES = 64 * 1024;
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
-const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/u;
 const STRING_FIELDS = [
   'license_id',
   'licensee',
@@ -106,7 +108,7 @@ function parseLicense(text: string): LicenseDocument | string {
   try {
     // One leading byte order mark (saved by some Windows editors) is not part of the JSON; the
     // signature covers the parsed content, so dropping it cannot change what is verified.
-    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+    data = JSON.parse(text.replace(BYTE_ORDER_MARK, ''));
   } catch {
     return 'license file is not valid JSON';
   }
@@ -278,7 +280,7 @@ export function provenanceId(license: LicenseValidationResult): string {
  */
 /** The exact line `generateCanaryWatermark` writes. */
 const WATERMARK_LINE =
-  /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/;
+  /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/u;
 
 /**
  * A skill's text without the watermark line install_skill wrote above it (that exact line and its
@@ -291,7 +293,7 @@ export function withoutWatermark(text: string): string {
 }
 
 export function generateCanaryWatermark(provenance: string, skillId: string): string {
-  const id = provenance.replace(/[^A-Za-z0-9_/-]/g, '_');
+  const id = provenance.replace(/[^A-Za-z0-9_/-]/gu, '_');
   const hash = crypto
     .createHmac('sha256', HMAC_SALT)
     .update(`${id}:${skillId}:${new Date().toISOString().slice(0, 10)}`)

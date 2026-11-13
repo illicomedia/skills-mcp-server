@@ -43,14 +43,15 @@ function checkQaExceptions(ctx: AuditContext): AuditCheckResult {
   if (hasExceptions) {
     const content = ctx.readFile('.qa-exceptions.yaml') || '';
     const dateMatches = content.matchAll(
-      /(?:expires_at|expires|expiry|valid_until|until):\s*["']?([0-9]{4}-[0-9]{2}-[0-9]{2})["']?/gi,
+      /(?:expires_at|expires|expiry|valid_until|until):\s*["']?(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})["']?/giu,
     );
     const expiredList: string[] = [];
     const now = Date.now();
-    for (const match of dateMatches) {
-      const expDate = Date.parse(match[1]);
+    for (const { groups } of dateMatches) {
+      const date = String(groups?.date);
+      const expDate = Date.parse(date);
       if (!Number.isNaN(expDate) && expDate < now) {
-        expiredList.push(match[1]);
+        expiredList.push(date);
       }
     }
     if (expiredList.length > 0) {

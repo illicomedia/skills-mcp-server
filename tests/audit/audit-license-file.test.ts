@@ -28,8 +28,8 @@ describe('audit › audit-license-file', () => {
   test('license file: a .qa-license.json that .gitignore does not ignore is a warning', () => {
     const report = audit({ '.qa-license.json': '{}', '.gitignore': '.env\n' });
     const check = expectCheck(report, NAME, { passed: false, severity: 'warning' });
-    assert.match(check.details, /\.gitignore/);
-    assert.match(check.details, /shares/i);
+    assert.match(check.details, /\.gitignore/u);
+    assert.match(check.details, /shares/iu);
   });
 
   test('license file: a project without any .gitignore is a warning too', () => {

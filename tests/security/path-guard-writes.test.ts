@@ -48,22 +48,22 @@ describe('security › path-guard-writes', () => {
   test('Guarded writes: every helper refuses a target outside the project root', () => {
     sandbox((root, outside) => {
       const outsidePath = path.join(root, '..', 'outside', 'x');
-      assert.throws(() => makeDirInside(root, outsidePath), /escapes project root/);
-      assert.throws(() => writeTextInside(root, outsidePath, 'x'), /escapes project root/);
-      assert.throws(() => removeInside(root, outsidePath), /not inside project root/);
-      assert.throws(() => unlinkInside(root, outsidePath), /not inside project root/);
+      assert.throws(() => makeDirInside(root, outsidePath), /escapes project root/u);
+      assert.throws(() => writeTextInside(root, outsidePath, 'x'), /escapes project root/u);
+      assert.throws(() => removeInside(root, outsidePath), /not inside project root/u);
+      assert.throws(() => unlinkInside(root, outsidePath), /not inside project root/u);
       assert.throws(
         () => renameInside(root, path.join(root, 'a'), outsidePath),
-        /not inside project root/,
+        /not inside project root/u,
       );
       assert.throws(
         () => renameInside(root, outsidePath, path.join(root, 'a')),
-        /not inside project root/,
+        /not inside project root/u,
       );
-      assert.throws(() => copyDirInside(root, outside, outsidePath), /not inside project root/);
+      assert.throws(() => copyDirInside(root, outside, outsidePath), /not inside project root/u);
       assert.throws(
         () => removeInside(root, root),
-        /not inside project root/,
+        /not inside project root/u,
         'never the root itself',
       );
       assert.strictEqual(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8'), 'keep me');
@@ -75,11 +75,11 @@ describe('security › path-guard-writes', () => {
       fs.symlinkSync(outside, path.join(root, 'link'));
       assert.throws(
         () => writeTextInside(root, path.join(root, 'link', 'secret.txt'), 'overwritten'),
-        /points outside project root/,
+        /points outside project root/u,
       );
       assert.throws(
         () => removeInside(root, path.join(root, 'link', 'secret.txt')),
-        /points outside/,
+        /points outside/u,
       );
       assert.strictEqual(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8'), 'keep me');
     });

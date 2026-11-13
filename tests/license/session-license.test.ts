@@ -100,7 +100,7 @@ describe('license › session-license', () => {
       const answer = JSON.parse(callToolText(server, 'set_license_key', { license_key: bad }));
       assert.equal(answer.valid, false, bad.slice(0, 30));
       assert.equal(answer.sessionUpdated, false);
-      assert.match(answer.message, /session license is unchanged/i);
+      assert.match(answer.message, /session license is unchanged/iu);
       assert.equal(sessionStatus(server).status, 'ACTIVE');
     }
   });
@@ -152,7 +152,7 @@ describe('license › session-license', () => {
     });
     const result = res.result as { isError?: boolean; content: { text: string }[] };
     assert.equal(result.isError, true);
-    assert.match(result.content[0].text, /license_key is empty/);
+    assert.match(result.content[0].text, /license_key is empty/u);
     assert.equal(sessionStatus(server).status, 'ACTIVE');
   });
 });

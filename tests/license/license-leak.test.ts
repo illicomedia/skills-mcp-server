@@ -16,28 +16,28 @@ describe('license › license-leak', () => {
   test('license errors: an unknown field name from the file is not echoed', () => {
     const text = JSON.stringify({ ...licenseBody(), [SECRET]: 'x', signature: 'AAAA' });
     const msg = message(text);
-    assert.doesNotMatch(msg, new RegExp(SECRET));
-    assert.match(msg, /not supported/);
+    assert.doesNotMatch(msg, new RegExp(SECRET, 'u'));
+    assert.match(msg, /not supported/u);
   });
 
   test('license errors: an untrusted key id value from the file is not echoed', () => {
     const text = signedLicense({ key_id: SECRET });
     const msg = message(text);
-    assert.doesNotMatch(msg, new RegExp(SECRET));
-    assert.match(msg, /not trusted/);
+    assert.doesNotMatch(msg, new RegExp(SECRET, 'u'));
+    assert.match(msg, /not trusted/u);
   });
 
   test('license errors: a newer format version number from the file is not echoed', () => {
     const version = LICENSE_SCHEMA_VERSION + 4242;
     const msg = message(JSON.stringify({ ...licenseBody(), schema_version: version }));
-    assert.doesNotMatch(msg, new RegExp(String(version)));
-    assert.match(msg, /newer MCP server/);
+    assert.doesNotMatch(msg, new RegExp(String(version), 'u'));
+    assert.match(msg, /newer MCP server/u);
   });
 
   test('license errors: a wrong $schema value from the file is not echoed', () => {
     const msg = message(JSON.stringify({ ...licenseBody(), $schema: `https://${SECRET}.example` }));
-    assert.doesNotMatch(msg, new RegExp(SECRET));
-    assert.match(msg, /\$schema/);
+    assert.doesNotMatch(msg, new RegExp(SECRET, 'u'));
+    assert.match(msg, /\$schema/u);
   });
 
   const FIELDS = [
@@ -62,7 +62,7 @@ describe('license › license-leak', () => {
         assert.equal(result.valid, false, `${field}=${JSON.stringify(value)}`);
         assert.doesNotMatch(
           result.message,
-          new RegExp(SECRET),
+          new RegExp(SECRET, 'u'),
           `${field}=${JSON.stringify(value)}`,
         );
       }
@@ -82,7 +82,7 @@ describe('license › license-leak', () => {
         TEST_LICENSE_OPTIONS,
       );
       assert.equal(result.valid, false);
-      assert.doesNotMatch(result.message, new RegExp(SECRET));
+      assert.doesNotMatch(result.message, new RegExp(SECRET, 'u'));
     }
   });
 
@@ -102,7 +102,7 @@ describe('license › license-leak', () => {
         TEST_LICENSE_OPTIONS,
       );
       assert.equal(result.valid, false);
-      assert.doesNotMatch(result.message, new RegExp(SECRET));
+      assert.doesNotMatch(result.message, new RegExp(SECRET, 'u'));
       assert.ok(result.message.length < 400, 'message stays short');
     }
   });
@@ -122,7 +122,7 @@ describe('license › license-leak', () => {
         TEST_LICENSE_OPTIONS,
       );
       assert.equal(result.valid, false);
-      assert.doesNotMatch(result.message, new RegExp(SECRET), text);
+      assert.doesNotMatch(result.message, new RegExp(SECRET, 'u'), text);
     }
   });
 
@@ -132,7 +132,7 @@ describe('license › license-leak', () => {
       TEST_LICENSE_OPTIONS,
     );
     assert.equal(result.valid, false);
-    assert.doesNotMatch(result.message, new RegExp(SECRET));
+    assert.doesNotMatch(result.message, new RegExp(SECRET, 'u'));
     assert.equal(result.customerName, undefined);
   });
 
@@ -141,7 +141,7 @@ describe('license › license-leak', () => {
     doc.licensee = `${SECRET}-tampered`;
     const result = validateLicense(JSON.stringify(doc), TEST_LICENSE_OPTIONS);
     assert.equal(result.valid, false);
-    assert.doesNotMatch(result.message, new RegExp(SECRET));
+    assert.doesNotMatch(result.message, new RegExp(SECRET, 'u'));
     assert.equal(result.customerName, undefined);
     assert.equal(result.licenseId, undefined);
   });

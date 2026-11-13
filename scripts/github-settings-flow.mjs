@@ -9,6 +9,13 @@
 
 import { approve } from './release/shared.mjs';
 
+/** The refs/tags/ or refs/heads/ prefix of a git ref. */
+const REF_PREFIX = /^refs\/(?:tags|heads)\//u;
+/** Splits "tag:v*" into its type and its name. */
+const POLICY_SEPARATOR = /:(?<name>.*)/u;
+/** The "@*" suffix of an allowed-actions pattern. */
+const ANY_VERSION_SUFFIX = /@\*$/u;
+
 /** GitHub's built-in "Repository admin" role, as a ruleset bypass actor. */
 const ADMIN_ROLE_ID = 5;
 const ADMIN_BYPASS = {
@@ -200,7 +207,7 @@ function refWords(ref) {
   if (ref === '~DEFAULT_BRANCH') {
     return 'the default branch';
   }
-  return ref.replace(/^refs\/(tags|heads)\//, '');
+  return ref.replace(REF_PREFIX, '');
 }
 
 function bypassWords(bypass) {
@@ -320,7 +327,7 @@ function planEnvironment(declared, state, repo, changes, drift) {
   }
   const declaredPolicies = env.tagPolicies.map((tag) => `tag:${tag}`);
   for (const policy of policies.filter((entry) => !declaredPolicies.includes(entry))) {
-    const [type, name] = policy.split(/:(.*)/);
+    const [type, name] = policy.split(POLICY_SEPARATOR);
     drift.push({
       path: `${prefix} › ${type === 'tag' ? 'tags' : 'branches'} allowed to deploy`,
       actual: name,
@@ -341,7 +348,9 @@ function allowedWords(selected) {
     parts.push('verified creators');
   }
   parts.push(
-    ...sorted(selected.patterns_allowed ?? []).map((pattern) => pattern.replace(/@\*$/, '')),
+    ...sorted(selected.patterns_allowed ?? []).map((pattern) =>
+      pattern.replace(ANY_VERSION_SUFFIX, ''),
+    ),
   );
   return parts.join(', ') || 'none';
 }

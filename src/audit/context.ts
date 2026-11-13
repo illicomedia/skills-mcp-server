@@ -11,6 +11,9 @@ import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
 import type { AuditContext, StackDetection } from './types.js';
 
+/** A Makefile target named qa* or test*. */
+const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
+
 function readEntries(directory: string): DirEntry[] {
   try {
     return listDirEntries(directory);
@@ -172,9 +175,7 @@ export function createAuditContext(projectPath: string): AuditContext {
   const hasMakefile =
     fileExists('Makefile') || fileExists('justfile') || fileExists('scripts/qa.sh');
   const makefileContent = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
-  const makefileHasQaRunner = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/m.test(
-    makefileContent,
-  );
+  const makefileHasQaRunner = MAKEFILE_QA_TARGET.test(makefileContent);
   const hasLocalQaRunner =
     fileExists('scripts/qa.sh') ||
     fileExists('scripts/qa') ||

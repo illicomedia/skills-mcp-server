@@ -6,6 +6,8 @@
 import { parseArgs } from 'node:util';
 import { BUMPS, EXACT_VERSION, PREID, SEMVER } from './versions.mjs';
 
+const NAME_SEPARATORS = /[ ,]+/u;
+
 /** What each value option expects, for the error when it is missing or wrong. */
 const VALUE_OPTIONS = {
   bump: `one of ${BUMPS.join(', ')}`,
@@ -46,8 +48,8 @@ const ACTIONS = {
   'expect-refusal': { as: 'expect-refusal', tarball: 'required' },
   stage: { as: 'stage', tarball: 'required' },
   rehearse: { as: 'rehearse', tarball: 'required' },
-  'github-release': { as: 'github-release', value: /./, key: 'tag', tarball: 'required' },
-  'check-tag': { as: 'check-tag', value: /./, key: 'tag' },
+  'github-release': { as: 'github-release', value: /./u, key: 'tag', tarball: 'required' },
+  'check-tag': { as: 'check-tag', value: /./u, key: 'tag' },
   'release-notes': { as: 'release-notes', value: SEMVER },
 };
 
@@ -71,7 +73,7 @@ function readOptions(argv) {
     parsed = parseArgs({ args, options: OPTIONS, allowPositionals: true });
   } catch (error) {
     // parseArgs quotes what it rejects: '--name', '-y, --yes' or '--name <value>'.
-    const quoted = error.message.split("'")[1].split(/[ ,]+/);
+    const quoted = error.message.split("'")[1].split(NAME_SEPARATORS);
     const flag = quoted.find((part) => part.startsWith('--')) ?? quoted[0];
     if (error.code !== 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') {
       throw new Error(`Unknown option: ${flag}`);

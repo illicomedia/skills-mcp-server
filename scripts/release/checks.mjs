@@ -3,12 +3,17 @@
 
 /** Pure checks on what GitHub and npm answer: CI runs, registry state, stage list, D21. */
 /** npm needs this version for Trusted Publishing (OIDC) and `npm stage publish`. */
+
+/** owner/name in a GitHub remote URL. */
+const GITHUB_SLUG = /github\.com[/:](?<slug>[^/]+\/[^/]+?)(?:\.git)?$/u;
+/** A "name: value" line of npm or gh output. */
+const FIELD_LINE = /^\s*(?<name>[a-z][a-z ]*?):\s*(?<value>.*)$/u;
 export const MIN_NPM_FOR_STAGING = '11.5.1';
 
 /** "owner/repo" of the GitHub repository in package.json, or null when it is not on GitHub. */
 export function githubRepoSlug(repository) {
   const url = typeof repository === 'string' ? repository : (repository?.url ?? '');
-  return /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url)?.[1] ?? null;
+  return GITHUB_SLUG.exec(url)?.groups.slug ?? null;
 }
 
 const GREEN = ['success', 'skipped', 'neutral'];
@@ -41,7 +46,7 @@ export function parseRegistryState(raw) {
 
 /** A command in a deprecation message: an AI agent reading the warning could run it unasked. */
 const SHELL_COMMAND =
-  /\b(npm|npx|pnpm|yarn|bunx?)\s+(i|install|add|exec|dlx|x)\b|\bcurl\b|\|\s*(ba)?sh\b/i;
+  /\b(?:npm|npx|pnpm|yarn|bunx?)\s+(?:i|install|add|exec|dlx|x)\b|\bcurl\b|\|\s*(?:ba)?sh\b/iu;
 
 /**
  * D21: a deprecation names its cause, the range to use instead and what the upgrade needs:
@@ -50,8 +55,11 @@ const SHELL_COMMAND =
  */
 export function deprecationProblems(message, packageName) {
   const problems = [];
-  const target = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const shape = new RegExp(`^\\S.*\\. Upgrade to ${target}@[\\^~]?\\d+\\.\\d+\\.\\d+ \\(.+\\)\\.$`);
+  const target = packageName.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const shape = new RegExp(
+    `^\\S.*\\. Upgrade to ${target}@[\\^~]?\\d+\\.\\d+\\.\\d+ \\(.+\\)\\.$`,
+    'u',
+  );
   if (!shape.test(message)) {
     problems.push(`write it as "<Cause>. Upgrade to ${packageName}@<range> (<prerequisites>)."`);
   }
@@ -73,16 +81,16 @@ export function parseStageList(text) {
   const entries = [];
   let current = null;
   for (const line of text.split('\n')) {
-    const match = /^\s*([a-z][a-z ]*?):\s*(.*)$/.exec(line);
+    const match = FIELD_LINE.exec(line);
     if (!match) {
       continue;
     }
-    const key = match[1].replace(/ (\w)/g, (_, letter) => letter.toUpperCase());
+    const key = match.groups.name.replace(/ (?<letter>\w)/gu, (_, letter) => letter.toUpperCase());
     if (key === 'id') {
-      current = { id: match[2].trim() };
+      current = { id: match.groups.value.trim() };
       entries.push(current);
     } else if (current) {
-      current[key] = match[2].trim();
+      current[key] = match.groups.value.trim();
     }
   }
   return entries;

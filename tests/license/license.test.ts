@@ -61,7 +61,7 @@ describe('license › license', () => {
     const res = validateLicense(JSON.stringify(tampered), TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
     assert.equal(res.tier, 'free');
-    assert.match(res.message, /signature/i);
+    assert.match(res.message, /signature/iu);
   });
 
   test('License: an extended updates_until is rejected as tampering', () => {
@@ -74,13 +74,13 @@ describe('license › license', () => {
     const { privateKey: rogue } = crypto.generateKeyPairSync('ed25519');
     const res = validateLicense(signLicense(licenseBody(), rogue), TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
-    assert.match(res.message, /signature/i);
+    assert.match(res.message, /signature/iu);
   });
 
   test('License: an unknown key id is rejected', () => {
     const res = validateLicense(signedLicense({ key_id: 'other' }), TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
-    assert.match(res.message, /key id/i);
+    assert.match(res.message, /key id/iu);
   });
 
   test('License: a build released after updates_until runs in free mode', () => {
@@ -114,7 +114,7 @@ describe('license › license', () => {
       TEST_LICENSE_OPTIONS,
     );
     assert.equal(res.valid, false);
-    assert.match(res.message, /binding/i);
+    assert.match(res.message, /binding/iu);
   });
 
   test('License: discovery order is env file, user config, then project file', () => {
@@ -163,31 +163,31 @@ describe('license › license', () => {
   test('License: release builds embed only public keys and no test keys', () => {
     for (const pem of Object.values(TRUSTED_LICENSE_KEYS)) {
       assert.equal(crypto.createPublicKey(pem).asymmetricKeyType, 'ed25519');
-      assert.doesNotMatch(pem, /PRIVATE/);
+      assert.doesNotMatch(pem, /PRIVATE/u);
     }
     const source = fs.readFileSync(
       new URL('../../dist/license/license.js', import.meta.url),
       'utf8',
     );
-    assert.doesNotMatch(source, /fqa_test_|fqa_live_/);
+    assert.doesNotMatch(source, /fqa_test_|fqa_live_/u);
   });
 
   test('License format v1: schema_version is required and future versions ask for a newer server', () => {
     const { schema_version: _omitted, ...withoutVersion } = licenseBody();
     const missing = validateLicense(signLicense(withoutVersion), TEST_LICENSE_OPTIONS);
     assert.equal(missing.valid, false);
-    assert.match(missing.message, /schema_version must be 1/);
+    assert.match(missing.message, /schema_version must be 1/u);
 
     const future = validateLicense(signedLicense({ schema_version: 2 }), TEST_LICENSE_OPTIONS);
     assert.equal(future.valid, false);
-    assert.match(future.message, /license format requires a newer MCP server/);
+    assert.match(future.message, /license format requires a newer MCP server/u);
 
     const wrongSchema = validateLicense(
       signedLicense({ $schema: 'https://example.invalid/other.json' }),
       TEST_LICENSE_OPTIONS,
     );
     assert.equal(wrongSchema.valid, false);
-    assert.match(wrongSchema.message, /\$schema must be/);
+    assert.match(wrongSchema.message, /\$schema must be/u);
 
     const { $schema: _noLink, ...withoutSchemaLink } = licenseBody();
     assert.equal(validateLicense(signLicense(withoutSchemaLink), TEST_LICENSE_OPTIONS).valid, true);

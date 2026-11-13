@@ -35,7 +35,7 @@ describe('security › source-hygiene', () => {
       if (entry.isDirectory()) {
         return entry.name === 'fixtures' ? [] : sourceFiles(full);
       }
-      return /\.(ts|mts|mjs|js|json)$/.test(entry.name) ? [full] : [];
+      return /\.(?:ts|mts|mjs|js|json)$/u.test(entry.name) ? [full] : [];
     });
   }
 
@@ -65,9 +65,9 @@ describe('security › source-hygiene', () => {
       const lines = fs.readFileSync(file, 'utf8').split('\n');
       lines.forEach((line, index) => {
         const fromCwd =
-          /path\.resolve\(\s*'(?!\/)/.test(line) ||
-          /path\.resolve\(\s*\)/.test(line) ||
-          /(readFileSync|readdirSync|existsSync|statSync|sourceFiles)\(\s*'(?!\/)[^']*'\s*[,)]/.test(
+          /path\.resolve\(\s*'(?!\/)/u.test(line) ||
+          /path\.resolve\(\s*\)/u.test(line) ||
+          /(?:readFileSync|readdirSync|existsSync|statSync|sourceFiles)\(\s*'(?!\/)[^']*'\s*[,)]/u.test(
             line,
           );
         if (fromCwd) {

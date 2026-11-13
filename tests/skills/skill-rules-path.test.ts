@@ -35,7 +35,7 @@ describe('skills › skill-rules-path', () => {
       skill_id: 'qa-core',
       project_path: dir,
     });
-    assert.match(text, /# qa-core \(test fixture\)/);
+    assert.match(text, /# qa-core \(test fixture\)/u);
   });
 
   test('get_skill_rules: a skill missing from the given project says where it looked', () => {
@@ -61,7 +61,7 @@ describe('skills › skill-rules-path', () => {
       });
       const result = res.result as { isError: boolean; content: { text: string }[] };
       assert.equal(result.isError, true, bad);
-      assert.match(result.content[0].text, /get_skill_rules/);
+      assert.match(result.content[0].text, /get_skill_rules/u);
     }
   });
 
@@ -71,7 +71,7 @@ describe('skills › skill-rules-path', () => {
       skill_id: 'qa-security',
       project_path: dir,
     });
-    assert.match(free, /Access Restricted/);
+    assert.match(free, /Access Restricted/u);
 
     const licensed = server();
     licensed.setLicenseKey(signedLicense());
@@ -79,7 +79,7 @@ describe('skills › skill-rules-path', () => {
       skill_id: 'qa-security',
       project_path: dir,
     });
-    assert.match(text, /# qa-security \(test fixture\)/);
+    assert.match(text, /# qa-security \(test fixture\)/u);
   });
 
   function call(args: Record<string, unknown>): {
@@ -104,14 +104,14 @@ describe('skills › skill-rules-path', () => {
     for (const bad of [42, true, ['a'], { a: 1 }]) {
       const res = call({ skill_id: 'qa-core', project_path: bad });
       assert.equal(res.error?.code, -32_602, JSON.stringify(bad));
-      assert.match(res.error?.message ?? '', /project_path/);
+      assert.match(res.error?.message ?? '', /project_path/u);
     }
   });
 
   test('get_skill_rules: an empty project_path counts as omitted (working directory)', () => {
     const res = call({ skill_id: 'qa-core', project_path: '' });
     assert.equal(res.error, undefined);
-    assert.doesNotMatch(res.text, /# qa-core \(test fixture\)/);
+    assert.doesNotMatch(res.text, /# qa-core \(test fixture\)/u);
   });
 
   test('get_skill_rules: a null project_path counts as omitted (working directory)', () => {
@@ -122,7 +122,7 @@ describe('skills › skill-rules-path', () => {
   test('get_skill_rules: a relative project_path is resolved and accepted', () => {
     const dir = projectWith('qa-core');
     const relative = path.relative(process.cwd(), dir);
-    assert.match(call({ skill_id: 'qa-core', project_path: relative }).text, /test fixture/);
+    assert.match(call({ skill_id: 'qa-core', project_path: relative }).text, /test fixture/u);
   });
 
   test('get_skill_rules: a trailing slash, dot segments and spaces in the path are fine', () => {
@@ -130,7 +130,7 @@ describe('skills › skill-rules-path', () => {
     writeSkillSources(dir, ['qa-core']);
     for (const variant of [`${dir}/`, `${dir}/./`, path.join(dir, 'x', '..')]) {
       fs.mkdirSync(path.join(dir, 'x'), { recursive: true });
-      assert.match(call({ skill_id: 'qa-core', project_path: variant }).text, /test fixture/);
+      assert.match(call({ skill_id: 'qa-core', project_path: variant }).text, /test fixture/u);
     }
   });
 
@@ -141,20 +141,20 @@ describe('skills › skill-rules-path', () => {
       project_path: path.join(dir, 'skills/qa-core/SKILL.md'),
     });
     assert.equal(res.isError, true);
-    assert.match(res.text, /not a directory/);
+    assert.match(res.text, /not a directory/u);
   });
 
   test('get_skill_rules: a symlink to a project works, a symlink to a system directory does not', () => {
     const dir = projectWith('qa-core');
     const good = path.join(root, 'link-to-project');
     fs.symlinkSync(dir, good);
-    assert.match(call({ skill_id: 'qa-core', project_path: good }).text, /test fixture/);
+    assert.match(call({ skill_id: 'qa-core', project_path: good }).text, /test fixture/u);
 
     const bad = path.join(root, 'link-to-etc');
     fs.symlinkSync('/etc', bad);
     const res = call({ skill_id: 'qa-core', project_path: bad });
     assert.equal(res.isError, true);
-    assert.match(res.text, /system directory/);
+    assert.match(res.text, /system directory/u);
   });
 
   test('get_skill_rules: finds the skill in each supported layout under project_path', () => {
@@ -170,7 +170,7 @@ describe('skills › skill-rules-path', () => {
       fs.writeFileSync(path.join(dir, layout, 'SKILL.md'), `# from ${layout}\n`);
       assert.match(
         call({ skill_id: 'qa-core', project_path: dir }).text,
-        new RegExp(`from ${layout}`),
+        new RegExp(`from ${layout}`, 'u'),
       );
     }
   });
@@ -181,10 +181,10 @@ describe('skills › skill-rules-path', () => {
     for (const id of ['nope', '../SKILL', '..', 'qa-core/../../SKILL', '']) {
       const res = call({ skill_id: id, project_path: dir });
       assert.ok(res.isError || res.error, id);
-      assert.doesNotMatch(res.text, /outside/);
-      assert.doesNotMatch(res.text, /Access Restricted|commercial/, id);
+      assert.doesNotMatch(res.text, /outside/u);
+      assert.doesNotMatch(res.text, /Access Restricted|commercial/u, id);
       if (id !== '') {
-        assert.match(res.text, /Unknown skill/, id);
+        assert.match(res.text, /Unknown skill/u, id);
       }
     }
   });
@@ -200,7 +200,7 @@ describe('skills › skill-rules-path', () => {
   test('get_skill_rules: a license file inside project_path is not read for the tier', () => {
     const dir = projectWith('qa-security');
     fs.writeFileSync(path.join(dir, '.qa-license.json'), signedLicense());
-    assert.match(call({ skill_id: 'qa-security', project_path: dir }).text, /Access Restricted/);
+    assert.match(call({ skill_id: 'qa-security', project_path: dir }).text, /Access Restricted/u);
   });
 
   test('get_skill_rules: each call uses its own project_path (no state kept between calls)', () => {
@@ -209,7 +209,7 @@ describe('skills › skill-rules-path', () => {
     const s = server();
     assert.match(
       callToolText(s, 'get_skill_rules', { skill_id: 'qa-core', project_path: a }),
-      /fixture/,
+      /fixture/u,
     );
     const res = s.handleRequest({
       jsonrpc: '2.0',

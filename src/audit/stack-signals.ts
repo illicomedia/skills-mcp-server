@@ -49,22 +49,16 @@ export function detectWebProject(fileExists: PathProbe, hasDir: PathProbe): bool
   return hasWebDocumentRoot || hasWebFrameworkConfig || hasBundlerStaticSite || hasNestedWebPackage;
 }
 
+/** Each forge and the host names of its remotes, in priority order (a config can name two). */
+const FORGES: readonly (readonly [GitForge, RegExp])[] = [
+  ['gitlab', /gitlab/iu],
+  ['forgejo', /forgejo|gitea|codeberg/iu],
+  ['bitbucket', /bitbucket/iu],
+  ['azure', /dev\.azure\.com|visualstudio\.com/iu],
+  ['github', /github/iu],
+];
+
 /** The code forge named in the git remote configuration. */
 export function detectGitForge(gitConfigContent: string): GitForge {
-  if (/gitlab/i.test(gitConfigContent)) {
-    return 'gitlab';
-  }
-  if (/forgejo|gitea|codeberg/i.test(gitConfigContent)) {
-    return 'forgejo';
-  }
-  if (/bitbucket/i.test(gitConfigContent)) {
-    return 'bitbucket';
-  }
-  if (/dev\.azure\.com|visualstudio\.com/i.test(gitConfigContent)) {
-    return 'azure';
-  }
-  if (/github/i.test(gitConfigContent)) {
-    return 'github';
-  }
-  return 'unknown';
+  return FORGES.find(([, host]) => host.test(gitConfigContent))?.[0] ?? 'unknown';
 }

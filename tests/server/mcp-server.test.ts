@@ -17,9 +17,9 @@ import { writeSkillSources } from '../helpers/skill-fixture.ts';
 describe('server › mcp-server', () => {
   test('Canary Watermark: Generates non-empty deterministic cryptographic token', () => {
     const token = generateCanaryWatermark('user_123', 'qa-security');
-    assert.match(token, /Fredo QA Skills Provenance/);
-    assert.match(token, /License=user_123/);
-    assert.match(token, /Skill=qa-security/);
+    assert.match(token, /Fredo QA Skills Provenance/u);
+    assert.match(token, /License=user_123/u);
+    assert.match(token, /Skill=qa-security/u);
   });
 
   test('MCP Server: Handles initialize handshake', () => {
@@ -62,13 +62,13 @@ describe('server › mcp-server', () => {
   test('MCP Server: list_skills under Free tier returns exactly 11 MIT skills', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // no key
     const text = callToolText(server, 'list_skills');
-    assert.match(text, /11 accessible under FREE plan/);
-    assert.match(text, /qa-core/);
-    assert.match(text, /dev-flow/);
-    assert.match(text, /qa-c-cpp/);
-    assert.match(text, /qa-rust/);
-    assert.match(text, /qa-go/);
-    assert.match(text, /qa-java/);
+    assert.match(text, /11 accessible under FREE plan/u);
+    assert.match(text, /qa-core/u);
+    assert.match(text, /dev-flow/u);
+    assert.match(text, /qa-c-cpp/u);
+    assert.match(text, /qa-rust/u);
+    assert.match(text, /qa-go/u);
+    assert.match(text, /qa-java/u);
     assert.ok(!text.includes('qa-security [PRO]'));
   });
 
@@ -84,24 +84,24 @@ describe('server › mcp-server', () => {
 
   test('MCP Server: list_skills renders every tier in a table with Tier and Access columns', () => {
     const text = listSkillsText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS));
-    assert.match(text, /\| Skill \| Tier \| Access \| Category \| Description \|/);
-    assert.match(text, /11 accessible under FREE plan, 25 listed/);
-    assert.match(text, /\| `qa-core` \| FREE \| ✅ Available \|/);
-    assert.match(text, /\| `qa-security` \| PRO \| 🔒 Requires Pro license \|/);
+    assert.match(text, /\| Skill \| Tier \| Access \| Category \| Description \|/u);
+    assert.match(text, /11 accessible under FREE plan, 25 listed/u);
+    assert.match(text, /\| `qa-core` \| FREE \| ✅ Available \|/u);
+    assert.match(text, /\| `qa-security` \| PRO \| 🔒 Requires Pro license \|/u);
     assert.match(
       text,
-      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/,
+      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/u,
     );
-    assert.match(text, /\.qa-license\.json/);
+    assert.match(text, /\.qa-license\.json/u);
   });
 
   test('MCP Server: list_skills explains why a plain license key string does not unlock paid skills', () => {
     const text = listSkillsText(
       new FredoQaMcpServer('fqa_pro_0123abcd_deadbeef0000', TEST_LICENSE_OPTIONS),
     );
-    assert.match(text, /11 accessible under FREE plan/);
-    assert.match(text, /could not be used/);
-    assert.match(text, /🔒 Requires Pro license/);
+    assert.match(text, /11 accessible under FREE plan/u);
+    assert.match(text, /could not be used/u);
+    assert.match(text, /🔒 Requires Pro license/u);
   });
 
   test('MCP Server: list_skills under Pro tier unlocks Pro rows and keeps Enterprise rows locked', () => {
@@ -111,10 +111,10 @@ describe('server › mcp-server', () => {
         TEST_LICENSE_OPTIONS,
       ),
     );
-    assert.match(text, /\| `qa-security` \| PRO \| ✅ Available \|/);
+    assert.match(text, /\| `qa-security` \| PRO \| ✅ Available \|/u);
     assert.match(
       text,
-      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/,
+      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/u,
     );
   });
 
@@ -132,10 +132,10 @@ describe('server › mcp-server', () => {
   test('MCP Server: list_skills under Pro tier returns 18 skills', () => {
     const server = new FredoQaMcpServer(signedLicense({ licensee: 'team' }), TEST_LICENSE_OPTIONS);
     const text = callToolText(server, 'list_skills');
-    assert.match(text, /19 accessible under PRO plan/);
-    assert.match(text, /qa-security/);
-    assert.match(text, /qa-accessibility/);
-    assert.match(text, /qa-c-cpp/);
+    assert.match(text, /19 accessible under PRO plan/u);
+    assert.match(text, /qa-security/u);
+    assert.match(text, /qa-accessibility/u);
+    assert.match(text, /qa-c-cpp/u);
   });
 
   test('MCP Server: list_skills under Enterprise tier returns 25 skills', () => {
@@ -144,9 +144,9 @@ describe('server › mcp-server', () => {
       TEST_LICENSE_OPTIONS,
     );
     const text = callToolText(server, 'list_skills');
-    assert.match(text, /25 accessible under ENTERPRISE plan/);
-    assert.match(text, /qa-gdpr-rgpd/);
-    assert.match(text, /qa-ai-infrastructure-compliance/);
+    assert.match(text, /25 accessible under ENTERPRISE plan/u);
+    assert.match(text, /qa-gdpr-rgpd/u);
+    assert.match(text, /qa-ai-infrastructure-compliance/u);
   });
 
   test('MCP Server: get_skill_rules returns watermark and content', () => {
@@ -168,8 +168,8 @@ describe('server › mcp-server', () => {
       process.chdir(tmpDir);
       const res = server.handleRequest(req);
       const text = (res.result as { content: Array<{ text: string }> }).content[0].text;
-      assert.match(text, /Fredo QA Skills Provenance/);
-      assert.match(text, /qa-security/);
+      assert.match(text, /Fredo QA Skills Provenance/u);
+      assert.match(text, /qa-security/u);
     } finally {
       process.chdir(previousCwd);
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -190,8 +190,8 @@ describe('server › mcp-server', () => {
       });
       const result = res.result as { content: Array<{ text: string }>; isError?: boolean };
       assert.strictEqual(result.isError, true);
-      assert.match(result.content[0].text, /not installed/);
-      assert.doesNotMatch(result.content[0].text, /qa:starter|qa:standard/);
+      assert.match(result.content[0].text, /not installed/u);
+      assert.doesNotMatch(result.content[0].text, /qa:starter|qa:standard/u);
     } finally {
       process.chdir(previousCwd);
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -205,7 +205,7 @@ describe('server › mcp-server', () => {
     assert.strictEqual(preview.previewOnly, true);
     assert.strictEqual(preview.requiresConfirmation, true);
     assert.strictEqual(preview.score, 0);
-    assert.match(preview.message, /requires explicit user confirmation/i);
+    assert.match(preview.message, /requires explicit user confirmation/iu);
   });
 
   test('MCP Server: quick_check with confirm: true returns structured preflight report', () => {
@@ -216,7 +216,7 @@ describe('server › mcp-server', () => {
     });
     const report = JSON.parse(text);
     assert.ok(report.status === 'ready' || report.status === 'needs_attention');
-    assert.match(report.prerequisites, /^\d+\/\d+ met$/);
+    assert.match(report.prerequisites, /^\d+\/\d+ met$/u);
     assert.ok(typeof report.score === 'number');
     assert.ok(report.totalChecks > 0);
     assert.ok(Array.isArray(report.results));
@@ -260,8 +260,8 @@ describe('server › mcp-server', () => {
       assert.strictEqual(result.success, true);
       assert.strictEqual(result.previewOnly, true);
       assert.strictEqual(result.requiresConfirmation, true);
-      assert.match(result.message, /PREVIEW ONLY - 0 files written to disk/);
-      assert.match(result.message, /USER CONFIRMATION REQUIRED/);
+      assert.match(result.message, /PREVIEW ONLY - 0 files written to disk/u);
+      assert.match(result.message, /USER CONFIRMATION REQUIRED/u);
       assert.ok(!fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-go')));
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -308,7 +308,7 @@ describe('server › mcp-server', () => {
       assert.strictEqual(result.success, false);
       assert.strictEqual(result.requiresAuth, true);
       assert.strictEqual(result.requiredTier, 'pro');
-      assert.match(result.message, /Authentication required/);
+      assert.match(result.message, /Authentication required/u);
       assert.ok(!fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-security')));
     });
   });
@@ -335,13 +335,13 @@ describe('server › mcp-server', () => {
         path.join(tmpDir, '.agents', 'skills', 'qa-security', 'SKILL.md'),
         'utf-8',
       );
-      assert.match(skillContent, /Fredo QA Skills Provenance/);
+      assert.match(skillContent, /Fredo QA Skills Provenance/u);
       const licenseContent = fs.readFileSync(
         path.join(tmpDir, '.agents', 'skills', 'qa-security', 'LICENSE'),
         'utf-8',
       );
-      assert.match(licenseContent, /Commercial Skills License/);
-      assert.match(licenseContent, /acmecorp/);
+      assert.match(licenseContent, /Commercial Skills License/u);
+      assert.match(licenseContent, /acmecorp/u);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -376,7 +376,7 @@ describe('server › mcp-server', () => {
     };
     const res2 = server.handleRequest(req2);
     const text2 = (res2.result as { content: Array<{ text: string }> }).content[0].text;
-    assert.match(text2, /25 accessible under ENTERPRISE plan/);
+    assert.match(text2, /25 accessible under ENTERPRISE plan/u);
   });
 
   test('MCP Server: sync_workspace_skills auto-detects stack and reports auth status', () => {
@@ -392,12 +392,12 @@ describe('server › mcp-server', () => {
         project_path: tmpDir,
         confirm: true,
       });
-      assert.match(text, /Fredo QA Skills Workspace Sync/);
-      assert.match(text, /Successfully Installed/);
-      assert.match(text, /qa-go/);
-      assert.match(text, /qa-core/);
-      assert.match(text, /Requires Authentication/);
-      assert.match(text, /qa-security/);
+      assert.match(text, /Fredo QA Skills Workspace Sync/u);
+      assert.match(text, /Successfully Installed/u);
+      assert.match(text, /qa-go/u);
+      assert.match(text, /qa-core/u);
+      assert.match(text, /Requires Authentication/u);
+      assert.match(text, /qa-security/u);
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-go', 'SKILL.md')));
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-core', 'SKILL.md')));
     } finally {
@@ -410,9 +410,9 @@ describe('server › mcp-server', () => {
     withTempDir('fredo-qa-test-sync-preview-', (tmpDir) => {
       fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/app\ngo 1.22\n');
       const text = callToolText(server, 'sync_workspace_skills', { project_path: tmpDir });
-      assert.match(text, /\[DRY-RUN PREVIEW\]/);
-      assert.match(text, /0 files written to disk/);
-      assert.match(text, /User agreement is required/i);
+      assert.match(text, /\[DRY-RUN PREVIEW\]/u);
+      assert.match(text, /0 files written to disk/u);
+      assert.match(text, /User agreement is required/iu);
       assert.ok(!fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-go')));
     });
   });
@@ -423,10 +423,10 @@ describe('server › mcp-server', () => {
       goProjectWithSkills(tmpDir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust' });
 
       const text = callToolText(server, 'prune_skills', { project_path: tmpDir });
-      assert.match(text, /\[DRY-RUN PREVIEW\]/);
-      assert.match(text, /Non-Destructive Archiving/);
-      assert.match(text, /qa-rust/);
-      assert.match(text, /qa-go/);
+      assert.match(text, /\[DRY-RUN PREVIEW\]/u);
+      assert.match(text, /Non-Destructive Archiving/u);
+      assert.match(text, /qa-rust/u);
+      assert.match(text, /qa-go/u);
       // Verified 0 files moved
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-rust', 'SKILL.md')));
       assert.ok(!fs.existsSync(path.join(tmpDir, '.agents', '.archive')));
@@ -439,8 +439,8 @@ describe('server › mcp-server', () => {
       goProjectWithSkills(tmpDir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust custom' });
 
       const text = callToolText(server, 'prune_skills', { project_path: tmpDir, confirm: true });
-      assert.match(text, /Successfully Archived/);
-      assert.match(text, /qa-rust/);
+      assert.match(text, /Successfully Archived/u);
+      assert.match(text, /qa-rust/u);
       // qa-rust is safely in .agents/.archive/ and not deleted
       assert.ok(!fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-rust')));
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', '.archive', 'qa-rust', 'SKILL.md')));
@@ -463,7 +463,7 @@ describe('server › mcp-server', () => {
         keep_skills: ['qa-rust'],
         confirm: true,
       });
-      assert.match(text, /Workspace Skills Up to Date/);
+      assert.match(text, /Workspace Skills Up to Date/u);
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-rust', 'SKILL.md')));
     });
   });

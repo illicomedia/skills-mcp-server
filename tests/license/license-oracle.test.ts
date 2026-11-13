@@ -70,8 +70,8 @@ describe('license › license-oracle', () => {
         return res.message;
       });
       assert.equal(new Set(results).size, 1, [...new Set(results)].join('\n'));
-      assert.match(results[0], /could not be used/);
-      assert.match(results[0], /~\/\.config\/fredo-qa\/license\.json/);
+      assert.match(results[0], /could not be used/u);
+      assert.match(results[0], /~\/\.config\/fredo-qa\/license\.json/u);
     });
   });
 
@@ -80,7 +80,7 @@ describe('license › license-oracle', () => {
       const file = path.join(dir, 'SECRETNAME.json');
       fs.writeFileSync(file, '{"SECRETKEY": "SECRETVALUE"}');
       const res = validateLicense(file, TEST_LICENSE_OPTIONS);
-      assert.doesNotMatch(res.message, /SECRET/);
+      assert.doesNotMatch(res.message, /SECRET/u);
     });
   });
 
@@ -95,7 +95,7 @@ describe('license › license-oracle', () => {
       fs.writeFileSync(expired, signedLicense({ updates_until: '2026-01-01T00:00:00Z' }));
       const res = validateLicense(expired, TEST_LICENSE_OPTIONS);
       assert.equal(res.isExpired, true);
-      assert.match(res.message, /covers releases up to/);
+      assert.match(res.message, /covers releases up to/u);
     });
   });
 
@@ -109,7 +109,7 @@ describe('license › license-oracle', () => {
       signedLicense({ key_id: 'other-key' }),
     ].map((text) => validateLicense(text, TEST_LICENSE_OPTIONS).message);
     assert.equal(new Set(messages).size, messages.length);
-    assert.ok(messages.every((m) => !/could not be used/.test(m)));
+    assert.ok(messages.every((m) => !/could not be used/u.test(m)));
   });
 
   test("the fixed discovery locations keep their detailed reasons (the user's own files)", () => {
@@ -117,12 +117,12 @@ describe('license › license-oracle', () => {
       fs.mkdirSync(path.join(home, '.config', 'fredo-qa'), { recursive: true });
       fs.writeFileSync(path.join(home, '.config', 'fredo-qa', 'license.json'), 'not json');
       const res = validateLicense(undefined, { ...TEST_LICENSE_OPTIONS, homeDir: home });
-      assert.match(res.message, /not valid JSON/);
+      assert.match(res.message, /not valid JSON/u);
     });
     withTempDir('fqa-oracle-project-', (project) => {
       fs.writeFileSync(path.join(project, '.qa-license.json'), '[]');
       const res = validateLicense(undefined, { ...TEST_LICENSE_OPTIONS, projectRoot: project });
-      assert.match(res.message, /JSON object/);
+      assert.match(res.message, /JSON object/u);
     });
   });
 

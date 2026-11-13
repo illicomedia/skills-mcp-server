@@ -34,7 +34,7 @@ describe('license › provenance-ids', () => {
   test('the watermark and the rules answer carry the license id, no name or email', () => {
     const { skill, rules } = installed(signedLicense({ licensee: NAME, contact: EMAIL }));
     for (const text of [skill, rules]) {
-      assert.match(text, /Provenance: License=LIC-2026-000123;/);
+      assert.match(text, /Provenance: License=LIC-2026-000123;/u);
       assert.equal(text.includes(NAME), false);
       assert.equal(text.includes(EMAIL), false);
     }
@@ -43,8 +43,8 @@ describe('license › provenance-ids', () => {
   test('the watermark writes only safe characters, whatever id it is given', () => {
     const mark = generateCanaryWatermark('LIC-1 --> <b>\n\r"x"/SEAT_2', 'qa-security');
     assert.equal(mark.indexOf('-->'), mark.length - 3, 'only the closing --> of the comment');
-    assert.equal(/[\n\r<">]/.test(mark.slice(4, -3)), false);
+    assert.equal(/[\n\r<">]/u.test(mark.slice(4, -3)), false);
     // each unsafe character becomes '_': ' ', '>', '<', newline, carriage return, quote
-    assert.match(mark, /License=LIC-1_--___b____x_\/SEAT_2;/);
+    assert.match(mark, /License=LIC-1_--___b____x_\/SEAT_2;/u);
   });
 });

@@ -84,7 +84,7 @@ describe('server › framing', () => {
       .map((l) => JSON.parse(l));
     assert.equal(answers.length, 3);
     assert.equal(answers[0].error.code, -32_700);
-    assert.match(answers[0].error.message, /maximum allowed size/);
+    assert.match(answers[0].error.message, /maximum allowed size/u);
     assert.equal(answers[1].id, 7);
     assert.equal(answers[2].id, 8);
   });
@@ -257,7 +257,7 @@ describe('server › framing', () => {
     const euros = '€'.repeat(Math.floor(MAX_REQUEST_BYTES / 3) + 1); // fewer characters than bytes
     assert.ok(euros.length < MAX_REQUEST_BYTES);
     assert.ok(Buffer.byteLength(euros) > MAX_REQUEST_BYTES);
-    assert.match(String(server.handleLine(euros)), /maximum allowed size/);
+    assert.match(String(server.handleLine(euros)), /maximum allowed size/u);
   });
 
   test('LineFramer: a partial line is copied, so a reused or huge chunk is never kept alive', () => {

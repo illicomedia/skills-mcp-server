@@ -135,7 +135,7 @@ describe('security › path-guard-system', () => {
       if (fs.existsSync(below)) {
         assert.throws(
           () => validateSafeProjectPath(below, 'op'),
-          /cannot target system directory/,
+          /cannot target system directory/u,
           below,
         );
       }
@@ -146,11 +146,11 @@ describe('security › path-guard-system', () => {
     assert.throws(
       () =>
         validateSafeProjectPath(path.join(root, '..', '..', '..', '..', 'etc', 'default'), 'op'),
-      /cannot target system directory|does not exist/,
+      /cannot target system directory|does not exist/u,
     );
     assert.throws(
       () => validateSafeProjectPath('/tmp/../etc/default', 'op'),
-      /cannot target system directory/,
+      /cannot target system directory/u,
     );
   });
 
@@ -159,11 +159,11 @@ describe('security › path-guard-system', () => {
   }, () => {
     const direct = path.join(root, 'to-usr-bin');
     fs.symlinkSync('/usr/bin', direct);
-    assert.throws(() => validateSafeProjectPath(direct, 'op'), /cannot target system directory/);
+    assert.throws(() => validateSafeProjectPath(direct, 'op'), /cannot target system directory/u);
 
     const chained = path.join(root, 'chain');
     fs.symlinkSync(direct, chained);
-    assert.throws(() => validateSafeProjectPath(chained, 'op'), /cannot target system directory/);
+    assert.throws(() => validateSafeProjectPath(chained, 'op'), /cannot target system directory/u);
   });
 
   test('validateSafeProjectPath: normal project folders still work', () => {
@@ -176,6 +176,6 @@ describe('security › path-guard-system', () => {
   });
 
   test('validateSafeProjectPath: the error names the operation', { skip: !posix }, () => {
-    assert.throws(() => validateSafeProjectPath('/etc/default', 'quick_check'), /\[quick_check\]/);
+    assert.throws(() => validateSafeProjectPath('/etc/default', 'quick_check'), /\[quick_check\]/u);
   });
 });

@@ -32,18 +32,18 @@ describe('license › license-read', () => {
       const file = path.join(dir, 'a.txt');
       fs.writeFileSync(file, 'é'.repeat(4));
       assert.equal(readTextBounded(file, 8), 'éééé');
-      assert.throws(() => readTextBounded(file, 7), /exceeds 7 bytes/);
+      assert.throws(() => readTextBounded(file, 7), /exceeds 7 bytes/u);
     });
   });
 
   test('readTextBounded: a directory is not a regular file', () => {
     withTemp('fredo-qa-read-', (dir) => {
-      assert.throws(() => readTextBounded(dir, 10), /not a regular file/);
+      assert.throws(() => readTextBounded(dir, 10), /not a regular file/u);
     });
   });
 
   test('readTextBounded: a missing file keeps its filesystem error', () => {
-    assert.throws(() => readTextBounded('/nonexistent/fredo-qa-file', 10), /ENOENT/);
+    assert.throws(() => readTextBounded('/nonexistent/fredo-qa-file', 10), /ENOENT/u);
   });
 
   test('license path: an endless device is refused instead of exhausting memory', {
@@ -52,7 +52,7 @@ describe('license › license-read', () => {
     const res = validateLicense('/dev/zero', TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
     assert.equal(res.tier, 'free');
-    assert.match(reasonFor('/dev/zero'), /not a regular file/);
+    assert.match(reasonFor('/dev/zero'), /not a regular file/u);
   });
 
   test('license path: a named pipe is refused instead of blocking the server', {
@@ -63,14 +63,14 @@ describe('license › license-read', () => {
       execFileSync('mkfifo', [fifo]);
       const res = validateLicense(fifo, TEST_LICENSE_OPTIONS);
       assert.equal(res.tier, 'free');
-      assert.match(reasonFor(fifo), /not a regular file/);
+      assert.match(reasonFor(fifo), /not a regular file/u);
     });
   });
 
   test('license path: a /proc file that claims size 0 still obeys the byte cap', {
     skip: process.platform !== 'linux',
   }, () => {
-    assert.throws(() => readTextBounded('/proc/self/environ', 1), /exceeds 1 bytes/);
+    assert.throws(() => readTextBounded('/proc/self/environ', 1), /exceeds 1 bytes/u);
   });
 
   const CAP = 64 * 1024;
@@ -88,7 +88,7 @@ describe('license › license-read', () => {
       fs.writeFileSync(file, padded(CAP + 1));
       const res = validateLicense(file, TEST_LICENSE_OPTIONS);
       assert.equal(res.valid, false);
-      assert.match(reasonFor(file), /exceeds 65536 bytes/);
+      assert.match(reasonFor(file), /exceeds 65536 bytes/u);
     });
   });
 
@@ -96,14 +96,14 @@ describe('license › license-read', () => {
     assert.equal(validateLicense(padded(CAP), TEST_LICENSE_OPTIONS).valid, true);
     const res = validateLicense(padded(CAP + 1), TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
-    assert.match(res.message, /exceeds 65536 bytes/);
+    assert.match(res.message, /exceeds 65536 bytes/u);
   });
 
   test('license inline: a megabyte of text is refused quickly, not parsed', () => {
     const started = Date.now();
     const res = validateLicense(`{"a":"${'x'.repeat(1024 * 1024)}"}`, TEST_LICENSE_OPTIONS);
     assert.equal(res.valid, false);
-    assert.match(res.message, /exceeds 65536 bytes/);
+    assert.match(res.message, /exceeds 65536 bytes/u);
     assert.ok(Date.now() - started < 1000);
   });
 
@@ -143,7 +143,7 @@ describe('license › license-read', () => {
         const device = path.join(dir, 'device.json');
         fs.symlinkSync('/dev/zero', device);
         assert.equal(validateLicense(device, TEST_LICENSE_OPTIONS).valid, false);
-        assert.match(reasonFor(device), /not a regular file/);
+        assert.match(reasonFor(device), /not a regular file/u);
       }
     });
   });
@@ -155,7 +155,7 @@ describe('license › license-read', () => {
       if (fs.existsSync(device)) {
         const res = validateLicense(device, TEST_LICENSE_OPTIONS);
         assert.equal(res.valid, false, device);
-        assert.match(reasonFor(device), /not a regular file/, device);
+        assert.match(reasonFor(device), /not a regular file/u, device);
       }
     }
   });
@@ -168,7 +168,7 @@ describe('license › license-read', () => {
       fs.writeFileSync(file, signedLicense(), { mode: 0o000 });
       const res = validateLicense(file, TEST_LICENSE_OPTIONS);
       assert.equal(res.valid, false);
-      assert.match(reasonFor(file), /could not be read/);
+      assert.match(reasonFor(file), /could not be read/u);
     });
   });
 
@@ -193,7 +193,7 @@ describe('license › license-read', () => {
           projectRoot: project,
         });
         assert.equal(res.valid, false);
-        assert.match(res.message, /not valid JSON/);
+        assert.match(res.message, /not valid JSON/u);
       });
     });
   });
@@ -210,7 +210,7 @@ describe('license › license-read', () => {
           projectRoot: project,
         });
         assert.equal(res.valid, false);
-        assert.match(res.message, /not a regular file/);
+        assert.match(res.message, /not a regular file/u);
       });
     });
   });
@@ -221,7 +221,7 @@ describe('license › license-read', () => {
       fs.writeFileSync(file, '');
       assert.equal(readTextBounded(file, 0), '');
       fs.writeFileSync(file, 'x');
-      assert.throws(() => readTextBounded(file, 0), /exceeds 0 bytes/);
+      assert.throws(() => readTextBounded(file, 0), /exceeds 0 bytes/u);
     });
   });
 
@@ -261,7 +261,7 @@ describe('license › license-read', () => {
       fs.writeFileSync(file, `\uFEFF${JSON.stringify(doc)}`);
       const res = validateLicense(file, TEST_LICENSE_OPTIONS);
       assert.equal(res.valid, false);
-      assert.match(reasonFor(file), /signature does not match/);
+      assert.match(reasonFor(file), /signature does not match/u);
     });
   });
 });

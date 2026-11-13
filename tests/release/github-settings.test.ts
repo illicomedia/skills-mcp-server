@@ -186,7 +186,7 @@ describe('release › github-settings', () => {
 
     function route(request: string) {
       for (const [pattern, handler] of Object.entries(handlers)) {
-        const match = new RegExp(`^${pattern.replace(/[?]/g, '\\?')}$`).exec(request);
+        const match = new RegExp(`^${pattern.replace(/[?]/gu, '\\?')}$`, 'u').exec(request);
         if (match) {
           return { handler, args: match.slice(1) };
         }
@@ -254,10 +254,10 @@ describe('release › github-settings', () => {
       tokenFile: '/t',
     });
     assert.strictEqual(parseSettingsArgs(['--apply', '--yes']).yes, true);
-    assert.throws(() => parseSettingsArgs([]), /Choose one of --check or --apply/);
-    assert.throws(() => parseSettingsArgs(['--check', '--apply']), /Choose one/);
-    assert.throws(() => parseSettingsArgs(['--check', '--token-file']), /expects a path/);
-    assert.throws(() => parseSettingsArgs(['--delete-everything']), /Unknown option/);
+    assert.throws(() => parseSettingsArgs([]), /Choose one of --check or --apply/u);
+    assert.throws(() => parseSettingsArgs(['--check', '--apply']), /Choose one/u);
+    assert.throws(() => parseSettingsArgs(['--check', '--token-file']), /expects a path/u);
+    assert.throws(() => parseSettingsArgs(['--delete-everything']), /Unknown option/u);
   });
 
   test('A bare repository is configured in a safe order, then read back as matching', async () => {
@@ -315,10 +315,10 @@ describe('release › github-settings', () => {
     world.gh.policies.push({ name: 'v*', type: 'branch' });
     assert.strictEqual(await checkSettings(world.ctx, DECLARED), false);
     assert.strictEqual(await applySettings(world.ctx, DECLARED, { yes: true }), false);
-    assert.ok(world.logs.some((line) => /^rulesets › legacy .*\(not declared/.test(line)));
+    assert.ok(world.logs.some((line) => /^rulesets › legacy .*\(not declared/u.test(line)));
     assert.ok(
       world.logs.some((line) =>
-        /^environments › npm-publish › branches allowed to deploy\s+v\*\s+\(not declared/.test(
+        /^environments › npm-publish › branches allowed to deploy\s+v\*\s+\(not declared/u.test(
           line,
         ),
       ),
@@ -335,7 +335,7 @@ describe('release › github-settings', () => {
 
     const unattended = fakeGitHub();
     unattended.ctx.interactive = false;
-    await assert.rejects(applySettings(unattended.ctx, DECLARED), /pass --yes/);
+    await assert.rejects(applySettings(unattended.ctx, DECLARED), /pass --yes/u);
     assert.deepStrictEqual(unattended.writes(), []);
   });
 
@@ -344,20 +344,20 @@ describe('release › github-settings', () => {
     failing.gh.failOn = `POST ${REPO}/rulesets`;
     await assert.rejects(
       applySettings(failing.ctx, DECLARED, { yes: true }),
-      /create ruleset "main" failed: 422 Validation Failed/,
+      /create ruleset "main" failed: 422 Validation Failed/u,
     );
     const forbidden = fakeGitHub();
     forbidden.gh.getStatus[`${REPO}/actions/permissions`] = 403;
     await assert.rejects(
       readState(forbidden.ctx, DECLARED),
-      /actions\/permissions answered 403: Forbidden/,
+      /actions\/permissions answered 403: Forbidden/u,
     );
     const broken = fakeGitHub();
     broken.gh.getStatus[ENV] = 500;
-    await assert.rejects(readState(broken.ctx, DECLARED), /npm-publish answered 500/);
+    await assert.rejects(readState(broken.ctx, DECLARED), /npm-publish answered 500/u);
     const silent = fakeGitHub();
     silent.ctx.api = async () => ({ status: 401, data: null });
-    await assert.rejects(readState(silent.ctx, DECLARED), /answered 401: no details/);
+    await assert.rejects(readState(silent.ctx, DECLARED), /answered 401: no details/u);
   });
 
   test('Settings can also be switched off: features are disabled, not left as they were', () => {
@@ -409,7 +409,7 @@ describe('release › github-settings', () => {
     for (const file of fs.readdirSync(dir)) {
       for (const [, ref] of fs
         .readFileSync(path.join(dir, file), 'utf8')
-        .matchAll(/uses:\s*([^@\s]+)@/g)) {
+        .matchAll(/uses:\s*(?<ref>[^@\s]+)@/gu)) {
         if (ref.startsWith('./')) {
           continue;
         }
@@ -463,7 +463,7 @@ describe('release › github-settings', () => {
     assert.ok(
       planSettings(DECLARED, state).changes.some((c) => c.summary === 'list the allowed actions'),
     );
-    await assert.rejects(applySettings(ctx, DECLARED, { yes: true }), /failed: 500$/);
+    await assert.rejects(applySettings(ctx, DECLARED, { yes: true }), /failed: 500$/u);
 
     const reviewersWithoutLogin: Record<string, { status: number; data: unknown }> = {
       ...answers,
@@ -487,7 +487,7 @@ describe('release › github-settings', () => {
       api: async (_m: string, url: string) =>
         url === ENV ? { status: 503, data: null } : answers[url],
     };
-    await assert.rejects(readState(envError, DECLARED), /npm-publish answered 503: no details/);
+    await assert.rejects(readState(envError, DECLARED), /npm-publish answered 503: no details/u);
   });
 
   test('The report speaks plainly: areas, "now -> after", and what needs a person', async () => {
@@ -500,14 +500,14 @@ describe('release › github-settings', () => {
     world.logs.length = 0;
     assert.strictEqual(await checkSettings(world.ctx, DECLARED), false);
     const expected = [
-      /^illicomedia\/skills-mcp-server differs from \.github\/settings\.json: 2 changes, 3 items to review by hand\.$/,
-      /^PATH\s+ACTUAL\s+REQUIRED$/,
-      /^rulesets › main\s+branch the default branch; blocks delete; bypass nobody\s+branch the default branch; blocks delete, force-push; bypass nobody$/,
-      /^security › push protection\s+off\s+on$/,
-      /^rulesets › legacy\s+branch release; blocks required_signatures; bypass User:7:always\s+\(not declared: remove by hand if unwanted\)$/,
-      /^environments › npm-publish › branches allowed to deploy\s+v\*\s+\(not declared: only the declared tags may publish\)$/,
-      /^environments › npm-publish › tags allowed to deploy\s+x\*\s+\(not declared: only the declared tags may publish\)$/,
-      /^Nothing was changed\. To apply: node scripts\/github-settings\.mjs --apply$/,
+      /^illicomedia\/skills-mcp-server differs from \.github\/settings\.json: 2 changes, 3 items to review by hand\.$/u,
+      /^PATH\s+ACTUAL\s+REQUIRED$/u,
+      /^rulesets › main\s+branch the default branch; blocks delete; bypass nobody\s+branch the default branch; blocks delete, force-push; bypass nobody$/u,
+      /^security › push protection\s+off\s+on$/u,
+      /^rulesets › legacy\s+branch release; blocks required_signatures; bypass User:7:always\s+\(not declared: remove by hand if unwanted\)$/u,
+      /^environments › npm-publish › branches allowed to deploy\s+v\*\s+\(not declared: only the declared tags may publish\)$/u,
+      /^environments › npm-publish › tags allowed to deploy\s+x\*\s+\(not declared: only the declared tags may publish\)$/u,
+      /^Nothing was changed\. To apply: node scripts\/github-settings\.mjs --apply$/u,
     ];
     assert.strictEqual(world.logs.length, expected.length, world.logs.join('\n'));
     for (const [index, pattern] of expected.entries()) {
@@ -576,10 +576,10 @@ describe('release › github-settings', () => {
     world.gh.rulesets.push({ id: 100, name: 'bare', target: 'branch', enforcement: 'evaluate' });
     world.logs.length = 0;
     assert.strictEqual(await checkSettings(world.ctx, DECLARED), false);
-    assert.match(world.logs[0], /: 0 changes, 1 item to review by hand\.$/);
+    assert.match(world.logs[0], /: 0 changes, 1 item to review by hand\.$/u);
     assert.ok(
       world.logs.some((line) =>
-        /^rulesets › bare\s+branch \(none\); blocks nothing; bypass nobody\s+\(not declared/.test(
+        /^rulesets › bare\s+branch \(none\); blocks nothing; bypass nobody\s+\(not declared/u.test(
           line,
         ),
       ),
@@ -608,7 +608,7 @@ describe('release › github-settings', () => {
     assert.strictEqual(await checkSettings(world.ctx, DECLARED), false);
     assert.ok(
       world.logs.some((line) =>
-        /^features › deploy key "deploy-key-ci"\s+present\s+\(not declared/.test(line),
+        /^features › deploy key "deploy-key-ci"\s+present\s+\(not declared/u.test(line),
       ),
     );
   });

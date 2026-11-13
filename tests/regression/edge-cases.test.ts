@@ -42,18 +42,18 @@ describe('regression › edge-cases', () => {
 
   test('loadSkillContent: an unreadable candidate falls through to "not installed"', () => {
     const dir = project('skills/free/qa-core/SKILL.md/');
-    assert.throws(() => loadSkillContent('qa-core', dir), /not installed|SKILL\.md/i);
+    assert.throws(() => loadSkillContent('qa-core', dir), /not installed|SKILL\.md/iu);
   });
 
   test('installSkill: refuses a bad project and a symlink escape, without writing', () => {
-    assert.match(installSkill('qa-core', path.join(root, 'absent')).message, /Failed to install/);
+    assert.match(installSkill('qa-core', path.join(root, 'absent')).message, /Failed to install/u);
 
     const dir = project('skills/free/qa-core/SKILL.md');
     const outside = project();
     fs.symlinkSync(outside, path.join(dir, '.agents'));
     const result = installSkill('qa-core', dir, undefined, { confirm: true });
     assert.equal(result.success, false);
-    assert.match(result.message, /Security restriction/);
+    assert.match(result.message, /Security restriction/u);
     assert.deepEqual(fs.readdirSync(outside), []);
   });
 
@@ -64,8 +64,8 @@ describe('regression › edge-cases', () => {
     );
     const result = installSkill('qa-core', dir, undefined, { confirm: true });
     assert.equal(result.success, false);
-    assert.match(result.message, /Failed to install skill 'qa-core'/);
-    assert.doesNotMatch(result.message, /empty|not installed/);
+    assert.match(result.message, /Failed to install skill 'qa-core'/u);
+    assert.doesNotMatch(result.message, /empty|not installed/u);
   });
 
   test('detectProjectSkills: well-known and DNS projects', () => {
@@ -143,11 +143,11 @@ describe('regression › edge-cases', () => {
   test('pruneSkills: nothing installed, unreadable folder, and symlinked skills', () => {
     const empty = pruneSkills(project());
     assert.equal(empty.success, true);
-    assert.match(empty.summaryMessage, /Nothing to do/);
+    assert.match(empty.summaryMessage, /Nothing to do/u);
 
     const broken = pruneSkills(project('.agents/skills'));
     assert.equal(broken.success, false);
-    assert.match(broken.summaryMessage, /Failed to read/);
+    assert.match(broken.summaryMessage, /Failed to read/u);
 
     const dir = project('.agents/skills/plain/SKILL.md');
     const target = project('SKILL.md');
@@ -188,7 +188,7 @@ describe('regression › edge-cases', () => {
       try {
         const result = pruneSkills(stuck, { confirm: true });
         assert.deepEqual(result.archivedSkills, []);
-        assert.match(result.summaryMessage, /old/);
+        assert.match(result.summaryMessage, /old/u);
       } finally {
         fs.chmodSync(path.join(stuck, '.agents/.archive'), 0o755);
       }
@@ -202,9 +202,9 @@ describe('regression › edge-cases', () => {
     const meta = findSkill('qa-security');
     assert.ok(meta);
     const text = getCommercialLicenseText(meta, {} as never);
-    assert.match(text, /Licensed Organization/);
-    assert.match(text, /License: unknown/);
-    assert.match(text, /Updates Until: unknown/);
+    assert.match(text, /Licensed Organization/u);
+    assert.match(text, /License: unknown/u);
+    assert.match(text, /Updates Until: unknown/u);
     assert.ok(
       resolveSkillLicense(meta, {} as never).length > 0,
       'searches from the working directory',
@@ -217,10 +217,10 @@ describe('regression › edge-cases', () => {
   });
 
   test('security guard: bad input, files, and symlinks that leave the project', () => {
-    assert.throws(() => validateSafeProjectPath('', 'op'), /non-empty string/);
-    assert.throws(() => validateSafeProjectPath(7 as never, 'op'), /non-empty string/);
+    assert.throws(() => validateSafeProjectPath('', 'op'), /non-empty string/u);
+    assert.throws(() => validateSafeProjectPath(7 as never, 'op'), /non-empty string/u);
     const file = path.join(project('file.txt'), 'file.txt');
-    assert.throws(() => validateSafeProjectPath(file, 'op'), /not a directory/);
+    assert.throws(() => validateSafeProjectPath(file, 'op'), /not a directory/u);
 
     const dir = project('real/');
     fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'inside'));
@@ -228,7 +228,7 @@ describe('regression › edge-cases', () => {
     validateSafeWriteTarget(dir, path.join(dir, 'inside', 'x'));
     assert.throws(
       () => validateSafeWriteTarget(dir, path.join(dir, 'outside', 'x')),
-      /Security restriction/,
+      /Security restriction/u,
     );
     validateSafeWriteTarget(path.parse(dir).root, dir);
   });
@@ -268,7 +268,7 @@ describe('regression › edge-cases', () => {
   test('tools: project tools use the given folder, or the working directory', () => {
     const run = (args: Record<string, unknown>) =>
       ToolExecutor.execute('prune_skills', args, undefined, () => undefined, TEST_LICENSE_OPTIONS);
-    assert.match(run({ project_path: project() }), /Nothing to do/);
+    assert.match(run({ project_path: project() }), /Nothing to do/u);
     assert.ok(run({}).length > 0);
   });
 
@@ -281,10 +281,10 @@ describe('regression › edge-cases', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
     const tooLong = JSON.parse(String(server.handleLine('x'.repeat(MAX_REQUEST_BYTES + 1))));
     assert.equal(tooLong.error.code, -32_700);
-    assert.match(tooLong.error.message, /maximum allowed size/);
+    assert.match(tooLong.error.message, /maximum allowed size/u);
     assert.equal(server.handleLine('   '), null);
     assert.equal(server.handleLine('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);
-    assert.match(String(server.handleLine('{oops')), /Parse error/);
+    assert.match(String(server.handleLine('{oops')), /Parse error/u);
     assert.equal(
       JSON.parse(String(server.handleLine('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'))).id,
       1,
@@ -305,8 +305,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const { id } = JSON.parse(line);
   console.log(JSON.stringify({ id, result: id === 1 ? { protocolVersion: '2024-11-05', serverInfo: { version: '9.9.9' } } : {} }));
 });`);
-    await assert.rejects(smokeTestServer(noise, '9.9.9'), /no tools/);
-    await assert.rejects(smokeTestServer(path.join(root, 'absent-binary'), '9.9.9'), /ENOENT/);
+    await assert.rejects(smokeTestServer(noise, '9.9.9'), /no tools/u);
+    await assert.rejects(smokeTestServer(path.join(root, 'absent-binary'), '9.9.9'), /ENOENT/u);
 
     const hangsUp = fakeServer(`
 import readline from 'node:readline';
@@ -315,10 +315,10 @@ readline.createInterface({ input: process.stdin }).once('line', () => {
   process.stdin.destroy();
   setTimeout(() => process.exit(0), 600);
 });`);
-    await assert.rejects(smokeTestServer(hangsUp, '9.9.9', 2000), /EPIPE|exited early|no answer/);
+    await assert.rejects(smokeTestServer(hangsUp, '9.9.9', 2000), /EPIPE|exited early|no answer/u);
 
     const closed = path.join(fs.mkdtempSync(path.join(root, 'smoke-')), 'server.sh');
     fs.writeFileSync(closed, '#!/bin/sh\nexec 0<&-\nsleep 0.3\n', { mode: 0o755 });
-    await assert.rejects(smokeTestServer(closed, '9.9.9', 2000), /EPIPE|exited early|no answer/);
+    await assert.rejects(smokeTestServer(closed, '9.9.9', 2000), /EPIPE|exited early|no answer/u);
   });
 });

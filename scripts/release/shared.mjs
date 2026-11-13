@@ -4,6 +4,8 @@
 /** What every release step uses: git and npm through ctx, the npm state, confirmations. */
 
 import { parseRegistryState } from './checks.mjs';
+
+const NOT_FOUND = /E404/u;
 export const RELEASE_BRANCH = 'main';
 
 export const REGISTRY_ATTEMPTS = 30;
@@ -22,7 +24,7 @@ export function registryState(ctx, packageName) {
   try {
     return parseRegistryState(npm(ctx, 'view', packageName, 'versions', 'dist-tags', '--json'));
   } catch (error) {
-    if (/E404/.test(error.message)) {
+    if (NOT_FOUND.test(error.message)) {
       return { versions: [], distTags: {} };
     }
     throw error;

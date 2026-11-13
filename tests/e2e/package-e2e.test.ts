@@ -41,13 +41,13 @@ describe('e2e › package-e2e', () => {
     );
     assert.ok(packed.files.includes('dist/index.js'));
     assert.ok(packed.files.includes('dist/index.d.ts'));
-    assert.ok(!packed.files.some((file) => /\.test\.|^src\/|^tests\/|^scripts\//.test(file)));
+    assert.ok(!packed.files.some((file) => /\.test\.|^src\/|^tests\/|^scripts\//u.test(file)));
   });
 
   test('Package: every shipped dist file comes from a current source file (no stale build output)', () => {
     const orphans = packed.files
       .filter((file) => file.startsWith('dist/'))
-      .map((file) => file.replace(/^dist\//, 'src/').replace(/(\.d\.ts|\.js)$/, '.ts'))
+      .map((file) => file.replace(/^dist\//u, 'src/').replace(/(?:\.d\.ts|\.js)$/u, '.ts'))
       .filter((source) => !fs.existsSync(path.join(ROOT, source)));
     assert.deepStrictEqual(orphans, []);
   });

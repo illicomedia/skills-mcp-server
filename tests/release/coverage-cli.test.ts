@@ -15,7 +15,7 @@ describe('release › coverage-cli', () => {
       scripts: Record<string, string>;
     };
     assert.equal(pkg.scripts['test:coverage'], 'node scripts/run-coverage.mjs');
-    assert.doesNotMatch(pkg.scripts['test:coverage'], /test-isolation/);
+    assert.doesNotMatch(pkg.scripts['test:coverage'], /test-isolation/u);
   });
 
   test('coverage argv never passes --test-isolation=none on Node 22', () => {

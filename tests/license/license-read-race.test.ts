@@ -56,9 +56,9 @@ for (let i = 0; ; i += 1) {
     `;
     const { done: finished, out, err } = await runModuleInChild(script);
     assert.equal(finished, true, 'the read blocked on a named pipe');
-    assert.match(out, /^done \d+/, err);
+    assert.match(out, /^done \d+/u, err);
     // The swap really happened: some reads found the pipe (and were refused), others the file.
-    const refused = Number(/^done (\d+)/.exec(out)?.[1]);
+    const refused = Number(/^done (?<refused>\d+)/u.exec(out)?.groups?.refused);
     assert.ok(refused > 0 && refused < 20_000, `refused ${refused} of 20000 reads`);
   });
 });

@@ -12,7 +12,7 @@ const MCP_PUBLISHER_VERSION = '1.8.9';
 const MCP_SERVER_SCHEMA =
   'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json';
 
-const MCP_NAME = /^io\.github\.[A-Za-z0-9-]+\/[a-zA-Z0-9._-]+$/;
+const MCP_NAME = /^io\.github\.[A-Za-z0-9-]+\/[a-zA-Z0-9._-]+$/u;
 
 /**
  * What is wrong with the MCP Registry listing (server.json) for this package at this version.
@@ -119,7 +119,9 @@ export async function publishListing(ctx, pkg, { version, dryRun = false, yes = 
     // Not installed: reported stays empty.
   }
   if (
-    !new RegExp(`mcp-publisher v?${MCP_PUBLISHER_VERSION.replaceAll('.', '\\.')} `).test(reported)
+    !new RegExp(`mcp-publisher v?${MCP_PUBLISHER_VERSION.replaceAll('.', '\\.')} `, 'u').test(
+      reported,
+    )
   ) {
     throw new Error(
       `mcp-publisher ${MCP_PUBLISHER_VERSION} is required (found: ${reported || 'none'}). ` +

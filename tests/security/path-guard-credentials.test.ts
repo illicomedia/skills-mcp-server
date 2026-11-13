@@ -44,12 +44,12 @@ describe('security › path-guard-credentials', () => {
     test(`credential store ~/${store}: the folder, a sub-folder and a link to it are refused`, () => {
       const target = dir(store);
       const nested = dir(path.join(store, 'nested', 'deeper'));
-      const link = path.join(fakeHome, `link-${store.replace(/\W/g, '_')}`);
+      const link = path.join(fakeHome, `link-${store.replace(/\W/gu, '_')}`);
       fs.symlinkSync(target, link);
       for (const candidate of [target, nested, link, `${target}/`, path.join(nested, '..')]) {
         assert.throws(
           () => validateSafeProjectPath(candidate, 'op'),
-          /cannot target credential directory/,
+          /cannot target credential directory/u,
           candidate,
         );
       }

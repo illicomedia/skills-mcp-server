@@ -86,7 +86,7 @@ function listSkills(args: ToolArguments, license: LicenseValidationResult): stri
       ? `\n> [!NOTE] ${license.message}\n> Skills marked 🔒 require a signed Pro or Enterprise license file (${PROJECT_LICENSE_FILE}). Plans: ${PRICING_URL}\n`
       : '';
 
-  const cell = (value: string): string => value.replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+  const cell = (value: string): string => value.replace(/\|/gu, '\\|').replace(/\s+/gu, ' ');
   const rows = listed.map((s) => {
     const access = accessibleIds.has(s.id)
       ? '✅ Available'

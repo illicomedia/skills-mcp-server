@@ -47,7 +47,7 @@ describe('security › project-file-reads', () => {
       console.log('checks', r.results.length);
     `);
       assert.equal(done, true, `the audit blocked on ${name}`);
-      assert.match(out, /^checks \d+/, err);
+      assert.match(out, /^checks \d+/u, err);
     });
 
     test(`quick_check: ${name} linked to /dev/zero cannot exhaust memory`, {
@@ -64,7 +64,7 @@ describe('security › project-file-reads', () => {
       console.log('checks', r.results.length);
     `);
       assert.equal(done, true, `the audit kept reading ${name}`);
-      assert.match(out, /^checks \d+/, err);
+      assert.match(out, /^checks \d+/u, err);
     });
   }
 
@@ -85,7 +85,7 @@ describe('security › project-file-reads', () => {
     console.log('done', a.success, b.success);
   `);
     assert.equal(done, true, 'an install blocked on a named pipe');
-    assert.match(out, /^done false true/, err);
+    assert.match(out, /^done false true/u, err);
   });
 
   test('quick_check: a .gitignore over 1 MiB is not trusted (fail closed), up to 1 MiB it is read', () => {

@@ -61,7 +61,7 @@ describe('regression › coverage-expansion', () => {
       assert.strictEqual(res.id, 99);
       const result = res.result as { isError: boolean; content: Array<{ text: string }> };
       assert.strictEqual(result.isError, true);
-      assert.match(result.content[0].text, /Forced execution failure/);
+      assert.match(result.content[0].text, /Forced execution failure/u);
     } finally {
       ToolExecutor.execute = originalExecute;
     }
@@ -100,13 +100,13 @@ describe('regression › coverage-expansion', () => {
 
     assert.throws(
       () => loadSkillContent('non-existent-skill'),
-      /Unknown skill: non-existent-skill/,
+      /Unknown skill: non-existent-skill/u,
     );
 
     const license = validateLicense(undefined, TEST_LICENSE_OPTIONS);
     assert.throws(
       () => loadSkillLicense('non-existent-skill', license),
-      /Unknown skill: non-existent-skill/,
+      /Unknown skill: non-existent-skill/u,
     );
 
     // No SKILL.md on disk: fail explicitly instead of synthesizing rules
@@ -117,15 +117,15 @@ describe('regression › coverage-expansion', () => {
         (err: unknown) =>
           err instanceof Error &&
           err.name === 'SkillNotInstalledError' &&
-          /not installed/.test(err.message) &&
-          /\.agents\/skills\/qa-core\//.test(err.message) &&
-          !/qa:starter|qa:standard/.test(err.message),
+          /not installed/u.test(err.message) &&
+          /\.agents\/skills\/qa-core\//u.test(err.message) &&
+          !/qa:starter|qa:standard/u.test(err.message),
       );
 
       const res = installSkill('qa-core', tmpEmptyDir, license, { confirm: true });
       assert.strictEqual(res.success, false);
       assert.deepStrictEqual(res.installedFiles, []);
-      assert.match(res.message, /not installed/);
+      assert.match(res.message, /not installed/u);
       assert.strictEqual(fs.existsSync(path.join(tmpEmptyDir, '.agents')), false);
     } finally {
       fs.rmSync(tmpEmptyDir, { recursive: true, force: true });
@@ -146,7 +146,7 @@ describe('regression › coverage-expansion', () => {
     const tmpEmptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-no-lic-'));
     try {
       const mitText = resolveSkillLicense(meta, license, tmpEmptyDir);
-      assert.match(mitText, /MIT License/);
+      assert.match(mitText, /MIT License/u);
 
       const proMeta = findSkill('qa-security')!;
       const proLicense = validateLicense(
@@ -154,8 +154,8 @@ describe('regression › coverage-expansion', () => {
         TEST_LICENSE_OPTIONS,
       );
       const commText = resolveSkillLicense(proMeta, proLicense, tmpEmptyDir);
-      assert.match(commText, /Fredo QA Commercial Skills License/);
-      assert.match(commText, /Licensee: Acme Corp/);
+      assert.match(commText, /Fredo QA Commercial Skills License/u);
+      assert.match(commText, /Licensee: Acme Corp/u);
     } finally {
       fs.rmSync(tmpEmptyDir, { recursive: true, force: true });
     }
@@ -170,7 +170,7 @@ describe('regression › coverage-expansion', () => {
       () => {},
       TEST_LICENSE_OPTIONS,
     );
-    assert.match(resCat, /qa-core/);
+    assert.match(resCat, /qa-core/u);
     assert.ok(!resCat.includes('qa-python'));
 
     // Access restricted prompt when asking for pro rules under free tier
@@ -181,13 +181,13 @@ describe('regression › coverage-expansion', () => {
       () => {},
       TEST_LICENSE_OPTIONS,
     );
-    assert.match(restrictedRes, /# Access Restricted: qa-security/);
-    assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/);
+    assert.match(restrictedRes, /# Access Restricted: qa-security/u);
+    assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
     // Unsupported tool name
     assert.throws(
       () => ToolExecutor.execute('invalid_tool', {}, undefined, () => {}),
-      /Unsupported tool: invalid_tool/,
+      /Unsupported tool: invalid_tool/u,
     );
   });
 
@@ -233,14 +233,14 @@ describe('regression › coverage-expansion', () => {
       const res = installSkill('qa-ai-infrastructure-compliance', tmp, proLicense);
       assert.strictEqual(res.success, false);
       assert.strictEqual(res.requiredTier, 'enterprise');
-      assert.match(res.message, /Enterprise Assurance skill/);
+      assert.match(res.message, /Enterprise Assurance skill/u);
 
       // Filesystem error handling in installSkill
       const fsErrRes = installSkill('qa-core', '/dev/null/forbidden-dir', proLicense, {
         confirm: true,
       });
       assert.strictEqual(fsErrRes.success, false);
-      assert.match(fsErrRes.message, /Failed to install skill 'qa-core'/);
+      assert.match(fsErrRes.message, /Failed to install skill 'qa-core'/u);
 
       // Symlink cleanup in installSkill
       writeSkillSources(tmp, ['qa-core']);
@@ -270,7 +270,7 @@ describe('regression › coverage-expansion', () => {
       fs.writeFileSync(bigFile, 'a'.repeat(65_537));
       const bigRes = validateLicense(bigFile, TEST_LICENSE_OPTIONS);
       assert.strictEqual(bigRes.valid, false);
-      assert.match(bigRes.message, /could not be used/);
+      assert.match(bigRes.message, /could not be used/u);
 
       // Non-object JSON in license file
       const nonObjDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-non-obj-'));
@@ -279,7 +279,7 @@ describe('regression › coverage-expansion', () => {
         fs.writeFileSync(nonObjFile, '[1, 2, 3]');
         const nonObjRes = validateLicense(nonObjFile, TEST_LICENSE_OPTIONS);
         assert.strictEqual(nonObjRes.valid, false);
-        assert.match(nonObjRes.message, /could not be used/);
+        assert.match(nonObjRes.message, /could not be used/u);
       } finally {
         fs.rmSync(nonObjDir, { recursive: true, force: true });
       }
@@ -296,7 +296,7 @@ describe('regression › coverage-expansion', () => {
         trustedKeys: { 'rsa-key': rsaKeys.publicKey },
       });
       assert.strictEqual(rsaRes.valid, false);
-      assert.match(rsaRes.message, /not an Ed25519 key/);
+      assert.match(rsaRes.message, /not an Ed25519 key/u);
 
       // Signature verification failure exception (e.g. malformed PEM in trustedKeys throws in createPublicKey)
       const badKeyDoc = signedLicense({ key_id: 'bad-pem-key' });
@@ -305,7 +305,7 @@ describe('regression › coverage-expansion', () => {
         trustedKeys: { 'bad-pem-key': 'not a valid pem string' },
       });
       assert.strictEqual(badKeyRes.valid, false);
-      assert.match(badKeyRes.message, /could not be verified/);
+      assert.match(badKeyRes.message, /could not be verified/u);
 
       // Unsupported field
       assert.match(
@@ -313,13 +313,13 @@ describe('regression › coverage-expansion', () => {
           '{"schema_version":1,"license_id":"1","hacked_field":"bad"}',
           TEST_LICENSE_OPTIONS,
         ).message,
-        /not supported/,
+        /not supported/u,
       );
 
       // Empty string required field
       assert.match(
         validateLicense('{"schema_version":1,"license_id":""}', TEST_LICENSE_OPTIONS).message,
-        /must be a non-empty string/,
+        /must be a non-empty string/u,
       );
 
       // Invalid tier
@@ -338,7 +338,7 @@ describe('regression › coverage-expansion', () => {
       });
       assert.match(
         validateLicense(invalidTierJson, TEST_LICENSE_OPTIONS).message,
-        /must be 'pro' or 'enterprise'/,
+        /must be 'pro' or 'enterprise'/u,
       );
 
       // Invalid seats
@@ -357,7 +357,7 @@ describe('regression › coverage-expansion', () => {
       });
       assert.match(
         validateLicense(invalidSeatsJson, TEST_LICENSE_OPTIONS).message,
-        /positive integer/,
+        /positive integer/u,
       );
 
       // Invalid timestamp
@@ -376,7 +376,7 @@ describe('regression › coverage-expansion', () => {
       });
       assert.match(
         validateLicense(invalidDateJson, TEST_LICENSE_OPTIONS).message,
-        /ISO-8601 UTC timestamp/,
+        /ISO-8601 UTC timestamp/u,
       );
 
       // Invalid binding
@@ -395,7 +395,7 @@ describe('regression › coverage-expansion', () => {
       });
       assert.match(
         validateLicense(invalidBindingJson, TEST_LICENSE_OPTIONS).message,
-        /binding kind must be 'none'/,
+        /binding kind must be 'none'/u,
       );
 
       // Invalid signature base64
@@ -412,7 +412,7 @@ describe('regression › coverage-expansion', () => {
         key_id: TEST_KEY_ID,
         signature: 'not valid base64!!!',
       });
-      assert.match(validateLicense(invalidSigJson, TEST_LICENSE_OPTIONS).message, /valid base64/);
+      assert.match(validateLicense(invalidSigJson, TEST_LICENSE_OPTIONS).message, /valid base64/u);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -423,7 +423,7 @@ describe('regression › coverage-expansion', () => {
     try {
       const res = installSkill('totally-unknown-skill', tmp);
       assert.strictEqual(res.success, false);
-      assert.match(res.message, /Unknown skill/);
+      assert.match(res.message, /Unknown skill/u);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -433,7 +433,7 @@ describe('regression › coverage-expansion', () => {
     const fixtureDir = path.resolve(import.meta.dirname, '..', 'fixtures');
     const content = loadSkillContent('qa-core', fixtureDir);
     assert.ok(content.length > 0);
-    assert.match(content, /Core engineering policy/i);
+    assert.match(content, /Core engineering policy/iu);
   });
 
   test('Audit: audits project with valid security.txt and gitignore', () => {
@@ -463,7 +463,7 @@ describe('regression › coverage-expansion', () => {
         (r: { name: string }) => r.name === 'security.txt present',
       );
       assert.strictEqual(secCheck.passed, true);
-      assert.match(secCheck.details, /security\.txt file present/);
+      assert.match(secCheck.details, /security\.txt file present/u);
 
       const envCheck = report.results.find(
         (r: { name: string }) => r.name === '.gitignore mentions .env',
@@ -533,9 +533,12 @@ describe('regression › coverage-expansion', () => {
     fs.mkdirSync(cwd);
     fs.mkdirSync(pkg);
     try {
-      assert.match(String(licenseLockProblem(cwd, pkg)), /License Pre-Flight Security Lock failed/);
+      assert.match(
+        String(licenseLockProblem(cwd, pkg)),
+        /License Pre-Flight Security Lock failed/u,
+      );
       fs.writeFileSync(path.join(cwd, 'LICENSE'), '');
-      assert.match(String(licenseLockProblem(cwd, pkg)), /missing or empty LICENSE/);
+      assert.match(String(licenseLockProblem(cwd, pkg)), /missing or empty LICENSE/u);
       fs.writeFileSync(path.join(pkg, 'LICENSE'), 'MIT License');
       assert.strictEqual(licenseLockProblem(cwd, pkg), null);
       fs.rmSync(path.join(pkg, 'LICENSE'));
@@ -553,12 +556,12 @@ describe('regression › coverage-expansion', () => {
 
     assert.throws(
       () => validateSafeProjectPath('/', 'test_root'),
-      /cannot target system directory/,
+      /cannot target system directory/u,
     );
 
     assert.throws(
       () => validateSafeProjectPath('/etc', 'test_etc'),
-      /cannot target system directory/,
+      /cannot target system directory/u,
     );
 
     // Symlink targeting system directory is rejected
@@ -568,7 +571,7 @@ describe('regression › coverage-expansion', () => {
       fs.symlinkSync('/etc', symlinkToEtc);
       assert.throws(
         () => validateSafeProjectPath(symlinkToEtc, 'test_symlink_etc'),
-        /cannot target system directory/,
+        /cannot target system directory/u,
       );
     } finally {
       fs.rmSync(tmpProj, { recursive: true, force: true });
@@ -588,7 +591,7 @@ describe('regression › coverage-expansion', () => {
       for (const target of [sshDir, path.join(sshDir, 'keys'), symlinkToSsh]) {
         assert.throws(
           () => validateSafeProjectPath(target, 'test_ssh'),
-          /cannot target credential directory/,
+          /cannot target credential directory/u,
         );
       }
     } finally {
@@ -605,7 +608,7 @@ describe('regression › coverage-expansion', () => {
     // Path escaping in write target
     assert.throws(
       () => validateSafeWriteTarget('/tmp/project', '/tmp/other/secret'),
-      /escapes project root/,
+      /escapes project root/u,
     );
   });
 
@@ -614,7 +617,7 @@ describe('regression › coverage-expansion', () => {
     try {
       const res = installSkill('qa-core', '/etc', undefined, { confirm: true });
       assert.strictEqual(res.success, false);
-      assert.match(res.message, /Security restriction/);
+      assert.match(res.message, /Security restriction/u);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

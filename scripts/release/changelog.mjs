@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 /** CHANGELOG.md: the "## Unreleased" notes, version sections and the release stamp. */
-const UNRELEASED_HEADING = /^## \[?Unreleased\]?\s*$/i;
+
+/** Release-note headings that call for a minor version. */
+const MINOR_HEADING = /^(?:added|changed)$/iu;
+const BREAKING_HEADING = /^breaking$/iu;
+const RELEASE_DATE_LINE = /export const SERVER_RELEASE_DATE = '[^']+';/u;
+const UNRELEASED_HEADING = /^## \[?Unreleased\]?\s*$/iu;
 
 function isVersionHeading(line, version) {
   return line.startsWith(`## ${version} `) || line.startsWith(`## [${version}]`);
@@ -39,10 +44,10 @@ export function unreleasedSummary(changelog) {
   let bump = null;
   if (entries > 0) {
     bump = 'patch';
-    if (headings.some((heading) => /^(added|changed)$/i.test(heading))) {
+    if (headings.some((heading) => MINOR_HEADING.test(heading))) {
       bump = 'minor';
     }
-    if (headings.some((heading) => /^breaking$/i.test(heading))) {
+    if (headings.some((heading) => BREAKING_HEADING.test(heading))) {
       bump = 'major';
     }
   }
@@ -92,7 +97,7 @@ export function stampChangelog(changelog, version, date) {
  */
 export function stampReleaseDate(source, date) {
   return source.replace(
-    /export const SERVER_RELEASE_DATE = '[^']+';/,
+    RELEASE_DATE_LINE,
     `export const SERVER_RELEASE_DATE = '${date}T00:00:00Z';`,
   );
 }

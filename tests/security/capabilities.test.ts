@@ -22,7 +22,7 @@ describe('security › capabilities', () => {
   // file, the working directory, the home folder), always through the path guard (test below).
   test('Capabilities: reads no environment variable (process.env)', () => {
     const reads = shippedCode().flatMap(({ file, code }) =>
-      [...code.matchAll(/process\.env\b(\.[A-Za-z_][A-Za-z0-9_]*)?/g)].map(
+      [...code.matchAll(/process\.env\b(?:\.[A-Za-z_][A-Za-z0-9_]*)?/gu)].map(
         (m) => `${file}: ${m[0]}`,
       ),
     );
@@ -31,7 +31,7 @@ describe('security › capabilities', () => {
 
   test('Capabilities: no network, no child processes, no dynamic code', () => {
     const forbidden =
-      /from 'node:(http|https|net|tls|dgram|dns|child_process|worker_threads|vm)'|\bfetch\(|\beval\(|new Function\(|\brequire\(/;
+      /from 'node:(?:http|https|net|tls|dgram|dns|child_process|worker_threads|vm)'|\bfetch\(|\beval\(|new Function\(|\brequire\(/u;
     const offenders = shippedCode()
       .filter(({ code }) => forbidden.test(code))
       .map(({ file }) => file);
@@ -41,7 +41,7 @@ describe('security › capabilities', () => {
   test('Capabilities: the only URLs shipped are the declared links shown to people, never fetched', () => {
     const urls = new Set(
       shippedCode().flatMap(({ code }) =>
-        [...code.matchAll(/https?:\/\/[^\s'"`)<>\\]+/g)].map((m) => m[0].replace(/[.,]$/, '')),
+        [...code.matchAll(/https?:\/\/[^\s'"`)<>\\]+/gu)].map((m) => m[0].replace(/[.,]$/u, '')),
       ),
     );
     assert.deepStrictEqual([...urls].sort(), [
@@ -54,7 +54,7 @@ describe('security › capabilities', () => {
 
   test('Capabilities: only the path guard touches the disk (one audited module)', () => {
     const importers = shippedCode()
-      .filter(({ code }) => /from 'node:fs'|from "node:fs"|require\(['"]node:fs['"]\)/.test(code))
+      .filter(({ code }) => /from 'node:fs'|from "node:fs"|require\(['"]node:fs['"]\)/u.test(code))
       .map(({ file }) => file);
     assert.deepStrictEqual(importers, [path.join('security', 'path-guard.js')]);
   });

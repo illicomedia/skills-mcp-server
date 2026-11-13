@@ -21,11 +21,11 @@ describe('license › skill-license-source', () => {
     withTempDir('fqa-skill-lic-', (dir) => {
       fs.writeFileSync(path.join(dir, 'LICENSE'), PROJECT_LICENSE);
       const freeText = resolveSkillLicense(free, pro(), dir);
-      assert.doesNotMatch(freeText, /Example Project/);
-      assert.match(freeText, /^MIT License/);
+      assert.doesNotMatch(freeText, /Example Project/u);
+      assert.match(freeText, /^MIT License/u);
       const paidText = resolveSkillLicense(paid, pro(), dir);
-      assert.doesNotMatch(paidText, /Example Project|^MIT License/);
-      assert.match(paidText, /Fredo QA Commercial Skills License/);
+      assert.doesNotMatch(paidText, /Example Project|^MIT License/u);
+      assert.match(paidText, /Fredo QA Commercial Skills License/u);
     });
   });
 
@@ -36,7 +36,7 @@ describe('license › skill-license-source', () => {
       fs.mkdirSync(own, { recursive: true });
       fs.writeFileSync(path.join(own, 'LICENSE'), 'Skill terms from the download\n');
       const text = resolveSkillLicense(paid, pro(), dir);
-      assert.match(text, /^Skill terms from the download\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n/);
+      assert.match(text, /^Skill terms from the download\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n/u);
     });
   });
 
@@ -55,15 +55,15 @@ describe('license › skill-license-source', () => {
       const paidText = resolveSkillLicense(paid, pro(), dir);
       assert.match(
         paidText,
-        /^Commercial terms of the pro tier\n/,
+        /^Commercial terms of the pro tier\n/u,
         'its own tier, not skills/free/',
       );
       const freeText = resolveSkillLicense(free, pro(), dir);
-      assert.match(freeText, /^MIT License\n/);
-      assert.doesNotMatch(freeText, /Commercial terms/);
+      assert.match(freeText, /^MIT License\n/u);
+      assert.doesNotMatch(freeText, /Commercial terms/u);
       const enterpriseText = resolveSkillLicense(enterprise, pro(), dir);
-      assert.doesNotMatch(enterpriseText, /Commercial terms of the pro tier/);
-      assert.match(enterpriseText, /Fredo QA Commercial Skills License/);
+      assert.doesNotMatch(enterpriseText, /Commercial terms of the pro tier/u);
+      assert.match(enterpriseText, /Fredo QA Commercial Skills License/u);
     });
   });
 });

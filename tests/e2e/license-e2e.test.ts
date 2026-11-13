@@ -82,7 +82,7 @@ describe('e2e › license-e2e', () => {
       assert.equal(status.customer, 'Example Licensee Ltd');
       assert.equal(status.licenseId, 'LIC-2026-000123');
 
-      assert.match(callTool(server, 'list_skills'), /25 accessible under ENTERPRISE plan/);
+      assert.match(callTool(server, 'list_skills'), /25 accessible under ENTERPRISE plan/u);
 
       const install = JSON.parse(
         callTool(server, 'install_skill', {
@@ -96,8 +96,8 @@ describe('e2e › license-e2e', () => {
         path.join(ws.project, '.agents', 'skills', 'qa-gdpr-rgpd', 'LICENSE'),
         'utf8',
       );
-      assert.match(licenseText, /Example Licensee Ltd/);
-      assert.match(licenseText, /LIC-2026-000123/);
+      assert.match(licenseText, /Example Licensee Ltd/u);
+      assert.match(licenseText, /LIC-2026-000123/u);
     });
   });
 
@@ -134,7 +134,7 @@ describe('e2e › license-e2e', () => {
       const result = JSON.parse(callTool(server, 'set_license_key', { license_key: file }));
       assert.equal(result.status, 'AUTHENTICATED');
       assert.equal(result.customer, 'Path Customer');
-      assert.match(callTool(server, 'list_skills'), /accessible under PRO plan/);
+      assert.match(callTool(server, 'list_skills'), /accessible under PRO plan/u);
     });
   });
 
@@ -147,7 +147,7 @@ describe('e2e › license-e2e', () => {
       const status = verifyLicenseThroughCli(ws);
       assert.equal(status.status, 'FREE_TIER');
       assert.equal(status.tier, 'FREE');
-      assert.match(status.message, /not trusted/);
+      assert.match(status.message, /not trusted/u);
     });
   });
 
@@ -157,8 +157,8 @@ describe('e2e › license-e2e', () => {
       fs.writeFileSync(file, signedLicense({ tier: 'enterprise' }));
       const status = verifyLicenseThroughCli(ws, { FREDO_QA_LICENSE_FILE: file });
       assert.equal(status.status, 'FREE_TIER');
-      assert.match(status.message, /No license file found/);
-      assert.match(status.message, /~\/\.config\/fredo-qa\/license\.json/);
+      assert.match(status.message, /No license file found/u);
+      assert.match(status.message, /~\/\.config\/fredo-qa\/license\.json/u);
     });
   });
 });

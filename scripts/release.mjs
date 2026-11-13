@@ -39,6 +39,9 @@ import { expectServerRefusal, smokeTestServer } from './release/smoke-client.mjs
 import { status } from './release/status.mjs';
 import { ciTagOutputs } from './release/versions.mjs';
 
+/** A yes, in English or French. */
+const YES = /^(?:y|yes|o|oui)$/iu;
+
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const color = (code, symbol) => (msg) =>
   console.error(`\x1b[${code}m[release]\x1b[0m ${symbol} ${msg}`);
@@ -67,7 +70,7 @@ async function confirm(question) {
   const rl = createInterface({ input: process.stdin, output: process.stderr });
   try {
     const answer = (await rl.question(`\x1b[33m[release]\x1b[0m ? ${question} [y/N] `)).trim();
-    return /^(y|yes|o|oui)$/i.test(answer);
+    return YES.test(answer);
   } finally {
     rl.close();
   }
