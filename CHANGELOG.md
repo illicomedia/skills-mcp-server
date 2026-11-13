@@ -21,6 +21,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 ### Maintainers (not in the published package)
 
 - Dev tools at their newest versions at least 7 days old (`pnpm update --latest`): Biome 2.6.6.
+- The type declarations of the release scripts list every export again: 14 had drifted out of four `.d.mts` files (B12). A test now fails on any runtime export a declaration file misses.
 
 ## 3.2.1 - 2026-11-12
 

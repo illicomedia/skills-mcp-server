@@ -7,3 +7,11 @@ export function nextDistTagAfterPromotion(distTags: Record<string, string>, prom
 export function versionAtLeast(version: string, minimum: string): boolean;
 export function tarballFileName(name: string, version: string): string;
 export function ciTagOutputs(tag: string, pkg: { name: string; version: string }): string;
+/** The --bump levels pnpm release accepts. */
+export const BUMPS: string[];
+/** A release version: x.y.z. */
+export const EXACT_VERSION: RegExp;
+/** A pre-release identifier: lowercase letters. */
+export const PREID: RegExp;
+/** A version with an optional pre-release suffix. */
+export const SEMVER: RegExp;

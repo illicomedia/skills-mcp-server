@@ -9,3 +9,9 @@ export function publishListing(
   pkg: Pkg,
   options: { version: string; dryRun?: boolean; yes?: boolean },
 ): Promise<void>;
+/** The MCP Registry listing file in the package folder. */
+export const LISTING: string;
+/** server.json, or null when the package has none. */
+export function readListing(ctx: ReleaseContext): Record<string, unknown> | null;
+/** Throws, listing every problem, unless server.json is ready for this version. */
+export function listingReady(listing: Record<string, unknown>, pkg: Pkg, version: string): void;

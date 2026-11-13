@@ -8,3 +8,5 @@ export function expectRefusal(ctx: ReleaseContext, pkg: Pkg, options: { tarballD
 export function stage(ctx: ReleaseContext, pkg: Pkg, options: { tarballDir: string }): void;
 export function rehearse(ctx: ReleaseContext, pkg: Pkg, options: { tarballDir: string }): void;
 export function githubRelease(ctx: ReleaseContext, pkg: Pkg, options: { tag: string; tarballDir: string }): void;
+/** Installs the package into an empty folder, as a user would, runs the smoke session: its tool count. */
+export function installAndSmoke(ctx: ReleaseContext, spec: string, version: string): Promise<number>;
