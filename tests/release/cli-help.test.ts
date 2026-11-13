@@ -100,7 +100,7 @@ describe('release › cli-help', () => {
     ]) {
       assert.ok(SETTINGS_HELP.includes(text), text);
     }
-    assert.match(SETTINGS_HELP, /^Usage: pnpm run github:check/);
+    assert.match(SETTINGS_HELP, /^Usage: node scripts\/github-settings\.mjs --check/);
   });
 
   test('every help text fits a terminal and holds no secret-looking value', () => {
@@ -119,8 +119,12 @@ describe('release › cli-help', () => {
     ['release.mjs', ['--promote', '9.9.9', '--yes', '--help'], /^Usage: pnpm release/],
     ['release.mjs', ['--deprecate', '1.0.0', '--message', 'x', '-h'], /^Usage: pnpm release/],
     ['release.mjs', ['--no-such-flag', '--help'], /^Usage: pnpm release/],
-    ['github-settings.mjs', ['--help'], /^Usage: pnpm run github:check/],
-    ['github-settings.mjs', ['--apply', '--yes', '-h'], /^Usage: pnpm run github:check/],
+    ['github-settings.mjs', ['--help'], /^Usage: node scripts\/github-settings\.mjs --check/],
+    [
+      'github-settings.mjs',
+      ['--apply', '--yes', '-h'],
+      /^Usage: node scripts\/github-settings\.mjs --check/,
+    ],
     ['check-clean.mjs', ['--help'], /^Usage: pnpm run check:clean/],
     ['check-clean.mjs', ['-h'], /^Usage: pnpm run check:clean/],
     ['run-coverage.mjs', ['--help'], /^Usage: pnpm run test:coverage/],

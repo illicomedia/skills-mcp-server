@@ -616,7 +616,7 @@ export async function checkSettings(ctx, declared) {
   ctx.warn(`${declared.repository} differs from .github/settings.json: ${countWords(plan)}.`);
   report(ctx, plan);
   if (plan.changes.length > 0) {
-    ctx.log('Nothing was changed. To apply: pnpm run github:apply');
+    ctx.log('Nothing was changed. To apply: node scripts/github-settings.mjs --apply');
   }
   return false;
 }

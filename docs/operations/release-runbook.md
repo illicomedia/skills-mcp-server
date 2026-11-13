@@ -220,8 +220,8 @@ The GitHub settings this process relies on (rulesets protecting `main` and the `
    ```
 3. Run:
    ```bash
-   pnpm run github:check     # read-only: lists every difference; nothing changes
-   pnpm run github:apply     # shows the changes, asks, applies them, reads everything back
+   node scripts/github-settings.mjs --check     # read-only: lists every difference; nothing changes
+   node scripts/github-settings.mjs --apply     # shows the changes, asks, applies them, reads everything back
    ```
    Undeclared rulesets or deployment policies are reported, never deleted.
 4. Delete the token on github.com, then `rm ~/.config/gh-setup/token`.

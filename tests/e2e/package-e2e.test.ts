@@ -77,6 +77,32 @@ describe('e2e › package-e2e', () => {
     assert.ok(entry.startsWith('#!/usr/bin/env node\n'), 'bin entry keeps its shebang');
   });
 
+  test('Package: installing it runs nothing, and the manifest carries no repository admin', () => {
+    const manifest = JSON.parse(
+      execFileSync('tar', ['-xzOf', packed.filename, 'package/package.json'], { encoding: 'utf8' }),
+    );
+    const scripts = Object.keys(manifest.scripts ?? {});
+    // npm runs these for whoever installs the package; prepare also runs for a git install
+    const consumerHooks = [
+      'preinstall',
+      'install',
+      'postinstall',
+      'preuninstall',
+      'uninstall',
+      'postuninstall',
+      'prepare',
+    ];
+    assert.deepStrictEqual(
+      scripts.filter((name) => consumerHooks.includes(name)),
+      [],
+    );
+    // the GitHub settings tooling manages the repository, not the package (run it with node)
+    assert.deepStrictEqual(
+      scripts.filter((name) => name.startsWith('github:')),
+      [],
+    );
+  });
+
   test('Package: installs into an empty project and answers a full MCP session', async () => {
     const project = path.join(work, 'project');
     fs.mkdirSync(project);

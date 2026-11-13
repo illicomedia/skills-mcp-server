@@ -507,7 +507,7 @@ describe('release › github-settings', () => {
       /^rulesets › legacy\s+branch release; blocks required_signatures; bypass User:7:always\s+\(not declared: remove by hand if unwanted\)$/,
       /^environments › npm-publish › branches allowed to deploy\s+v\*\s+\(not declared: only the declared tags may publish\)$/,
       /^environments › npm-publish › tags allowed to deploy\s+x\*\s+\(not declared: only the declared tags may publish\)$/,
-      /^Nothing was changed\. To apply: pnpm run github:apply$/,
+      /^Nothing was changed\. To apply: node scripts\/github-settings\.mjs --apply$/,
     ];
     assert.strictEqual(world.logs.length, expected.length, world.logs.join('\n'));
     for (const [index, pattern] of expected.entries()) {

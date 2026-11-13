@@ -4,7 +4,7 @@
  * Repository settings as code (decision D20). Compares the live GitHub settings with
  * .github/settings.json, and applies the differences on request.
  *
- * Usage: pnpm run github:check -- --help (the text lives in scripts/cli-help.mjs).
+ * Usage: node scripts/github-settings.mjs --help (the text lives in scripts/cli-help.mjs).
  *
  * The token is a fine-grained one, limited to this repository (Administration and Environments,
  * read and write), short-lived, in a file only its owner can read. It is never printed.

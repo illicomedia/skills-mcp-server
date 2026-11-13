@@ -6,6 +6,11 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+### Changed
+
+- The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
+- The package `author` is the owner's full name, Frédéric Charles Viallet.
+
 ## 3.2.1 - 2026-11-12
 
 ### Security

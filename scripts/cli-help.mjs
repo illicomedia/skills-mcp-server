@@ -65,14 +65,14 @@ Before a release: CI green on main, notes under "## Unreleased" in CHANGELOG.md,
 (npm whoami). A failed gate restores package.json and CHANGELOG.md: nothing is committed.
 `;
 
-export const SETTINGS_HELP = `Usage: pnpm run github:check
-       pnpm run github:apply [-- --yes]
+export const SETTINGS_HELP = `Usage: node scripts/github-settings.mjs --check
+       node scripts/github-settings.mjs --apply [--yes]
 
 Repository settings as code: compares the live GitHub settings with .github/settings.json.
 
 Actions:
-  --check                 read-only: lists every difference; exits 1 if any (github:check)
-  --apply                 shows the changes, asks, applies them, reads them back (github:apply)
+  --check                 read-only: lists every difference; exits 1 if any
+  --apply                 shows the changes, asks, applies them, reads them back
 
 Options:
   --yes, -y               apply without asking (needed without a terminal)

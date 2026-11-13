@@ -33,7 +33,7 @@ Needs the GitHub CLI (gh) and a token: GH_TOKEN in the environment, else the fil
 
   -h, --help   this help
 
-To compare the settings with .github/settings.json and apply them: pnpm run github:check
+To compare the settings with .github/settings.json and apply them: node scripts/github-settings.mjs --check
 HELP
   exit 0
 fi

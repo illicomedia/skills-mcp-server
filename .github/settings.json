@@ -1,5 +1,5 @@
 {
-  "$comment": "Repository settings, as code. Check: pnpm run github:check. Apply: pnpm run github:apply. Why: decision D20 (maintainers' decision record).",
+  "$comment": "Repository settings, as code. Check: node scripts/github-settings.mjs --check. Apply: node scripts/github-settings.mjs --apply. Why: decision D20 (maintainers' decision record).",
   "repository": "illicomedia/skills-mcp-server",
   "features": {
     "hasIssues": true,
