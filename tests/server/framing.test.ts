@@ -1,5 +1,6 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import process from 'node:process';
 import test, { describe } from 'node:test';
 import { LineFramer } from '../../dist/server/framing.js';
 import { FredoQaMcpServer, MAX_REQUEST_BYTES } from '../../dist/server/server.js';

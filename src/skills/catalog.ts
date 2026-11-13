@@ -1,4 +1,5 @@
-import * as path from 'node:path';
+import path from 'node:path';
+import process from 'node:process';
 import { resolveSkillLicense } from '../license/templates.js';
 import { exists, readProjectText } from '../security/path-guard.js';
 import type { LicenseValidationResult, SkillMetadata, SkillTier } from '../types.js';

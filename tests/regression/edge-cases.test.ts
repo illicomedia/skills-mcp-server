@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import fsModule, * as fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import os from 'node:os';
+import path from 'node:path';
 import { after, describe, mock, test } from 'node:test';
 import { createAuditContext, runComplianceAudit } from '../../dist/audit/index.js';
 import { validateLicense } from '../../dist/license/license.js';
@@ -299,7 +299,7 @@ describe('regression › edge-cases', () => {
 
   test('smoke test: ignores log lines, refuses a missing tool list, reports a binary that cannot start', async () => {
     const noise = fakeServer(`
-import * as readline from 'node:readline';
+import readline from 'node:readline';
 console.log('starting up');
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const { id } = JSON.parse(line);
@@ -309,7 +309,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     await assert.rejects(smokeTestServer(path.join(root, 'absent-binary'), '9.9.9'), /ENOENT/);
 
     const hangsUp = fakeServer(`
-import * as readline from 'node:readline';
+import readline from 'node:readline';
 readline.createInterface({ input: process.stdin }).once('line', () => {
   console.log(JSON.stringify({ id: 1, result: { protocolVersion: '2024-11-05', serverInfo: { version: '9.9.9' } } }));
   process.stdin.destroy();

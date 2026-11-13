@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { runComplianceAudit } from '../audit/index.js';
 import {
   generateCanaryWatermark,

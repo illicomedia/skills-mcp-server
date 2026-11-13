@@ -30,11 +30,14 @@
         "noUnusedVariables": "error",
         "noUnusedFunctionParameters": "error",
         "noUnusedPrivateClassMembers": "error",
-        "noUndeclaredVariables": "error"
+        "noUndeclaredVariables": "error",
+        "noProcessGlobal": "error",
+        "noUnresolvedImports": "error"
       },
       "performance": {
         "noAccumulatingSpread": "error",
-        "noDelete": "warn"
+        "noDelete": "warn",
+        "noNamespaceImport": "error"
       },
       "security": {
         "noBlankTarget": "error",

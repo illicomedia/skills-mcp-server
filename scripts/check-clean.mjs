@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 import { CHECK_CLEAN_HELP, wantsHelp } from './cli-help.mjs';
 
 if (wantsHelp(process.argv.slice(2))) {

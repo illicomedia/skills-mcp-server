@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
+
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import test, { describe } from 'node:test';
 import { coverageArgs } from '../../scripts/run-coverage.mjs';
 

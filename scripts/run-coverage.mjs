@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
 
@@ -9,6 +10,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { COVERAGE_HELP, wantsHelp } from './cli-help.mjs';
 

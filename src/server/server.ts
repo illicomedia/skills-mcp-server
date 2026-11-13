@@ -1,3 +1,4 @@
+import process from 'node:process';
 import type { LicenseOptions } from '../license/license.js';
 import type { JsonRpcRequest, JsonRpcResponse } from '../types.js';
 import { SERVER_VERSION } from '../version.js';

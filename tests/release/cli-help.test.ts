@@ -1,6 +1,7 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import * as path from 'node:path';
+import path from 'node:path';
+import process from 'node:process';
 import { describe, test } from 'node:test';
 import {
   CHECK_CLEAN_HELP,

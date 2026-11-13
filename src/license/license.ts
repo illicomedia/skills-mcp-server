@@ -1,6 +1,7 @@
-import * as crypto from 'node:crypto';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import crypto from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import type { LicenseValidationResult } from '../types.js';
 import { SERVER_RELEASE_DATE, TRUSTED_LICENSE_KEYS } from './keys.js';

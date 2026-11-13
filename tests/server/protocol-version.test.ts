@@ -1,4 +1,4 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import {

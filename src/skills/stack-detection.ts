@@ -1,4 +1,5 @@
-import * as path from 'node:path';
+import path from 'node:path';
+import process from 'node:process';
 import { exists, listDir, readProjectText } from '../security/path-guard.js';
 
 /** Any of these paths in a project selects these skills. */

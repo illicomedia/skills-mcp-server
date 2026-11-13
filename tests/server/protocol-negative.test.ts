@@ -1,4 +1,4 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';

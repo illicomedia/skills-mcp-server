@@ -1,9 +1,10 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import * as fs from 'node:fs';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
 import test, { describe } from 'node:test';
 import { smokeTestServer } from '../../scripts/release/smoke-client.mjs';
 

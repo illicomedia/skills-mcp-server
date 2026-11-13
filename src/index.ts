@@ -8,7 +8,8 @@
  * ~/.config/fredo-qa/license.json, or .qa-license.json in the working directory.
  */
 
-import * as path from 'node:path';
+import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { licenseLockProblem } from './license/lock.js';
 import { unsupportedRuntimeReason } from './security/runtime-guard.js';

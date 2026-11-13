@@ -4,7 +4,7 @@
 /** A minimal MCP client: the smoke test of a built server, and the refusal check. */
 
 import { spawn } from 'node:child_process';
-import * as readline from 'node:readline';
+import readline from 'node:readline';
 
 const DEFAULT_SMOKE_TIMEOUT_MS = 10_000;
 

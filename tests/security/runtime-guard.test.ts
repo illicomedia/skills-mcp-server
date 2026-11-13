@@ -1,6 +1,7 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
+import fs from 'node:fs';
+import process from 'node:process';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {

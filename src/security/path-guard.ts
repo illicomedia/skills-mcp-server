@@ -4,9 +4,9 @@
  * if any other shipped module imports node:fs.
  */
 
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { isBlockedSystemPath } from './system-paths.js';
 
 /** Credential stores under the home directory: never a project, nor anything inside them. */

@@ -1,5 +1,5 @@
-import * as assert from 'node:assert/strict';
-import * as path from 'node:path';
+import assert from 'node:assert/strict';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 import { parseReleaseArgs } from '../../scripts/release/args.mjs';
 import { unreleasedSummary } from '../../scripts/release/changelog.mjs';

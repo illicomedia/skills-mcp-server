@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import process from 'node:process';
 
 /**
  * Runs ES module code in a child Node.js process and kills it after `ms`. A blocked read (a named

@@ -1,4 +1,5 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
+import process from 'node:process';
 import { describe, test } from 'node:test';
 import { runModuleInChild } from '../helpers/child.ts';
 

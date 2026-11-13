@@ -1,4 +1,4 @@
-import * as assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';

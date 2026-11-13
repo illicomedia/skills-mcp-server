@@ -1,4 +1,4 @@
-import * as path from 'node:path';
+import path from 'node:path';
 
 /**
  * The repository root, from this file's location: tests must not depend on the folder they are

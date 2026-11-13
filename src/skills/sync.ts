@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { PRICING_URL, validateLicense } from '../license/license.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
 import type { LicenseValidationResult, SkillTier } from '../types.js';
