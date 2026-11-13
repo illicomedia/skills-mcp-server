@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
-export const goRule: LanguageAuditRule = {
+export const goRule: StackAuditRule = {
   id: 'go',
   name: 'Go',
   match: (ctx) => ctx.stack.isGo,

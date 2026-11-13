@@ -71,7 +71,7 @@ export function syncWorkspaceSkills(
 
   let summary = '';
   if (isConfirmed) {
-    summary = `# Fredo QA Skills Workspace Sync\n\n`;
+    summary = '# Fredo QA Skills Workspace Sync\n\n';
     summary += `Target: \`${safeProjectPath}\`\n`;
     summary += `Active Plan: **${license.tier.toUpperCase()}**\n\n`;
 
@@ -81,17 +81,19 @@ export function syncWorkspaceSkills(
 
     if (skippedUnauthorized.length > 0) {
       summary += `### Requires Authentication (${skippedUnauthorized.length}):\n${skippedList}\n\n`;
-      summary += `> [!WARNING] To unlock commercial skills, activate your license with the \`set_license_key\` tool.\n`;
+      summary +=
+        '> [!WARNING] To unlock commercial skills, activate your license with the `set_license_key` tool.\n';
       summary += `> Purchase or manage licenses: ${PRICING_URL}\n\n`;
     }
 
     summary += failedSection;
-    summary += `### Next Steps for AI Agent:\n`;
-    summary += `- Reference installed skills from \`.agents/skills/<skill_id>/SKILL.md\`\n`;
-    summary += `- Run relevant inner loop checks before commits\n`;
+    summary += '### Next Steps for AI Agent:\n';
+    summary += '- Reference installed skills from `.agents/skills/<skill_id>/SKILL.md`\n';
+    summary += '- Run relevant inner loop checks before commits\n';
   } else {
-    summary = `# [DRY-RUN PREVIEW] Fredo QA Skills Workspace Sync\n\n`;
-    summary += `> [!IMPORTANT] **0 files written to disk**. User agreement is required before modifying workspace files.\n\n`;
+    summary = '# [DRY-RUN PREVIEW] Fredo QA Skills Workspace Sync\n\n';
+    summary +=
+      '> [!IMPORTANT] **0 files written to disk**. User agreement is required before modifying workspace files.\n\n';
     summary += `Target: \`${safeProjectPath}\`\n`;
     summary += `Active Plan: **${license.tier.toUpperCase()}**\n\n`;
 
@@ -101,14 +103,16 @@ export function syncWorkspaceSkills(
 
     if (skippedUnauthorized.length > 0) {
       summary += `### Requires Authentication (${skippedUnauthorized.length}):\n${skippedList}\n\n`;
-      summary += `> [!WARNING] To unlock commercial skills, activate your license with the \`set_license_key\` tool.\n`;
+      summary +=
+        '> [!WARNING] To unlock commercial skills, activate your license with the `set_license_key` tool.\n';
       summary += `> Purchase or manage licenses: ${PRICING_URL}\n\n`;
     }
 
     summary += failedSection;
-    summary += `### Next Steps for AI Agent:\n`;
+    summary += '### Next Steps for AI Agent:\n';
     summary += `1. Ask the developer for explicit confirmation in the chat: "I detected the following QA skills for this repository (${installed.map((s) => s.skillId).join(', ')}). Would you like me to install them into .agents/skills/?"\n`;
-    summary += `2. Re-run \`sync_workspace_skills\` with \`confirm: true\` only after receiving user approval.\n`;
+    summary +=
+      '2. Re-run `sync_workspace_skills` with `confirm: true` only after receiving user approval.\n';
   }
 
   return {

@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';
@@ -15,7 +15,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 101);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32601);
+    assert.strictEqual(res.error.code, -32_601);
     assert.match(res.error.message, /Method not found/i);
   });
 
@@ -33,7 +33,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 102);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32601);
+    assert.strictEqual(res.error.code, -32_601);
     assert.match(res.error.message, /Tool not found/i);
   });
 
@@ -51,7 +51,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 103);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(res.error.message, /Missing required parameter: 'skill_id'/i);
   });
 
@@ -72,7 +72,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 104);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(res.error.message, /does not allow additional properties/i);
   });
 
@@ -93,7 +93,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 105);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
       /Invalid type for parameter 'confirm': expected boolean, received string/i,
@@ -117,7 +117,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 1051);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
       /Invalid type for parameter 'confirm': expected boolean, received number/i,
@@ -140,7 +140,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 106);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
       /Invalid type for parameter 'category': expected string, received number/i,
@@ -163,7 +163,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 107);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(
       res.error.message,
       /Invalid type for parameter 'skills': expected array, received string/i,
@@ -186,7 +186,7 @@ describe('server › protocol-negative', () => {
     const res = server.handleRequest(req);
     assert.strictEqual(res.id, 108);
     assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32602);
+    assert.strictEqual(res.error.code, -32_602);
     assert.match(res.error.message, /all items must be strings/i);
   });
 });

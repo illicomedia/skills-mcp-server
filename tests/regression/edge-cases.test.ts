@@ -280,7 +280,7 @@ describe('regression › edge-cases', () => {
   test('stdio lines: size limit, blank lines, notifications, bad JSON, requests', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
     const tooLong = JSON.parse(String(server.handleLine('x'.repeat(MAX_REQUEST_BYTES + 1))));
-    assert.equal(tooLong.error.code, -32700);
+    assert.equal(tooLong.error.code, -32_700);
     assert.match(tooLong.error.message, /maximum allowed size/);
     assert.equal(server.handleLine('   '), null);
     assert.equal(server.handleLine('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);

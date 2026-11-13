@@ -102,7 +102,7 @@ describe('skills › skill-rules-path', () => {
   test('get_skill_rules: project_path of the wrong JSON type is rejected before any read', () => {
     for (const bad of [42, true, ['a'], { a: 1 }]) {
       const res = call({ skill_id: 'qa-core', project_path: bad });
-      assert.equal(res.error?.code, -32602, JSON.stringify(bad));
+      assert.equal(res.error?.code, -32_602, JSON.stringify(bad));
       assert.match(res.error?.message ?? '', /project_path/);
     }
   });

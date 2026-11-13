@@ -31,7 +31,7 @@ export function listingProblems(listing, pkg, version) {
     );
   }
   const description = listing.description ?? '';
-  if (description.length < 1 || description.length > 100) {
+  if (description.length === 0 || description.length > 100) {
     problems.push(`description must be 1 to 100 characters (has ${description.length})`);
   }
   if (listing.version !== version || npmPackage.version !== version) {
@@ -128,7 +128,7 @@ export async function publishListing(ctx, pkg, { version, dryRun = false, yes = 
   }
   ctx.sh('mcp-publisher', ['validate'], { interactive: true });
   if (!(await approve(ctx, `Publish ${listing.name} ${version} to the MCP Registry?`, { yes }))) {
-    ctx.log(`Listing not published. Later: pnpm release --publish-listing`);
+    ctx.log('Listing not published. Later: pnpm release --publish-listing');
     return;
   }
   ctx.sh('mcp-publisher', ['publish'], { interactive: true });

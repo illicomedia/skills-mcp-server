@@ -93,19 +93,16 @@ function checkPrivateKeyHygiene(ctx: AuditContext): AuditCheckResult {
   const ignoresKeys = KEY_FILE_SAMPLES.some((name) => isIgnored(rules, name));
 
   // Scan up to 2 directory levels for raw private keys / certificates
-  const isKeyFile = (_rel: string, fileName: string): boolean => {
-    return (
-      fileName.endsWith('.pem') ||
-      fileName.endsWith('.key') ||
-      fileName.endsWith('.p12') ||
-      fileName.endsWith('.pkcs12') ||
-      fileName.endsWith('.pfx') ||
-      fileName === 'id_rsa' ||
-      fileName === 'id_ed25519' ||
-      fileName === 'id_ecdsa' ||
-      fileName === 'id_dsa'
-    );
-  };
+  const isKeyFile = (_rel: string, fileName: string): boolean =>
+    fileName.endsWith('.pem') ||
+    fileName.endsWith('.key') ||
+    fileName.endsWith('.p12') ||
+    fileName.endsWith('.pkcs12') ||
+    fileName.endsWith('.pfx') ||
+    fileName === 'id_rsa' ||
+    fileName === 'id_ed25519' ||
+    fileName === 'id_ecdsa' ||
+    fileName === 'id_dsa';
 
   const detectedKeyFiles = ctx.findFiles(2, isKeyFile);
   // Each key file found must itself be ignored: a rule for another kind of key does not cover it.

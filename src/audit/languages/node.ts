@@ -1,5 +1,5 @@
 import type { AuditContext } from '../types.js';
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
 interface PackageManifest {
   scripts?: Record<string, string>;
@@ -18,7 +18,7 @@ function parsePackageJson(ctx: AuditContext): PackageManifest | null {
   }
 }
 
-export const nodeRule: LanguageAuditRule = {
+export const nodeRule: StackAuditRule = {
   id: 'node',
   name: 'Node.js / TypeScript',
   match: (ctx) => ctx.stack.isNode,

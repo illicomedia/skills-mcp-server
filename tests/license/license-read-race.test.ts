@@ -58,6 +58,6 @@ for (let i = 0; ; i += 1) {
     assert.match(out, /^done \d+/, err);
     // The swap really happened: some reads found the pipe (and were refused), others the file.
     const refused = Number(/^done (\d+)/.exec(out)?.[1]);
-    assert.ok(refused > 0 && refused < 20000, `refused ${refused} of 20000 reads`);
+    assert.ok(refused > 0 && refused < 20_000, `refused ${refused} of 20000 reads`);
   });
 });

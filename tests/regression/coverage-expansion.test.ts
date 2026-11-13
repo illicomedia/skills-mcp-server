@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
@@ -91,7 +91,7 @@ describe('regression › coverage-expansion', () => {
 
     // Check parse error response
     assert.strictEqual(lines[1].id, null);
-    assert.strictEqual(lines[1].error.code, -32700);
+    assert.strictEqual(lines[1].error.code, -32_700);
   });
 
   test('Catalog: findSkill, loadSkillContent and loadSkillLicense error branches', () => {
@@ -266,7 +266,7 @@ describe('regression › coverage-expansion', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-lic-edge-'));
     try {
       const bigFile = path.join(tmp, 'big-license.json');
-      fs.writeFileSync(bigFile, 'a'.repeat(65537));
+      fs.writeFileSync(bigFile, 'a'.repeat(65_537));
       const bigRes = validateLicense(bigFile, TEST_LICENSE_OPTIONS);
       assert.strictEqual(bigRes.valid, false);
       assert.match(bigRes.message, /could not be used/);

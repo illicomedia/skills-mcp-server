@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import test, { describe } from 'node:test';
 import { LineFramer } from '../../dist/server/framing.js';
@@ -82,7 +82,7 @@ describe('server › framing', () => {
       .split('\n')
       .map((l) => JSON.parse(l));
     assert.equal(answers.length, 3);
-    assert.equal(answers[0].error.code, -32700);
+    assert.equal(answers[0].error.code, -32_700);
     assert.match(answers[0].error.message, /maximum allowed size/);
     assert.equal(answers[1].id, 7);
     assert.equal(answers[2].id, 8);
@@ -108,7 +108,7 @@ describe('server › framing', () => {
       .trim()
       .split('\n')
       .map((l) => JSON.parse(l));
-    assert.equal(answers[0].error.code, -32700);
+    assert.equal(answers[0].error.code, -32_700);
     assert.equal(answers[1].id, 1);
   });
 
@@ -210,9 +210,9 @@ describe('server › framing', () => {
   });
 
   test('LineFramer: any chunking of the same bytes gives the same lines (seeded fuzz)', () => {
-    let seed = 12345;
+    let seed = 12_345;
     const next = (n: number): number => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      seed = (seed * 1_103_515_245 + 12_345) & 0x7f_ff_ff_ff;
       return seed % n;
     };
     const alphabet = Buffer.from('ab\n€{}"\r');

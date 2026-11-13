@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { LICENSE_SCHEMA_VERSION, validateLicense } from '../../dist/license/license.js';
 import { licenseBody, signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';

@@ -142,9 +142,9 @@ export function pruneSkills(
       retainedSkills,
       archiveDirectory: archiveDir,
       summaryMessage:
-        `# [CLEAN] Workspace Skills Up to Date\n\n` +
+        '# [CLEAN] Workspace Skills Up to Date\n\n' +
         `All ${installedEntries.length} installed skill(s) in \`${skillsDir}\` match this repository's active stacks.\n` +
-        `No unneeded skills detected for archiving.`,
+        'No unneeded skills detected for archiving.',
     };
   }
 
@@ -154,18 +154,20 @@ export function pruneSkills(
       .join('\n');
     const retainedList = retainedSkills.map((s) => `  - ✓ **\`${s}\`** (Active stack)`).join('\n');
 
-    let previewMsg = `# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n`;
-    previewMsg += `> [!NOTE] **Non-Destructive Archiving**: Files will be moved to \`.agents/.archive/\`, not deleted.\n`;
-    previewMsg += `> They become inactive for the AI agent to save context window tokens, but remain 100% recoverable.\n\n`;
+    let previewMsg = '# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n';
+    previewMsg +=
+      '> [!NOTE] **Non-Destructive Archiving**: Files will be moved to `.agents/.archive/`, not deleted.\n';
+    previewMsg +=
+      '> They become inactive for the AI agent to save context window tokens, but remain 100% recoverable.\n\n';
     previewMsg += `Target Project: \`${safeProjectPath}\`\n`;
     previewMsg += `Archive Destination: \`${archiveDir}\`\n\n`;
     previewMsg += `### Unneeded Skills to Archive (${unneededSkills.length}):\n${unneededList}\n\n`;
     if (retainedSkills.length > 0) {
       previewMsg += `### Active Skills to Retain (${retainedSkills.length}):\n${retainedList}\n\n`;
     }
-    previewMsg += `### Next Steps for AI Agent:\n`;
+    previewMsg += '### Next Steps for AI Agent:\n';
     previewMsg += `1. Ask developer for approval: "I identified ${unneededSkills.length} unneeded skill(s) in this project (${unneededSkills.join(', ')}). Would you like me to archive them to .agents/.archive/?"\n`;
-    previewMsg += `2. Re-run \`prune_skills\` with \`confirm: true\` only after developer approves.\n`;
+    previewMsg += '2. Re-run `prune_skills` with `confirm: true` only after developer approves.\n';
 
     return {
       projectPath: safeProjectPath,
@@ -215,8 +217,10 @@ export function pruneSkills(
   const retainedList = retainedSkills.map((s) => `  - ✓ **\`${s}\`** (Active)`).join('\n');
 
   let successMsg = `# Fredo QA Skills: Successfully Archived (${successfullyArchived.length})\n\n`;
-  successMsg += `> [!NOTE] **Non-Destructive**: Skills have been moved from \`.agents/skills/\` to \`.agents/.archive/\`.\n`;
-  successMsg += `> They are now inactive for AI agents, saving context tokens, but remain 100% recoverable.\n\n`;
+  successMsg +=
+    '> [!NOTE] **Non-Destructive**: Skills have been moved from `.agents/skills/` to `.agents/.archive/`.\n';
+  successMsg +=
+    '> They are now inactive for AI agents, saving context tokens, but remain 100% recoverable.\n\n';
   successMsg += `Archive Location: \`${archiveDir}\`\n\n`;
   successMsg += `### Archived Skills:\n${archivedList}\n\n`;
   if (retainedSkills.length > 0) {

@@ -145,13 +145,13 @@ export function installSkill(
       previewOnly: true,
       requiresConfirmation: true,
       message:
-        `[PREVIEW ONLY - 0 files written to disk]\n` +
+        '[PREVIEW ONLY - 0 files written to disk]\n' +
         `Skill '${skillId}' (${meta.name}) is prepared for installation under ${meta.tier.toUpperCase()} tier.\n` +
         `Target directory: ${targetDir}\n` +
-        `Files planned:\n` +
+        'Files planned:\n' +
         `  - ${skillFilePath} (declarative quality directives & HMAC provenance watermark)\n` +
         `  - ${licenseFilePath} (${meta.tier.toUpperCase()} legal notice)\n\n` +
-        `⚠️ USER CONFIRMATION REQUIRED: Ask the developer for explicit confirmation in chat before modifying workspace files.\n` +
+        '⚠️ USER CONFIRMATION REQUIRED: Ask the developer for explicit confirmation in chat before modifying workspace files.\n' +
         `Call 'install_skill' with 'confirm: true' only after the developer explicitly approves.`,
       promptRecommendation: `Ask developer: "Would you like me to install '${meta.name}' (${skillId}) into .agents/skills/${skillId}/?"`,
     };

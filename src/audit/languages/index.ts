@@ -8,11 +8,12 @@ import { phpRule } from './php.js';
 import { pythonRule } from './python.js';
 import { rustRule } from './rust.js';
 import { shellRule } from './shell.js';
-import type { LanguageAuditRule } from './types.js';
+import type { LanguageAuditRule, StackAuditRule } from './types.js';
 
 export * from './types.js';
 
-export const LANGUAGE_RULES: LanguageAuditRule[] = [
+/** The rules of a known stack, in priority order; a project matching none gets `defaultRule`. */
+const STACK_RULES: readonly StackAuditRule[] = [
   nodeRule,
   rustRule,
   goRule,
@@ -22,15 +23,15 @@ export const LANGUAGE_RULES: LanguageAuditRule[] = [
   phpRule,
   shellRule,
   makefileRule,
-  defaultRule,
 ];
 
+export const LANGUAGE_RULES: readonly LanguageAuditRule[] = [...STACK_RULES, defaultRule];
+
 export function resolveLanguageRule(ctx: AuditContext): LanguageAuditRule {
-  // defaultRule matches everything, so the first match always exists.
-  return LANGUAGE_RULES.filter((rule) => rule.match(ctx))[0];
+  return STACK_RULES.find((rule) => rule.match(ctx)) ?? defaultRule;
 }
 
 export function resolveAllMatchingRules(ctx: AuditContext): LanguageAuditRule[] {
-  const matched = LANGUAGE_RULES.filter((rule) => rule.id !== 'default' && rule.match(ctx));
+  const matched = STACK_RULES.filter((rule) => rule.match(ctx));
   return matched.length > 0 ? matched : [defaultRule];
 }

@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { LanguageAuditRule, StackAuditRule } from './types.js';
 
-export const makefileRule: LanguageAuditRule = {
+export const makefileRule: StackAuditRule = {
   id: 'makefile',
   name: 'Generic Makefile',
   match: (ctx) => ctx.stack.hasMakefile,
@@ -44,7 +44,6 @@ export const makefileRule: LanguageAuditRule = {
 export const defaultRule: LanguageAuditRule = {
   id: 'default',
   name: 'Default / Generic',
-  match: () => true,
 
   getQaScript: () => ({
     name: 'qa:starter or qa:standard script declared',

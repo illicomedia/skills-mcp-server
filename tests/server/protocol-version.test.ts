@@ -22,7 +22,7 @@ describe('server › protocol-version', () => {
   }
 
   test('protocol: the latest supported version is one of the supported versions, newest first', () => {
-    assert.ok(SUPPORTED_PROTOCOL_VERSIONS.length >= 1);
+    assert.ok(SUPPORTED_PROTOCOL_VERSIONS.length > 0);
     assert.equal(LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS[0]);
     assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS].sort().reverse(), [
       ...SUPPORTED_PROTOCOL_VERSIONS,
@@ -57,7 +57,7 @@ describe('server › protocol-version', () => {
       undefined,
       null,
       0,
-      20241105,
+      20_241_105,
       true,
       false,
       [],

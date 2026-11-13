@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -609,7 +609,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.deepEqual(deprecationProblems(`Broken. Upgrade to ${name}@1.5.1 (none).`, name), []);
     assert.match(deprecationProblems('Broken. Use 1.5.1.', name).join(), /<Cause>\. Upgrade to/);
     assert.match(
-      deprecationProblems(`Broken. Upgrade to other-pkg@^3.0.0 (none).`, name).join(),
+      deprecationProblems('Broken. Upgrade to other-pkg@^3.0.0 (none).', name).join(),
       /<Cause>/,
     );
     assert.match(

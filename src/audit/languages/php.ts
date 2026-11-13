@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
-export const phpRule: LanguageAuditRule = {
+export const phpRule: StackAuditRule = {
   id: 'php',
   name: 'PHP',
   match: (ctx) => ctx.stack.isPhp,

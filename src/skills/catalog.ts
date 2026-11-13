@@ -87,7 +87,7 @@ export class SkillNotInstalledError extends Error {
         `(searched: ${searchedPaths.join(', ')}). This MCP server does not ship skill files. ` +
         `Ask the developer to download the skill from ${SKILL_PAGE_BASE_URL}/${skillId} ` +
         `and extract it into .agents/skills/${skillId}/, then retry. ` +
-        `Do not apply or invent rules for this skill until it is installed.`,
+        'Do not apply or invent rules for this skill until it is installed.',
     );
     this.name = 'SkillNotInstalledError';
   }
@@ -107,7 +107,7 @@ export class SkillFileEmptyError extends Error {
       `Skill '${skillId}' has an empty SKILL.md (${emptyPath}). The file looks like a failed ` +
         `or truncated download: download the skill again from ${SKILL_PAGE_BASE_URL}/${skillId} ` +
         `and extract it into .agents/skills/${skillId}/, then retry. ` +
-        `Do not apply or invent rules for this skill until it is installed.`,
+        'Do not apply or invent rules for this skill until it is installed.',
     );
     this.name = 'SkillFileEmptyError';
   }

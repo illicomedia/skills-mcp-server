@@ -9,7 +9,7 @@ import { findToolDefinition, MCP_TOOLS, validateToolParams } from './tools.js';
 export const MAX_REQUEST_BYTES = 1024 * 1024; // 1MB DoS guard per JSON-RPC frame
 
 const parseError = (message: string): string =>
-  JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message } });
+  JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32_700, message } });
 
 /** The answer to a request line larger than MAX_REQUEST_BYTES (the line itself is dropped). */
 function oversizeError(): string {
@@ -86,7 +86,7 @@ export class FredoQaMcpServer {
             jsonrpc: '2.0',
             id,
             error: {
-              code: -32601,
+              code: -32_601,
               message: `Tool not found: '${toolName}'`,
             },
           };
@@ -99,7 +99,7 @@ export class FredoQaMcpServer {
             jsonrpc: '2.0',
             id,
             error: {
-              code: -32602,
+              code: -32_602,
               message: `Invalid params for tool '${toolName}': ${validationError}`,
             },
           };
@@ -148,7 +148,7 @@ export class FredoQaMcpServer {
           jsonrpc: '2.0',
           id,
           error: {
-            code: -32601,
+            code: -32_601,
             message: `Method not found: ${method}`,
           },
         };

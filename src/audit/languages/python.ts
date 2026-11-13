@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
-export const pythonRule: LanguageAuditRule = {
+export const pythonRule: StackAuditRule = {
   id: 'python',
   name: 'Python',
   match: (ctx) => ctx.stack.isPython,

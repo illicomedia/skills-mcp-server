@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
-export const shellRule: LanguageAuditRule = {
+export const shellRule: StackAuditRule = {
   id: 'bash',
   name: 'Shell / Bash',
   match: (ctx) => ctx.stack.isBash,

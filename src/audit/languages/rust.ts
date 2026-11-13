@@ -1,6 +1,6 @@
-import type { LanguageAuditRule } from './types.js';
+import type { StackAuditRule } from './types.js';
 
-export const rustRule: LanguageAuditRule = {
+export const rustRule: StackAuditRule = {
   id: 'rust',
   name: 'Rust',
   match: (ctx) => ctx.stack.isRust,

@@ -19,7 +19,7 @@ describe('audit › audit-gitignore-secrets', () => {
 
   const ENV_CHECK = '.gitignore mentions .env';
   const KEY_CHECK = 'private key and secret hygiene in .gitignore';
-  const BOM = String.fromCharCode(0xfeff);
+  const BOM = String.fromCharCode(0xfe_ff);
 
   /** [gitignore content, must the audit agree exactly with git?] */
   const ENV: GitCase[] = [

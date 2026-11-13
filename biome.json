@@ -22,7 +22,8 @@
           }
         },
         "useSimplifiedLogicExpression": "warn",
-        "noUselessUndefinedInitialization": "error"
+        "noUselessUndefinedInitialization": "error",
+        "useArrayFind": "error"
       },
       "correctness": {
         "noUnusedImports": "error",
@@ -57,7 +58,13 @@
         "useThrowOnlyError": "error",
         "useShorthandAssign": "error",
         "useTemplate": "error",
-        "useUnifiedTypeSignatures": "error"
+        "useUnifiedTypeSignatures": "error",
+        "useNumericSeparators": "error",
+        "noUnusedTemplateLiteral": "error",
+        "useNodeAssertStrict": "error",
+        "useConsistentArrowReturn": "error",
+        "useExplicitLengthCheck": "error",
+        "useReadonlyClassProperties": "error"
       },
       "suspicious": {
         "noArrayIndexKey": "warn",
@@ -69,7 +76,8 @@
         "useAwait": "warn",
         "noConsole": "off",
         "noVar": "error",
-        "noDoubleEquals": "error"
+        "noDoubleEquals": "error",
+        "useStrictMode": "error"
       }
     }
   },

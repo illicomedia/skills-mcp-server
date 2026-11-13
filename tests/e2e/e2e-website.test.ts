@@ -1,4 +1,4 @@
-import * as assert from 'node:assert';
+import * as assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -23,8 +23,8 @@ describe('e2e › e2e-website', () => {
    * End-to-End Client Harness testing MCP Server against real production codebase: website/
    */
   class McpTestClient {
-    private child: ReturnType<typeof spawn>;
-    private pending = new Map<number, (res: JsonRpcMessage) => void>();
+    private readonly child: ReturnType<typeof spawn>;
+    private readonly pending = new Map<number, (res: JsonRpcMessage) => void>();
     private nextId = 1;
     public stderrLogs = '';
 
