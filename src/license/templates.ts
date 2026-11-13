@@ -67,7 +67,7 @@ export function resolveSkillLicense(
     path.join(base, 'skills', 'enterprise', meta.id, 'LICENSE'),
     path.join(base, 'skills', 'enterprise', 'LICENSE'),
     path.join(base, 'skills', meta.id, 'LICENSE'),
-    path.join(base, 'LICENSE'),
+    // Never the project's own LICENSE: it would misstate the skill's terms (B8).
   ];
 
   for (const p of candidatePaths) {

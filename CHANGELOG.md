@@ -11,6 +11,10 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 - The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
 - The package `author` is the owner's full name, Frédéric Charles Viallet.
 
+### Fixed
+
+- A skill's `LICENSE` is never taken from the user's own project. When a skill's own `LICENSE` was missing, `install_skill` used the project's root `LICENSE` instead of the server's text, so in an MIT project a paid skill was installed with "MIT License" above its commercial activation block: a false notice of the skill's terms (B8).
+
 ## 3.2.1 - 2026-11-12
 
 ### Security
