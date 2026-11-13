@@ -10,6 +10,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 - The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
 - The package `author` is the owner's full name, Frédéric Charles Viallet.
+- The published `package.json` holds only what users and the registries read: the build scripts, the dev tools (`devDependencies`) and the package manager pin stay in the repository. A pnpm hook (`beforePacking` in `.pnpmfile.cjs`) keeps an allowlist of fields; a test fails on any `package.json` field that is neither published nor kept back, and the release rehearsal packs the same manifest.
 
 ### Fixed
 

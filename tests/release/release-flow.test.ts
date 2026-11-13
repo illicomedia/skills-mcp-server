@@ -510,7 +510,8 @@ describe('release › release-flow', () => {
     });
     files.set('/repo/CHANGELOG.md', '## 1.4.0 - 2026-10-26\n\n- Notes.\n');
     dirs.set('packed', ['illicomedia-skills-mcp-server-1.4.0.tgz']);
-    rehearse(ctx, PKG, { tarballDir: 'packed' });
+    const source = { ...PKG, scripts: { build: 'tsc' }, devDependencies: { tool: '1.0.0' } };
+    rehearse(ctx, source, { tarballDir: 'packed' });
     for (const file of PKG.files as string[]) {
       assert.ok(
         calls.some((call) => call.startsWith(`copy /repo/${file} `)),
@@ -520,7 +521,11 @@ describe('release › release-flow', () => {
     const copied = [...files.entries()].find(
       ([file]) => file.endsWith('/package.json') && file !== '/repo/package.json',
     );
-    assert.strictEqual(JSON.parse(copied?.[1] as string).version, '1.4.0-ci.42.2');
+    const rehearsed = JSON.parse(copied?.[1] as string);
+    assert.strictEqual(rehearsed.version, '1.4.0-ci.42.2');
+    // the rehearsal packs the manifest that is published: no scripts, no dev tools
+    assert.strictEqual(rehearsed.scripts, undefined);
+    assert.strictEqual(rehearsed.devDependencies, undefined);
     assert.ok(
       calls.some((call) =>
         /^npm stage publish \/tmp\/.*\/illicomedia-skills-mcp-server-1\.4\.0-ci\.42\.2\.tgz --tag next --access public --dry-run$/.test(

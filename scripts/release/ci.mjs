@@ -3,10 +3,13 @@
 
 /** The tarball steps CI runs: smoke test, refusal check, npm staging, rehearsal, GitHub Release. */
 
+import { createRequire } from 'node:module';
 import { extractChangelogSection } from './changelog.mjs';
 import { MIN_NPM_FOR_STAGING } from './checks.mjs';
 import { npm, registryState } from './shared.mjs';
 import { tagForVersion, tarballFileName, versionAtLeast } from './versions.mjs';
+
+const { publishedManifest } = createRequire(import.meta.url)('../../.pnpmfile.cjs');
 /** Installs the package into an empty folder, as a user would, and runs the smoke session. */
 export async function installAndSmoke(ctx, spec, version) {
   const dir = ctx.makeTempDir();
@@ -133,7 +136,8 @@ export function rehearse(ctx, pkg, { tarballDir }) {
   findTarball(ctx, pkg, tarballDir);
 
   const runId = `ci.${ctx.env.GITHUB_RUN_ID ?? 'local'}.${ctx.env.GITHUB_RUN_ATTEMPT ?? '0'}`;
-  const rehearsal = { ...pkg, version: `${pkg.version}-${runId}` };
+  // the manifest that is published (.pnpmfile.cjs), as `pnpm pack` writes it into the tarball
+  const rehearsal = { ...publishedManifest(pkg), version: `${pkg.version}-${runId}` };
   const work = ctx.makeTempDir();
   const out = ctx.makeTempDir();
   try {

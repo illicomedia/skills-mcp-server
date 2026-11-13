@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test, { describe } from 'node:test';
@@ -75,6 +76,19 @@ describe('e2e › package-e2e', () => {
     assert.deepStrictEqual(manifest.dependencies ?? {}, {}, 'zero runtime dependencies');
     const entry = fs.readFileSync(path.join(dir, 'package', 'dist', 'index.js'), 'utf8');
     assert.ok(entry.startsWith('#!/usr/bin/env node\n'), 'bin entry keeps its shebang');
+  });
+
+  test('Package: the published package.json is exactly what users and registries read', () => {
+    const manifest = JSON.parse(
+      execFileSync('tar', ['-xzOf', packed.filename, 'package/package.json'], { encoding: 'utf8' }),
+    );
+    const { publishedManifest } = createRequire(import.meta.url)('../../.pnpmfile.cjs') as {
+      publishedManifest: (pkg: Record<string, unknown>) => Record<string, unknown>;
+    };
+    assert.deepStrictEqual(manifest, publishedManifest(PKG));
+    for (const field of ['scripts', 'devDependencies', 'packageManager']) {
+      assert.strictEqual(manifest[field], undefined, field);
+    }
   });
 
   test('Package: installing it runs nothing, and the manifest carries no repository admin', () => {

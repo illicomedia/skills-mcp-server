@@ -74,7 +74,13 @@
     }
   },
   "files": {
-    "includes": ["src/**/*.ts", "tests/**/*.ts", "!tests/fixtures/**", "scripts/**/*.mjs"],
+    "includes": [
+      "src/**/*.ts",
+      "tests/**/*.ts",
+      "!tests/fixtures",
+      "scripts/**/*.mjs",
+      ".pnpmfile.cjs"
+    ],
     "ignoreUnknown": true
   },
   "javascript": {
