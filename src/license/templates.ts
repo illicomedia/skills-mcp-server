@@ -60,14 +60,12 @@ export function resolveSkillLicense(
   searchDir?: string,
 ): string {
   const base = searchDir ?? process.cwd();
+  // Only the skill's own tier: a LICENSE under another tier's folder is not this skill's (B9),
+  // and never the project's own LICENSE, which would misstate the skill's terms (B8).
   const candidatePaths = [
-    path.join(base, 'skills', 'free', meta.id, 'LICENSE'),
-    path.join(base, 'skills', 'pro', meta.id, 'LICENSE'),
-    path.join(base, 'skills', 'pro', 'LICENSE'),
-    path.join(base, 'skills', 'enterprise', meta.id, 'LICENSE'),
-    path.join(base, 'skills', 'enterprise', 'LICENSE'),
+    path.join(base, 'skills', meta.tier, meta.id, 'LICENSE'),
+    ...(meta.tier === 'free' ? [] : [path.join(base, 'skills', meta.tier, 'LICENSE')]),
     path.join(base, 'skills', meta.id, 'LICENSE'),
-    // Never the project's own LICENSE: it would misstate the skill's terms (B8).
   ];
 
   for (const p of candidatePaths) {

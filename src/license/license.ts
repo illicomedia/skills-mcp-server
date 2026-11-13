@@ -275,6 +275,20 @@ export function provenanceId(license: LicenseValidationResult): string {
  * A comment-based canary watermark for provenance tracking of distributed skills. Only letters,
  * digits, '-', '_' and '/' are written, so no value can close the HTML comment or add a line.
  */
+/** The exact line `generateCanaryWatermark` writes. */
+const WATERMARK_LINE =
+  /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/;
+
+/**
+ * A skill's text without the watermark line install_skill wrote above it (that exact line and its
+ * blank line, nothing else), so a served copy carries one watermark: the current one (B10).
+ */
+export function withoutWatermark(text: string): string {
+  const end = text.indexOf('\n\n');
+  const first = end === -1 ? '' : text.slice(0, end);
+  return WATERMARK_LINE.test(first) ? text.slice(end + 2) : text;
+}
+
 export function generateCanaryWatermark(provenance: string, skillId: string): string {
   const id = provenance.replace(/[^A-Za-z0-9_/-]/g, '_');
   const hash = crypto

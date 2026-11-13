@@ -14,6 +14,12 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 ### Fixed
 
 - A skill's `LICENSE` is never taken from the user's own project. When a skill's own `LICENSE` was missing, `install_skill` used the project's root `LICENSE` instead of the server's text, so in an MIT project a paid skill was installed with "MIT License" above its commercial activation block: a false notice of the skill's terms (B8).
+- A skill's `LICENSE` is looked for in its own tier only: `skills/<tier>/<id>/`, the tier's `skills/<tier>/LICENSE` for a paid skill, and `skills/<id>/`. A paid skill could take an MIT text placed under `skills/free/<id>/`, and a free skill the commercial text of `skills/pro/` (B9).
+- `get_skill_rules` serving an installed paid skill gave two watermark lines, the one written at install and the current one, so an answer could carry two license ids. It now replaces the installed line with the current one (B10).
+
+### Maintainers (not in the published package)
+
+- Dev tools at their newest versions at least 7 days old (`pnpm update --latest`): Biome 2.6.6.
 
 ## 3.2.1 - 2026-11-12
 

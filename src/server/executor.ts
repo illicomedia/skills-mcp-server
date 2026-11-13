@@ -6,6 +6,7 @@ import {
   PROJECT_LICENSE_FILE,
   provenanceId,
   validateLicense,
+  withoutWatermark,
 } from '../license/license.js';
 import { HELP_URL } from '../links.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
@@ -122,7 +123,7 @@ function getSkillRules(args: ToolArguments, license: LicenseValidationResult): s
   );
   const watermark = generateCanaryWatermark(provenanceId(license), skillId);
 
-  return `${watermark}\n\n${content}`;
+  return `${watermark}\n\n${withoutWatermark(content)}`;
 }
 
 function getVersion(license: LicenseValidationResult): string {

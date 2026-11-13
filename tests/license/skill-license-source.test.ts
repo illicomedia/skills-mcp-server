@@ -39,4 +39,31 @@ describe('license › skill-license-source', () => {
       assert.match(text, /^Skill terms from the download\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n/);
     });
   });
+
+  // B9: the search follows the skill's tier: a LICENSE under another tier's folder is not this
+  // skill's, so a paid skill never takes an MIT text from skills/free/, and the reverse.
+  test("a LICENSE in another tier's folder is never used", () => {
+    withTempDir('fqa-skill-lic-', (dir) => {
+      const write = (rel: string, text: string) => {
+        fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+        fs.writeFileSync(path.join(dir, rel), text);
+      };
+      write('skills/free/qa-security/LICENSE', 'MIT License\n');
+      write('skills/pro/LICENSE', 'Commercial terms of the pro tier\n');
+      write('skills/pro/qa-core/LICENSE', 'Commercial terms in the wrong folder\n');
+      const enterprise = findSkill('qa-ai-infrastructure-compliance') as SkillMetadata;
+      const paidText = resolveSkillLicense(paid, pro(), dir);
+      assert.match(
+        paidText,
+        /^Commercial terms of the pro tier\n/,
+        'its own tier, not skills/free/',
+      );
+      const freeText = resolveSkillLicense(free, pro(), dir);
+      assert.match(freeText, /^MIT License\n/);
+      assert.doesNotMatch(freeText, /Commercial terms/);
+      const enterpriseText = resolveSkillLicense(enterprise, pro(), dir);
+      assert.doesNotMatch(enterpriseText, /Commercial terms of the pro tier/);
+      assert.match(enterpriseText, /Fredo QA Commercial Skills License/);
+    });
+  });
 });
