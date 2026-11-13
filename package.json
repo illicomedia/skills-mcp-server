@@ -73,7 +73,7 @@
     "gdpr",
     "devops"
   ],
-  "author": "Frédéric Ch. V. <72545167+fcviallet@users.noreply.github.com> (https://github.com/fcviallet)",
+  "author": "Frédéric Charles Viallet <72545167+fcviallet@users.noreply.github.com> (https://github.com/fcviallet)",
   "license": "MIT",
   "devDependencies": {
     "@biomejs/biome": "2.6.5",
