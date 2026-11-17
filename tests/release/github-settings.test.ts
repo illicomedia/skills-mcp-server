@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
+import { readState } from '../../scripts/github-settings/state.mjs';
 import {
   applySettings,
   checkSettings,
   formatPlan,
   parseSettingsArgs,
   planSettings,
-  readState,
 } from '../../scripts/github-settings-flow.mjs';
 
 describe('release › github-settings', () => {

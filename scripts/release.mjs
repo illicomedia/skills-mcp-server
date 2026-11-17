@@ -29,6 +29,8 @@ import { createInterface } from 'node:readline/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { RELEASE_HELP, wantsHelp } from './cli-help.mjs';
+import { CYAN, GREEN, RED, YELLOW } from './console-colors.mjs';
+import { NOT_FOUND } from './http-status.mjs';
 import { parseReleaseArgs } from './release/args.mjs';
 import { extractChangelogSection } from './release/changelog.mjs';
 import { expectRefusal, githubRelease, rehearse, smoke, stage } from './release/ci.mjs';
@@ -106,7 +108,7 @@ async function fetchJson(url) {
     response = await fetch(url, { headers });
   } catch (error) {
     const cause = error.cause?.code ?? error.cause?.message ?? error.message;
-    throw new Error(`Could not reach ${new URL(url).host}: ${cause}`);
+    throw new Error(`Could not reach ${new URL(url).host}: ${cause}`, { cause: error });
   }
   if (!response.ok) {
     throw new Error(`${response.status} ${response.statusText}`);
@@ -117,7 +119,7 @@ async function fetchJson(url) {
 /** SHA-1 of a downloaded file (the GitHub Release tarball), or null when it is not there yet. */
 async function downloadSha1(url) {
   const response = await fetch(url, { redirect: 'follow' });
-  if (response.status === 404) {
+  if (response.status === NOT_FOUND) {
     return null;
   }
   if (!response.ok) {
@@ -138,9 +140,9 @@ const ctx = {
   smokeServer,
   refusingServer,
   sleep,
-  log: color(36, 'i'),
-  ok: color(32, '✔'),
-  warn: color(33, '!'),
+  log: color(CYAN, 'i'),
+  ok: color(GREEN, '✔'),
+  warn: color(YELLOW, '!'),
   join,
   resolve,
   readFile: (path) => readFileSync(path, 'utf8'),
@@ -166,10 +168,50 @@ function readOptions(argv) {
   try {
     return parseReleaseArgs(argv);
   } catch (err) {
-    color(31, '✖')(`${err.message} (run "pnpm release --help" for usage)`);
+    color(RED, '✖')(`${err.message} (run "pnpm release --help" for usage)`);
     return process.exit(1);
   }
 }
+
+/** Each `pnpm release` action, run with package.json and the parsed options; none is prepare. */
+const RUNNERS = new Map([
+  [
+    'check-tag',
+    (pkg, options) => {
+      // stdout is the GitHub step output (ref, name, version); the log goes to stderr.
+      process.stdout.write(ciTagOutputs(options.tag, pkg));
+      ctx.ok(`Tag ${options.tag} matches package.json.`);
+    },
+  ],
+  ['expect-refusal', (pkg, options) => expectRefusal(ctx, pkg, options)],
+  ['stage', (pkg, options) => stage(ctx, pkg, options)],
+  ['rehearse', (pkg, options) => rehearse(ctx, pkg, options)],
+  ['github-release', (pkg, options) => githubRelease(ctx, pkg, options)],
+  [
+    'release-notes',
+    (_pkg, options) =>
+      process.stdout.write(
+        `${extractChangelogSection(ctx.readFile(join(PKG_DIR, 'CHANGELOG.md')), options.version)}\n`,
+      ),
+  ],
+  ['smoke', (pkg, options) => smoke(ctx, pkg, options)],
+  ['approve', (pkg, options) => approveStaged(ctx, pkg, options)],
+  ['promote', (pkg, options) => promote(ctx, pkg, options)],
+  [
+    'publish-listing',
+    (pkg, options) => publishListing(ctx, pkg, { ...options, version: pkg.version }),
+  ],
+  ['deprecate', (pkg, options) => deprecate(ctx, pkg, options)],
+  ['undeprecate', (pkg, options) => undeprecate(ctx, pkg, options)],
+  ['ship', (pkg, options) => ship(ctx, pkg, options)],
+  [
+    'status',
+    async (pkg) => {
+      await status(ctx, pkg);
+      process.stdout.write(`\n${RELEASE_HELP}`);
+    },
+  ],
+]);
 
 async function main() {
   const argv = process.argv.slice(2);
@@ -179,60 +221,11 @@ async function main() {
   }
   const options = readOptions(argv);
   const pkg = JSON.parse(ctx.readFile(join(PKG_DIR, 'package.json')));
-  switch (options.action) {
-    case 'check-tag':
-      // stdout is the GitHub step output (ref, name, version); the log goes to stderr.
-      process.stdout.write(ciTagOutputs(options.tag, pkg));
-      ctx.ok(`Tag ${options.tag} matches package.json.`);
-      return;
-    case 'expect-refusal':
-      await expectRefusal(ctx, pkg, options);
-      return;
-    case 'stage':
-      stage(ctx, pkg, options);
-      return;
-    case 'rehearse':
-      rehearse(ctx, pkg, options);
-      return;
-    case 'github-release':
-      githubRelease(ctx, pkg, options);
-      return;
-    case 'release-notes':
-      process.stdout.write(
-        `${extractChangelogSection(ctx.readFile(join(PKG_DIR, 'CHANGELOG.md')), options.version)}\n`,
-      );
-      return;
-    case 'smoke':
-      await smoke(ctx, pkg, options);
-      return;
-    case 'approve':
-      await approveStaged(ctx, pkg, options);
-      return;
-    case 'promote':
-      await promote(ctx, pkg, options);
-      return;
-    case 'publish-listing':
-      await publishListing(ctx, pkg, { ...options, version: pkg.version });
-      return;
-    case 'deprecate':
-      await deprecate(ctx, pkg, options);
-      return;
-    case 'undeprecate':
-      await undeprecate(ctx, pkg, options);
-      return;
-    case 'ship':
-      await ship(ctx, pkg, options);
-      return;
-    case 'status':
-      await status(ctx, pkg);
-      process.stdout.write(`\n${RELEASE_HELP}`);
-      return;
-    default:
-      await prepare(ctx, pkg, options);
-  }
+  const run = RUNNERS.get(options.action) ?? ((_pkg, opts) => prepare(ctx, _pkg, opts));
+  await run(pkg, options);
 }
 
 main().catch((err) => {
-  color(31, '✖')(`Release failed: ${err.message}`);
+  color(RED, '✖')(`Release failed: ${err.message}`);
   process.exit(1);
 });

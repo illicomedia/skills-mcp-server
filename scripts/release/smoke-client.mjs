@@ -11,6 +11,72 @@ const UNSUPPORTED_RUNTIME = /\[FATAL\].*not supported/u;
 
 const DEFAULT_SMOKE_TIMEOUT_MS = 10_000;
 
+/** The ids of the session's three requests, in the order they are sent. */
+const INITIALIZE_ID = 1;
+
+const TOOLS_LIST_ID = 2;
+
+const GET_VERSION_ID = 3;
+
+/**
+ * The answers of a smoke session, by request id: each checks its answer, then sends the next
+ * request or finishes. A Map, so an id the server sends back never reaches an inherited key.
+ */
+function smokeSteps(expectedVersion, send, finish) {
+  let tools = 0;
+  return new Map([
+    [
+      INITIALIZE_ID,
+      (result) => {
+        if (typeof result?.protocolVersion !== 'string') {
+          return finish(new Error('Server answered initialize without a protocolVersion'));
+        }
+        const version = result.serverInfo?.version;
+        if (version !== expectedVersion) {
+          return finish(
+            new Error(`Server reports version ${version}, expected ${expectedVersion}`),
+          );
+        }
+        send({ method: 'notifications/initialized' });
+        send({ id: TOOLS_LIST_ID, method: 'tools/list', params: {} });
+      },
+    ],
+    [
+      TOOLS_LIST_ID,
+      (result) => {
+        tools = (result?.tools ?? []).length;
+        if (tools === 0) {
+          return finish(new Error('Server exposes no tools'));
+        }
+        send({
+          id: GET_VERSION_ID,
+          method: 'tools/call',
+          params: { name: 'get_version', arguments: {} },
+        });
+      },
+    ],
+    [
+      GET_VERSION_ID,
+      (result) => {
+        const text = result?.content?.[0]?.text ?? '';
+        if (result?.isError || !text.includes(`"version": "${expectedVersion}"`)) {
+          return finish(new Error(`tools/call get_version failed: ${text}`));
+        }
+        finish(null, { tools });
+      },
+    ],
+  ]);
+}
+
+/** A JSON-RPC message from a line of the server's stdout, or null for anything else. */
+function parseMessage(line) {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return null;
+  }
+}
+
 /** MCP protocol revision the smoke test announces as a client. */
 export const SMOKE_PROTOCOL_VERSION = '2024-11-05';
 
@@ -30,8 +96,6 @@ export function smokeTestServer(
     const server = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     const stderr = [];
     let settled = false;
-    let tools = 0;
-
     const finish = (error, value) => {
       if (settled) {
         return;
@@ -45,65 +109,26 @@ export function smokeTestServer(
         resolve(value);
       }
     };
-
     const send = (message) => {
       server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
     };
-
     const timer = setTimeout(
       () => finish(new Error(`Server gave no answer within ${timeoutMs} ms`)),
       timeoutMs,
     );
-
-    const onInitialize = (result) => {
-      if (typeof result?.protocolVersion !== 'string') {
-        return finish(new Error('Server answered initialize without a protocolVersion'));
-      }
-      const version = result.serverInfo?.version;
-      if (version !== expectedVersion) {
-        return finish(new Error(`Server reports version ${version}, expected ${expectedVersion}`));
-      }
-      send({ method: 'notifications/initialized' });
-      send({ id: 2, method: 'tools/list', params: {} });
-    };
-
-    const onToolsList = (result) => {
-      tools = (result?.tools ?? []).length;
-      if (tools === 0) {
-        return finish(new Error('Server exposes no tools'));
-      }
-      send({ id: 3, method: 'tools/call', params: { name: 'get_version', arguments: {} } });
-    };
-
-    const onGetVersion = (result) => {
-      const text = result?.content?.[0]?.text ?? '';
-      if (result?.isError || !text.includes(`"version": "${expectedVersion}"`)) {
-        return finish(new Error(`tools/call get_version failed: ${text}`));
-      }
-      finish(null, { tools });
-    };
-
-    const handlers = { 1: onInitialize, 2: onToolsList, 3: onGetVersion };
-
+    const steps = smokeSteps(expectedVersion, send, finish);
     server.stderr.on('data', (chunk) => stderr.push(String(chunk)));
     server.stdin.on('error', finish);
     server.on('error', (error) => finish(error));
     server.on('exit', (code) =>
       finish(new Error(`Server exited early with code ${code}: ${stderr.join('').trim()}`)),
     );
-
     readline.createInterface({ input: server.stdout }).on('line', (line) => {
-      let message;
-      try {
-        message = JSON.parse(line);
-      } catch {
-        return;
-      }
-      handlers[message.id]?.(message.result);
+      const message = parseMessage(line);
+      steps.get(message?.id)?.(message.result);
     });
-
     send({
-      id: 1,
+      id: INITIALIZE_ID,
       method: 'initialize',
       params: {
         protocolVersion: SMOKE_PROTOCOL_VERSION,
@@ -143,11 +168,8 @@ export function expectServerRefusal(command, timeoutMs = DEFAULT_SMOKE_TIMEOUT_M
       if (code === 1 && !output.stdout && UNSUPPORTED_RUNTIME.test(output.stderr)) {
         resolve(output.stderr.trim());
       } else {
-        reject(
-          new Error(
-            `Expected a refusal, got exit ${code}: ${output.stderr || output.stdout}`.trim(),
-          ),
-        );
+        const printed = `${output.stderr}${output.stdout}`.trim();
+        reject(new Error(`Expected a refusal, got exit ${code}: ${printed}`.trim()));
       }
     });
   });

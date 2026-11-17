@@ -14,6 +14,18 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { COVERAGE_HELP, wantsHelp } from './cli-help.mjs';
 
+const isMain = process.argv[1] === fileURLToPath(import.meta.url);
+if (isMain && wantsHelp(process.argv.slice(2))) {
+  process.stdout.write(COVERAGE_HELP);
+  process.exit(0);
+}
+if (isMain) {
+  const major = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
+  const args = coverageArgs(major);
+  const result = spawnSync(process.execPath, args, { stdio: 'inherit', shell: false });
+  process.exit(result.status ?? 1);
+}
+
 /** @param {number} major */
 export function coverageArgs(major) {
   const args = [
@@ -38,16 +50,4 @@ export function coverageArgs(major) {
     args.splice(1, 0, '--test-isolation=none');
   }
   return args;
-}
-
-const isMain = process.argv[1] === fileURLToPath(import.meta.url);
-if (isMain && wantsHelp(process.argv.slice(2))) {
-  process.stdout.write(COVERAGE_HELP);
-  process.exit(0);
-}
-if (isMain) {
-  const major = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
-  const args = coverageArgs(major);
-  const result = spawnSync(process.execPath, args, { stdio: 'inherit', shell: false });
-  process.exit(result.status ?? 1);
 }

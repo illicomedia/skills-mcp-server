@@ -10,6 +10,30 @@ import { npm, registryState } from './shared.mjs';
 import { tagForVersion, tarballFileName, versionAtLeast } from './versions.mjs';
 
 const { publishedManifest } = createRequire(import.meta.url)('../../.pnpmfile.cjs');
+
+/** npm too old for Trusted Publishing and `npm stage` fails before anything is attempted. */
+function requireNpmForStaging(ctx) {
+  const version = npm(ctx, '--version');
+  if (!versionAtLeast(version, MIN_NPM_FOR_STAGING)) {
+    throw new Error(
+      `npm ${version} cannot stage; npm ${MIN_NPM_FOR_STAGING} or later is required.`,
+    );
+  }
+}
+
+function stageArgs(tarball, dryRun) {
+  return [
+    'stage',
+    'publish',
+    tarball,
+    '--tag',
+    'next',
+    '--access',
+    'public',
+    dryRun ? '--dry-run' : '--provenance',
+  ];
+}
+
 /** Installs the package into an empty folder, as a user would, and runs the smoke session. */
 export async function installAndSmoke(ctx, spec, version) {
   const dir = ctx.makeTempDir();
@@ -73,29 +97,6 @@ export async function expectRefusal(ctx, pkg, { tarballDir }) {
   } finally {
     ctx.removeDir(dir);
   }
-}
-
-/** npm too old for Trusted Publishing and `npm stage` fails before anything is attempted. */
-function requireNpmForStaging(ctx) {
-  const version = npm(ctx, '--version');
-  if (!versionAtLeast(version, MIN_NPM_FOR_STAGING)) {
-    throw new Error(
-      `npm ${version} cannot stage; npm ${MIN_NPM_FOR_STAGING} or later is required.`,
-    );
-  }
-}
-
-function stageArgs(tarball, dryRun) {
-  return [
-    'stage',
-    'publish',
-    tarball,
-    '--tag',
-    'next',
-    '--access',
-    'public',
-    dryRun ? '--dry-run' : '--provenance',
-  ];
 }
 
 /**

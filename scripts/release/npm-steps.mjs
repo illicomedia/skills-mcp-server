@@ -11,6 +11,7 @@ import {
   approve,
   deprecationOf,
   npm,
+  poll,
   REGISTRY_ATTEMPTS,
   REGISTRY_WAIT_MS,
   registryState,
@@ -22,6 +23,9 @@ import { nextDistTagAfterPromotion, tagForVersion, tarballFileName } from './ver
 const STAGE_ATTEMPTS = 40;
 
 const STAGE_POLL_MS = 90_000;
+
+/** How many times the GitHub Release tarball is tried, REGISTRY_WAIT_MS apart. */
+const TARBALL_ATTEMPTS = 10;
 
 /** The latest Release workflow run for a tag (public GitHub API), or null when unknown. */
 async function releaseRun(ctx, slug, tag) {
@@ -38,38 +42,50 @@ async function releaseRun(ctx, slug, tag) {
 async function waitForStage(ctx, pkg, version, slug) {
   const tag = tagForVersion(version);
   let linked = false;
-  for (let attempt = 1; attempt <= STAGE_ATTEMPTS; attempt += 1) {
-    const staged = parseStageList(npm(ctx, 'stage', 'list', pkg.name)).find(
-      (entry) => entry.version === version && entry.status === 'staged',
-    );
-    if (staged) {
-      return staged;
-    }
-    const run = await releaseRun(ctx, slug, tag);
-    if (run?.status === 'completed' && run.conclusion !== 'success') {
-      throw new Error(`The release workflow for ${tag} ended "${run.conclusion}": ${run.html_url}`);
-    }
-    if (run && !linked) {
-      linked = true;
-      ctx.log(`Release workflow for ${tag}: ${run.html_url}`);
-      ctx.log(
-        'When its CI is green, approve the "npm-publish" deployment there (Review deployments).',
+  const staged = await poll(
+    ctx,
+    { attempts: STAGE_ATTEMPTS, waitMs: STAGE_POLL_MS },
+    async (attempt) => {
+      const entry = parseStageList(npm(ctx, 'stage', 'list', pkg.name)).find(
+        (candidate) => candidate.version === version && candidate.status === 'staged',
       );
-    }
-    ctx.log(`Waiting for ${tag} to be staged on npm (${attempt}/${STAGE_ATTEMPTS})...`);
-    await ctx.sleep(STAGE_POLL_MS);
+      if (entry) {
+        return entry;
+      }
+      const run = await releaseRun(ctx, slug, tag);
+      if (run?.status === 'completed' && run.conclusion !== 'success') {
+        throw new Error(
+          `The release workflow for ${tag} ended "${run.conclusion}": ${run.html_url}`,
+        );
+      }
+      if (run && !linked) {
+        linked = true;
+        ctx.log(`Release workflow for ${tag}: ${run.html_url}`);
+        ctx.log(
+          'When its CI is green, approve the "npm-publish" deployment there (Review deployments).',
+        );
+      }
+      ctx.log(`Waiting for ${tag} to be staged on npm (${attempt}/${STAGE_ATTEMPTS})...`);
+      // Not staged yet: no answer (undefined) makes poll try again.
+    },
+  );
+  if (staged === undefined) {
+    throw new Error(
+      `${tag} was not staged within the hour; check the release workflow, then retry.`,
+    );
   }
-  throw new Error(`${tag} was not staged within the hour; check the release workflow, then retry.`);
+  return staged;
 }
 
 async function releaseTarballSha1(ctx, pkg, version, slug) {
   const url = `https://github.com/${slug}/releases/download/${tagForVersion(version)}/${tarballFileName(pkg.name, version)}`;
-  for (let attempt = 1; attempt <= 10; attempt += 1) {
-    const sha1 = await ctx.downloadSha1(url);
-    if (sha1) {
-      return sha1;
-    }
-    await ctx.sleep(REGISTRY_WAIT_MS);
+  const sha1 = await poll(
+    ctx,
+    { attempts: TARBALL_ATTEMPTS, waitMs: REGISTRY_WAIT_MS },
+    async () => (await ctx.downloadSha1(url)) || undefined,
+  );
+  if (sha1) {
+    return sha1;
   }
   throw new Error(
     `The GitHub Release tarball is not available (${url}); the staged version cannot be verified.`,
@@ -104,14 +120,16 @@ export async function approveStaged(ctx, pkg, { version, yes = false }) {
     return;
   }
   ctx.sh('npm', ['stage', 'approve', staged.id], { interactive: true });
-  for (let attempt = 1; attempt <= REGISTRY_ATTEMPTS; attempt += 1) {
-    if (registryState(ctx, pkg.name).versions.includes(version)) {
-      ctx.ok(
-        `${pkg.name}@${version} is public under \`next\`. After trying it: pnpm release --promote ${version}`,
-      );
-      return;
-    }
-    await ctx.sleep(REGISTRY_WAIT_MS);
+  const isPublic = await poll(
+    ctx,
+    { attempts: REGISTRY_ATTEMPTS, waitMs: REGISTRY_WAIT_MS },
+    () => registryState(ctx, pkg.name).versions.includes(version) || undefined,
+  );
+  if (isPublic) {
+    ctx.ok(
+      `${pkg.name}@${version} is public under \`next\`. After trying it: pnpm release --promote ${version}`,
+    );
+    return;
   }
   throw new Error(
     `${pkg.name}@${version} was approved but is not public yet; check npm stage list.`,
@@ -122,18 +140,23 @@ export async function approveStaged(ctx, pkg, { version, yes = false }) {
 export async function verifyFromRegistry(ctx, pkg, version) {
   const spec = `${pkg.name}@${version}`;
   let lastError;
-  for (let attempt = 1; attempt <= REGISTRY_ATTEMPTS; attempt += 1) {
-    try {
-      const tools = await installAndSmoke(ctx, spec, version);
-      ctx.ok(`${spec} installs from the registry and exposes ${tools} tools.`);
-      return;
-    } catch (error) {
-      lastError = error;
-      ctx.log(`${spec} is not installable yet (${attempt}/${REGISTRY_ATTEMPTS})...`);
-      await ctx.sleep(REGISTRY_WAIT_MS);
-    }
+  const tools = await poll(
+    ctx,
+    { attempts: REGISTRY_ATTEMPTS, waitMs: REGISTRY_WAIT_MS },
+    async (attempt) => {
+      try {
+        return await installAndSmoke(ctx, spec, version);
+      } catch (error) {
+        lastError = error;
+        ctx.log(`${spec} is not installable yet (${attempt}/${REGISTRY_ATTEMPTS})...`);
+        // Not installable yet: no answer (undefined) makes poll try again.
+      }
+    },
+  );
+  if (tools === undefined) {
+    throw new Error(`${spec} failed verification from the registry: ${lastError.message}`);
   }
-  throw new Error(`${spec} failed verification from the registry: ${lastError.message}`);
+  ctx.ok(`${spec} installs from the registry and exposes ${tools} tools.`);
 }
 
 /** Points `latest` at a published, verified version. The same command rolls back. */
@@ -166,7 +189,8 @@ export async function promote(
   }
   requireLogin(ctx);
   await verifyFromRegistry(ctx, pkg, version);
-  const question = `Move \`latest\` from v${distTags.latest ?? 'none'} to v${version}?`;
+  const { latest: previous = 'none' } = distTags;
+  const question = `Move \`latest\` from v${previous} to v${version}?`;
   if (!(await approve(ctx, question, { yes }))) {
     ctx.log('Promotion cancelled; `latest` did not move.');
     return;
@@ -174,7 +198,7 @@ export async function promote(
   for (const command of commands) {
     ctx.sh('npm', command, { interactive: true });
   }
-  ctx.ok(`\`latest\` now points at v${version} (was v${distTags.latest ?? 'none'}).`);
+  ctx.ok(`\`latest\` now points at v${version} (was v${previous}).`);
   if (!withListing) {
     ctx.log('MCP Registry listing skipped (opt-in: --with-listing, or later --publish-listing).');
   } else if (readListing(ctx)?.version === version) {

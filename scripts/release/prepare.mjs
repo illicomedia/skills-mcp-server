@@ -70,6 +70,64 @@ async function runGates(ctx, pkg) {
 }
 
 /**
+ * Writes the release into the working tree: package.json at `version`, the stamped changelog,
+ * the build's release date and the MCP Registry listing when there is one. Returns the files
+ * written, to commit, or to restore when a gate fails.
+ */
+function stampReleaseFiles(ctx, released, stamped) {
+  const files = ['package.json', 'CHANGELOG.md'];
+  ctx.writeFile(ctx.join(ctx.pkgDir, 'package.json'), `${JSON.stringify(released, null, 2)}\n`);
+  ctx.writeFile(ctx.join(ctx.pkgDir, 'CHANGELOG.md'), stamped);
+  const keysPath = ctx.join(ctx.pkgDir, 'src', 'license', 'keys.ts');
+  if (ctx.listDir(ctx.join(ctx.pkgDir, 'src', 'license')).includes('keys.ts')) {
+    files.push('src/license/keys.ts');
+    ctx.writeFile(keysPath, stampReleaseDate(ctx.readFile(keysPath), ctx.today()));
+  }
+  const listing = readListing(ctx);
+  if (listing) {
+    files.push(LISTING);
+    ctx.writeFile(
+      ctx.join(ctx.pkgDir, LISTING),
+      `${JSON.stringify(listingAtVersion(listing, released.version), null, 2)}\n`,
+    );
+  }
+  return { files, listing };
+}
+
+/** The listing check and the gates on the stamped tree; any failure restores the files first. */
+async function gateOrRestore(ctx, released, { files, listing }) {
+  try {
+    if (listing) {
+      listingReady(listingAtVersion(listing, released.version), released, released.version);
+    }
+    await runGates(ctx, released);
+  } catch (error) {
+    git(ctx, 'checkout', '--', ...files);
+    throw error;
+  }
+}
+
+function commitAndTag(ctx, { version, tag, notes, files }) {
+  git(ctx, 'add', ...files);
+  git(ctx, 'commit', '--quiet', '-m', `chore(release): ${version}\n\n${notes}`.trim());
+  git(ctx, 'tag', '-a', tag, '-m', `Release ${version}`);
+  ctx.ok(`Committed and tagged ${tag}.`);
+}
+
+/** Pushes the branch and the tag together, once someone says yes. */
+async function pushRelease(ctx, { version, tag, yes }) {
+  if (!(await approve(ctx, `Push ${RELEASE_BRANCH} and ${tag} to origin?`, { yes }))) {
+    ctx.log(`Not pushed. When ready: git push --atomic origin ${RELEASE_BRANCH} ${tag}`);
+    return { version, pushed: false };
+  }
+  git(ctx, 'push', '--atomic', 'origin', RELEASE_BRANCH, `refs/tags/${tag}`);
+  ctx.ok(
+    `Pushed ${tag}: after full CI, the release workflow stages it on npm for your 2FA approval.`,
+  );
+  return { version, pushed: true };
+}
+
+/**
  * Cuts a release: preflight, version bump, changelog stamp, gates, release commit, annotated
  * tag, atomic push. The tag push is what makes CI publish. Returns the version, and whether it
  * was pushed.
@@ -81,9 +139,11 @@ export async function prepare(
 ) {
   const version = bump ? bumpVersion(pkg.version, bump, preid) : pkg.version;
   const tag = tagForVersion(version);
-  const changelogPath = ctx.join(ctx.pkgDir, 'CHANGELOG.md');
-  const changelog = ctx.readFile(changelogPath);
-  const stamped = stampChangelog(changelog, version, ctx.today());
+  const stamped = stampChangelog(
+    ctx.readFile(ctx.join(ctx.pkgDir, 'CHANGELOG.md')),
+    version,
+    ctx.today(),
+  );
   await preflight(ctx, pkg, version, { dryRun });
 
   ctx.log(`Release plan: ${pkg.name} ${pkg.version} -> ${version} (tag ${tag})`);
@@ -92,49 +152,10 @@ export async function prepare(
     ctx.log(`[dry-run] commit "chore(release): ${version}", tag ${tag}, push both.`);
     return { version, pushed: false };
   }
-
-  const pkgPath = ctx.join(ctx.pkgDir, 'package.json');
   const released = { ...pkg, version };
-  const listing = readListing(ctx);
-  const files = ['package.json', 'CHANGELOG.md'];
-  ctx.writeFile(pkgPath, `${JSON.stringify(released, null, 2)}\n`);
-  ctx.writeFile(changelogPath, stamped);
-  const keysPath = ctx.join(ctx.pkgDir, 'src', 'license', 'keys.ts');
-  const hasKeys = ctx.listDir(ctx.join(ctx.pkgDir, 'src', 'license')).includes('keys.ts');
-  if (hasKeys) {
-    files.push('src/license/keys.ts');
-    ctx.writeFile(keysPath, stampReleaseDate(ctx.readFile(keysPath), ctx.today()));
-  }
-  if (listing) {
-    files.push(LISTING);
-    ctx.writeFile(
-      ctx.join(ctx.pkgDir, LISTING),
-      `${JSON.stringify(listingAtVersion(listing, version), null, 2)}\n`,
-    );
-  }
-  try {
-    if (listing) {
-      listingReady(listingAtVersion(listing, version), released, version);
-    }
-    await runGates(ctx, released);
-  } catch (error) {
-    git(ctx, 'checkout', '--', ...files);
-    throw error;
-  }
-
+  const written = stampReleaseFiles(ctx, released, stamped);
+  await gateOrRestore(ctx, released, written);
   const notes = extractChangelogSection(stamped, version);
-  git(ctx, 'add', ...files);
-  git(ctx, 'commit', '--quiet', '-m', `chore(release): ${version}\n\n${notes}`.trim());
-  git(ctx, 'tag', '-a', tag, '-m', `Release ${version}`);
-  ctx.ok(`Committed and tagged ${tag}.`);
-
-  if (!(await approve(ctx, `Push ${RELEASE_BRANCH} and ${tag} to origin?`, { yes }))) {
-    ctx.log(`Not pushed. When ready: git push --atomic origin ${RELEASE_BRANCH} ${tag}`);
-    return { version, pushed: false };
-  }
-  git(ctx, 'push', '--atomic', 'origin', RELEASE_BRANCH, `refs/tags/${tag}`);
-  ctx.ok(
-    `Pushed ${tag}: after full CI, the release workflow stages it on npm for your 2FA approval.`,
-  );
-  return { version, pushed: true };
+  commitAndTag(ctx, { version, tag, notes, files: written.files });
+  return pushRelease(ctx, { version, tag, yes });
 }

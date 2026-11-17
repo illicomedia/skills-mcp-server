@@ -17,7 +17,11 @@ import process from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_HELP, wantsHelp } from './cli-help.mjs';
+import { CYAN, GREEN, RED, YELLOW } from './console-colors.mjs';
 import { applySettings, checkSettings, parseSettingsArgs } from './github-settings-flow.mjs';
+
+/** Permission bits of the token file for its group and for others: they must all be off. */
+const GROUP_OR_OTHER_ACCESS = 0o077;
 
 /** A GitHub personal access token: fine-grained or classic. */
 const TOKEN_SHAPE = /^(?:github_pat_|ghp_)\w+$/u;
@@ -53,7 +57,8 @@ function printTokenGuidance(reason, repo = 'illicomedia/skills-mcp-server') {
 function readToken(file, repo) {
   if (existsSync(file)) {
     const { mode } = statSync(file);
-    if (process.platform !== 'win32' && (mode & 0o077) !== 0) {
+    // biome-ignore lint/suspicious/noBitwiseOperators: a file mode is a bit set; this masks it.
+    if (process.platform !== 'win32' && (mode & GROUP_OR_OTHER_ACCESS) !== 0) {
       throw new Error(`${file} is readable by other users: chmod 600 it first.`);
     }
     const token = readFileSync(file, 'utf8').trim();
@@ -102,7 +107,7 @@ function readOptions(argv) {
   try {
     return parseSettingsArgs(argv);
   } catch (error) {
-    say(31, '✖')(`${error.message} (run with --help for usage)`);
+    say(RED, '✖')(`${error.message} (run with --help for usage)`);
     return process.exit(1);
   }
 }
@@ -122,9 +127,9 @@ async function main() {
     confirm,
     color: COLOR,
     print: (line) => console.error(line),
-    log: say(36, 'i'),
-    ok: say(32, '✔'),
-    warn: say(33, '!'),
+    log: say(CYAN, 'i'),
+    ok: say(GREEN, '✔'),
+    warn: say(YELLOW, '!'),
   };
   const matches =
     options.action === 'check'
@@ -134,7 +139,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  say(31, '✖')(error.message);
+  say(RED, '✖')(error.message);
   if (error.message.includes('401') || error.message.toLowerCase().includes('bad credentials')) {
     printTokenGuidance(
       'The GitHub token is expired, revoked, or invalid (HTTP 401 Bad credentials).',

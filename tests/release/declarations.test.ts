@@ -28,16 +28,15 @@ function runtimeExports(source: string): string[] {
   return names.filter(Boolean).sort();
 }
 
+/** Every .d.mts under scripts/, recursively, with the module it declares. */
 function declarationPairs(): [string, string][] {
-  const pairs: [string, string][] = [];
-  for (const dir of ['scripts', path.join('scripts', 'release')]) {
-    for (const file of fs.readdirSync(path.join(REPO_ROOT, dir))) {
-      if (file.endsWith('.d.mts')) {
-        pairs.push([path.join(dir, file.replace(/\.d\.mts$/u, '.mjs')), path.join(dir, file)]);
-      }
-    }
-  }
-  return pairs;
+  return fs
+    .readdirSync(path.join(REPO_ROOT, 'scripts'), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.d.mts'))
+    .map((file) => {
+      const declaration = path.join('scripts', file);
+      return [declaration.replace(/\.d\.mts$/u, '.mjs'), declaration];
+    });
 }
 
 describe('release › declarations', () => {

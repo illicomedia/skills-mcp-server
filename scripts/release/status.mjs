@@ -17,7 +17,8 @@ function publishedState(ctx, pkg) {
       ctx.warn(`${pkg.name} was never published on npm.`);
       return { latest: null, next: null, versions };
     }
-    return { latest: distTags.latest ?? null, next: distTags.next ?? null, versions };
+    const { latest = null, next = null } = distTags;
+    return { latest, next, versions };
   } catch {
     ctx.warn('npm registry not reachable: published versions unknown.');
     return { latest: null, next: null, versions: [] };

@@ -53,3 +53,9 @@ export function npm(ctx: ReleaseContext, ...args: string[]): string;
 export function deprecationOf(ctx: ReleaseContext, packageName: string, version: string): string;
 /** Throws unless npm has a logged-in user. */
 export function requireLogin(ctx: ReleaseContext): void;
+/** The first answer of `attempt` other than undefined, trying `attempts` times `waitMs` apart. */
+export function poll<T>(
+  ctx: ReleaseContext,
+  options: { attempts: number; waitMs: number },
+  attempt: (n: number) => T | undefined | Promise<T | undefined>,
+): Promise<T | undefined>;

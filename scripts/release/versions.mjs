@@ -20,12 +20,8 @@ export const PREID = /^[a-z]+$/u;
 export function versionAtLeast(version, minimum) {
   const parts = (value) => value.split('-')[0].split('.').map(Number);
   const [a, b] = [parts(version), parts(minimum)];
-  for (let i = 0; i < 3; i += 1) {
-    if (a[i] !== b[i]) {
-      return a[i] > b[i];
-    }
-  }
-  return true;
+  const first = a.findIndex((part, i) => part !== b[i]);
+  return first === -1 || a[first] > b[first];
 }
 
 /** The file name `pnpm pack` / `npm pack` gives a package: @scope/name 1.2.3 -> scope-name-1.2.3.tgz */
@@ -65,11 +61,8 @@ export function bumpVersion(currentVersion, type, preid = null) {
     );
   }
   const next =
-    type === 'major'
-      ? `${major + 1}.0.0`
-      : type === 'minor'
-        ? `${major}.${minor + 1}.0`
-        : `${major}.${minor}.${patch + 1}`;
+    { major: `${major + 1}.0.0`, minor: `${major}.${minor + 1}.0` }[type] ??
+    `${major}.${minor}.${patch + 1}`;
   return preid ? `${next}-${preid}.0` : next;
 }
 

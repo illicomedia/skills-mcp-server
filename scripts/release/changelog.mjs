@@ -3,19 +3,20 @@
 
 /** CHANGELOG.md: the "## Unreleased" notes, version sections and the release stamp. */
 
+/** A release-note heading inside a version section: "### Added". */
+const SUBSECTION = '### ';
+
 /** Release-note headings that call for a minor version. */
 const MINOR_HEADING = /^(?:added|changed)$/iu;
+
 const BREAKING_HEADING = /^breaking$/iu;
+
 const RELEASE_DATE_LINE = /export const SERVER_RELEASE_DATE = '[^']+';/u;
+
 const UNRELEASED_HEADING = /^## \[?Unreleased\]?\s*$/iu;
 
 function isVersionHeading(line, version) {
   return line.startsWith(`## ${version} `) || line.startsWith(`## [${version}]`);
-}
-
-/** A release must say what changed before it can ship: `## 1.5.0 - <date>` or `## [1.5.0]`. */
-export function changelogHasVersion(changelog, version) {
-  return changelog.split('\n').some((line) => isVersionHeading(line, version));
 }
 
 function sectionAfter(lines, startIndex) {
@@ -29,6 +30,11 @@ function sectionAfter(lines, startIndex) {
   return sectionLines.join('\n').trim();
 }
 
+/** A release must say what changed before it can ship: `## 1.5.0 - <date>` or `## [1.5.0]`. */
+export function changelogHasVersion(changelog, version) {
+  return changelog.split('\n').some((line) => isVersionHeading(line, version));
+}
+
 /**
  * What waits under `## Unreleased`: its `###` headings, the number of entries, and the bump they
  * call for (Breaking: major; Added or Changed: minor; anything else: patch; nothing: null).
@@ -38,8 +44,8 @@ export function unreleasedSummary(changelog) {
   const index = lines.findIndex((line) => UNRELEASED_HEADING.test(line));
   const section = index === -1 ? [] : sectionAfter(lines, index).split('\n');
   const headings = section
-    .filter((line) => line.startsWith('### '))
-    .map((line) => line.slice(4).trim());
+    .filter((line) => line.startsWith(SUBSECTION))
+    .map((line) => line.slice(SUBSECTION.length).trim());
   const entries = section.filter((line) => line.startsWith('- ')).length;
   let bump = null;
   if (entries > 0) {

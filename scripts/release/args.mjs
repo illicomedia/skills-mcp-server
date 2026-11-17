@@ -76,7 +76,7 @@ function readOptions(argv) {
     const quoted = error.message.split("'")[1].split(NAME_SEPARATORS);
     const flag = quoted.find((part) => part.startsWith('--')) ?? quoted[0];
     if (error.code !== 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') {
-      throw new Error(`Unknown option: ${flag}`);
+      throw new Error(`Unknown option: ${flag}`, { cause: error });
     }
     const name = flag.slice(2);
     throw name in VALUE_OPTIONS ? expects(name) : new Error(`${flag} takes no value`);
@@ -109,9 +109,9 @@ function checkCombinations(values, action) {
 /** Turns the command line into one release action; anything unknown or ambiguous throws. */
 export function parseReleaseArgs(argv) {
   const values = readOptions(argv);
-  const given = Object.keys(ACTIONS).filter((name) => values[name] !== undefined);
+  const given = Object.keys(ACTIONS).filter((action) => values[action] !== undefined);
   if (given.length > 1) {
-    throw new Error(`Choose one action, got: ${given.map((name) => `--${name}`).join(', ')}`);
+    throw new Error(`Choose one action, got: ${given.map((action) => `--${action}`).join(', ')}`);
   }
   // No action: a release with --bump, else the read-only status (cutting is always explicit).
   const name = given[0] ?? (values.bump === undefined ? 'status' : 'prepare');

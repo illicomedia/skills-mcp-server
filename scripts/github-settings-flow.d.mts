@@ -21,7 +21,6 @@ export interface SettingsChange {
 }
 
 export function parseSettingsArgs(argv: string[]): { action: string; yes: boolean; tokenFile: string | null };
-export function readState(ctx: SettingsContext, declared: any): Promise<any>;
 export function planSettings(
   declared: any,
   state: any,

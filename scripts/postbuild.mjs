@@ -12,6 +12,10 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+const OWNER_RWX = 0o700;
+const OWNER_RW = 0o600;
+/** rwxr-xr-x: the CLI entry. */
+const EXECUTABLE = 0o755;
 
 function makeWritable(dir) {
   for (const name of readdirSync(dir)) {
@@ -19,15 +23,17 @@ function makeWritable(dir) {
     const stats = statSync(path);
     const { mode } = stats;
     if (stats.isDirectory()) {
-      chmodSync(path, mode | 0o700);
+      // biome-ignore lint/suspicious/noBitwiseOperators: adds owner rwx to the mode's bit set.
+      chmodSync(path, mode | OWNER_RWX);
       makeWritable(path);
     } else {
-      chmodSync(path, mode | 0o600);
+      // biome-ignore lint/suspicious/noBitwiseOperators: adds owner rw to the mode's bit set.
+      chmodSync(path, mode | OWNER_RW);
     }
   }
 }
 
 if (process.platform !== 'win32') {
   makeWritable(DIST);
-  chmodSync(join(DIST, 'index.js'), 0o755);
+  chmodSync(join(DIST, 'index.js'), EXECUTABLE);
 }

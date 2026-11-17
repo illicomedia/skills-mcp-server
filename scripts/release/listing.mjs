@@ -12,7 +12,12 @@ const MCP_PUBLISHER_VERSION = '1.8.9';
 const MCP_SERVER_SCHEMA =
   'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json';
 
+/** The MCP Registry refuses a longer description. */
+const MAX_DESCRIPTION_LENGTH = 100;
+
 const MCP_NAME = /^io\.github\.[A-Za-z0-9-]+\/[a-zA-Z0-9._-]+$/u;
+
+const MCP_REGISTRY_API = 'https://registry.modelcontextprotocol.io/v0/servers';
 
 /**
  * What is wrong with the MCP Registry listing (server.json) for this package at this version.
@@ -31,8 +36,10 @@ export function listingProblems(listing, pkg, version) {
     );
   }
   const description = listing.description ?? '';
-  if (description.length === 0 || description.length > 100) {
-    problems.push(`description must be 1 to 100 characters (has ${description.length})`);
+  if (description.length === 0 || description.length > MAX_DESCRIPTION_LENGTH) {
+    problems.push(
+      `description must be 1 to ${MAX_DESCRIPTION_LENGTH} characters (has ${description.length})`,
+    );
   }
   if (listing.version !== version || npmPackage.version !== version) {
     problems.push(`version and packages[0].version must be ${version}`);
@@ -56,8 +63,6 @@ export function listingAtVersion(listing, version) {
     packages: (listing.packages ?? []).map((entry) => ({ ...entry, version })),
   };
 }
-
-const MCP_REGISTRY_API = 'https://registry.modelcontextprotocol.io/v0/servers';
 
 export const LISTING = 'server.json';
 

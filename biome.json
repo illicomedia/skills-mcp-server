@@ -137,7 +137,7 @@
       }
     },
     {
-      "includes": ["src/**"],
+      "includes": ["src/**", "scripts/**"],
       "linter": {
         "rules": {
           "complexity": {
@@ -146,7 +146,8 @@
           },
           "performance": {
             "noReExportAll": "error",
-            "noBarrelFile": "error"
+            "noBarrelFile": "error",
+            "noAwaitInLoops": "error"
           },
           "security": {
             "noSecrets": "error"
@@ -187,7 +188,8 @@
                   }
                 ]
               }
-            }
+            },
+            "useErrorCause": "error"
           },
           "suspicious": {
             "noUnnecessaryConditions": "error",
