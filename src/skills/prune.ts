@@ -15,23 +15,6 @@ import {
 import { findSkill } from './catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
 
-export interface PruneSkillsOptions {
-  confirm?: boolean;
-  keepSkills?: string[];
-}
-
-export interface PruneSkillsResult {
-  projectPath: string;
-  success: boolean;
-  previewOnly: boolean;
-  requiresConfirmation: boolean;
-  detectedSkills: string[];
-  archivedSkills: string[];
-  retainedSkills: string[];
-  archiveDirectory: string;
-  summaryMessage: string;
-}
-
 /** A folder, or a link to a safe folder, that holds a skill. An unreadable entry is not a skill. */
 function isInstalledSkill(skillsDir: string, name: string): boolean {
   const fullPath = path.join(skillsDir, name);
@@ -65,6 +48,165 @@ function archiveSkill(root: string, src: string, dest: string): boolean {
   }
 }
 
+/** The skills a project keeps: those of its stacks, the core ones, and the ones asked for. */
+function neededSkills(root: string, keepSkills: unknown): Set<string> {
+  const needed = new Set(detectProjectSkills(root));
+  needed.add('qa-core');
+  needed.add('dev-flow');
+  if (Array.isArray(keepSkills)) {
+    for (const id of keepSkills) {
+      if (typeof id === 'string' && id.trim()) {
+        needed.add(id.trim());
+      }
+    }
+  }
+  return needed;
+}
+
+/** What a prune decides: where it works and which installed skills go or stay. */
+interface PrunePlan {
+  root: string;
+  skillsDir: string;
+  archiveDir: string;
+  /** Every skill the project keeps (reported as `detectedSkills`). */
+  detected: string[];
+  installed: string[];
+  unneeded: string[];
+  retained: string[];
+}
+
+function previewMessage({ root, archiveDir, unneeded, retained }: PrunePlan): string {
+  const unneededList = unneeded
+    .map((s) => `  - 📦 **\`${s}\`** (Not detected in project files)`)
+    .join('\n');
+  const retainedList = retained.map((s) => `  - ✓ **\`${s}\`** (Active stack)`).join('\n');
+  let message = '# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n';
+  message +=
+    '> [!NOTE] **Non-Destructive Archiving**: Files will be moved to `.agents/.archive/`, not deleted.\n';
+  message +=
+    '> They become inactive for the AI agent to save context window tokens, but remain 100% recoverable.\n\n';
+  message += `Target Project: \`${root}\`\n`;
+  message += `Archive Destination: \`${archiveDir}\`\n\n`;
+  message += `### Unneeded Skills to Archive (${unneeded.length}):\n${unneededList}\n\n`;
+  if (retained.length > 0) {
+    message += `### Active Skills to Retain (${retained.length}):\n${retainedList}\n\n`;
+  }
+  message += '### Next Steps for AI Agent:\n';
+  message += `1. Ask developer for approval: "I identified ${unneeded.length} unneeded skill(s) in this project (${unneeded.join(', ')}). Would you like me to archive them to .agents/.archive/?"\n`;
+  message += '2. Re-run `prune_skills` with `confirm: true` only after developer approves.\n';
+  return message;
+}
+
+function archivedMessage(
+  { archiveDir, retained }: PrunePlan,
+  archived: string[],
+  failed: string[],
+): string {
+  const archivedList = archived
+    .map((s) => `  - 📦 **\`${s}\`** -> \`.agents/.archive/${s}/\``)
+    .join('\n');
+  const retainedList = retained.map((s) => `  - ✓ **\`${s}\`** (Active)`).join('\n');
+  let message = `# Fredo QA Skills: Successfully Archived (${archived.length})\n\n`;
+  message +=
+    '> [!NOTE] **Non-Destructive**: Skills have been moved from `.agents/skills/` to `.agents/.archive/`.\n';
+  message +=
+    '> They are now inactive for AI agents, saving context tokens, but remain 100% recoverable.\n\n';
+  message += `Archive Location: \`${archiveDir}\`\n\n`;
+  message += `### Archived Skills:\n${archivedList}\n\n`;
+  if (retained.length > 0) {
+    message += `### Active Retained Skills (${retained.length}):\n${retainedList}\n\n`;
+  }
+  if (failed.length > 0) {
+    message += `⚠️ Failed to move: ${failed.join(', ')}\n`;
+  }
+  return message;
+}
+
+/** Moves each unneeded skill to the archive: which ones moved, which ones could not. */
+function archiveAll({ root, skillsDir, archiveDir, unneeded }: PrunePlan) {
+  const archived: string[] = [];
+  const failed: string[] = [];
+  for (const skillId of unneeded) {
+    const moved = archiveSkill(root, path.join(skillsDir, skillId), path.join(archiveDir, skillId));
+    (moved ? archived : failed).push(skillId);
+  }
+  return { archived, failed };
+}
+
+type PruneFields = Partial<PruneSkillsResult> & { summaryMessage: string };
+
+/** A prune result: nothing previewed, archived or retained unless `fields` says so. */
+function pruneResult(root: string, archiveDir: string, fields: PruneFields): PruneSkillsResult {
+  return {
+    projectPath: root,
+    success: true,
+    previewOnly: false,
+    requiresConfirmation: false,
+    detectedSkills: [],
+    archivedSkills: [],
+    retainedSkills: [],
+    archiveDirectory: archiveDir,
+    ...fields,
+  };
+}
+
+/** Carries out a plan: nothing to archive, a preview, or the archiving itself once confirmed. */
+function applyPlan(plan: PrunePlan, confirm: boolean): PruneSkillsResult {
+  const { root, skillsDir, archiveDir, detected, installed, unneeded, retained } = plan;
+  const result = (fields: PruneFields) =>
+    pruneResult(root, archiveDir, { detectedSkills: detected, ...fields });
+  if (unneeded.length === 0) {
+    return result({
+      retainedSkills: retained,
+      summaryMessage:
+        '# [CLEAN] Workspace Skills Up to Date\n\n' +
+        `All ${installed.length} installed skill(s) in \`${skillsDir}\` match this repository's active stacks.\n` +
+        'No unneeded skills detected for archiving.',
+    });
+  }
+  if (!confirm) {
+    return result({
+      previewOnly: true,
+      requiresConfirmation: true,
+      archivedSkills: unneeded,
+      retainedSkills: retained,
+      summaryMessage: previewMessage(plan),
+    });
+  }
+  try {
+    makeDirInside(root, archiveDir);
+  } catch (err) {
+    return result({
+      success: false,
+      retainedSkills: installed,
+      summaryMessage: `Failed to create archive directory \`${archiveDir}\`: ${(err as Error).message}`,
+    });
+  }
+  const { archived, failed } = archiveAll(plan);
+  return result({
+    archivedSkills: archived,
+    retainedSkills: retained,
+    summaryMessage: archivedMessage(plan, archived, failed),
+  });
+}
+
+export interface PruneSkillsOptions {
+  confirm?: boolean;
+  keepSkills?: string[];
+}
+
+export interface PruneSkillsResult {
+  projectPath: string;
+  success: boolean;
+  previewOnly: boolean;
+  requiresConfirmation: boolean;
+  detectedSkills: string[];
+  archivedSkills: string[];
+  retainedSkills: string[];
+  archiveDirectory: string;
+  summaryMessage: string;
+}
+
 /**
  * Safely prunes unneeded QA skills from .agents/skills/ by archiving them to .agents/.archive/
  * based on detected project tech stacks and optional explicit whitelist.
@@ -75,171 +217,34 @@ export function pruneSkills(
   projectPath: string = process.cwd(),
   options?: PruneSkillsOptions,
 ): PruneSkillsResult {
-  const safeProjectPath = validateSafeProjectPath(projectPath, 'prune_skills');
-  const skillsDir = path.join(safeProjectPath, '.agents', 'skills');
-  const archiveDir = path.join(safeProjectPath, '.agents', '.archive');
-  const isConfirmed = Boolean(options?.confirm);
-
-  // If no skills dir exists, nothing to prune
+  const root = validateSafeProjectPath(projectPath, 'prune_skills');
+  const skillsDir = path.join(root, '.agents', 'skills');
+  const archiveDir = path.join(root, '.agents', '.archive');
   if (!exists(skillsDir)) {
-    return {
-      projectPath: safeProjectPath,
-      success: true,
-      previewOnly: false,
-      requiresConfirmation: false,
-      detectedSkills: [],
-      archivedSkills: [],
-      retainedSkills: [],
-      archiveDirectory: archiveDir,
-      summaryMessage: `# Prune Skills: Nothing to do\n\nNo \`.agents/skills/\` directory exists in \`${safeProjectPath}\`.`,
-    };
+    return pruneResult(root, archiveDir, {
+      summaryMessage: `# Prune Skills: Nothing to do\n\nNo \`.agents/skills/\` directory exists in \`${root}\`.`,
+    });
   }
-
-  // Determine needed skills
-  const detected = new Set(detectProjectSkills(safeProjectPath));
-  // Core skills are always preserved
-  detected.add('qa-core');
-  detected.add('dev-flow');
-
-  // Whitelisted skills from user options
-  if (options?.keepSkills && Array.isArray(options.keepSkills)) {
-    for (const id of options.keepSkills) {
-      if (typeof id === 'string' && id.trim()) {
-        detected.add(id.trim());
-      }
-    }
-  }
-
-  // Discover currently installed skills in .agents/skills/
-  let installedEntries: string[];
+  const needed = neededSkills(root, options?.keepSkills);
+  const detected = Array.from(needed);
+  let installed: string[];
   try {
-    installedEntries = listDir(skillsDir).filter((name) => isInstalledSkill(skillsDir, name));
+    installed = listDir(skillsDir).filter((name) => isInstalledSkill(skillsDir, name));
   } catch (err) {
-    return {
-      projectPath: safeProjectPath,
+    return pruneResult(root, archiveDir, {
       success: false,
-      previewOnly: false,
-      requiresConfirmation: false,
-      detectedSkills: Array.from(detected),
-      archivedSkills: [],
-      retainedSkills: [],
-      archiveDirectory: archiveDir,
+      detectedSkills: detected,
       summaryMessage: `Failed to read .agents/skills/: ${(err as Error).message}`,
-    };
+    });
   }
-
-  const unneededSkills = installedEntries.filter((id) => !detected.has(id));
-  const retainedSkills = installedEntries.filter((id) => detected.has(id));
-
-  // If all installed skills are needed
-  if (unneededSkills.length === 0) {
-    return {
-      projectPath: safeProjectPath,
-      success: true,
-      previewOnly: false,
-      requiresConfirmation: false,
-      detectedSkills: Array.from(detected),
-      archivedSkills: [],
-      retainedSkills,
-      archiveDirectory: archiveDir,
-      summaryMessage:
-        '# [CLEAN] Workspace Skills Up to Date\n\n' +
-        `All ${installedEntries.length} installed skill(s) in \`${skillsDir}\` match this repository's active stacks.\n` +
-        'No unneeded skills detected for archiving.',
-    };
-  }
-
-  if (!isConfirmed) {
-    const unneededList = unneededSkills
-      .map((s) => `  - 📦 **\`${s}\`** (Not detected in project files)`)
-      .join('\n');
-    const retainedList = retainedSkills.map((s) => `  - ✓ **\`${s}\`** (Active stack)`).join('\n');
-
-    let previewMsg = '# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n';
-    previewMsg +=
-      '> [!NOTE] **Non-Destructive Archiving**: Files will be moved to `.agents/.archive/`, not deleted.\n';
-    previewMsg +=
-      '> They become inactive for the AI agent to save context window tokens, but remain 100% recoverable.\n\n';
-    previewMsg += `Target Project: \`${safeProjectPath}\`\n`;
-    previewMsg += `Archive Destination: \`${archiveDir}\`\n\n`;
-    previewMsg += `### Unneeded Skills to Archive (${unneededSkills.length}):\n${unneededList}\n\n`;
-    if (retainedSkills.length > 0) {
-      previewMsg += `### Active Skills to Retain (${retainedSkills.length}):\n${retainedList}\n\n`;
-    }
-    previewMsg += '### Next Steps for AI Agent:\n';
-    previewMsg += `1. Ask developer for approval: "I identified ${unneededSkills.length} unneeded skill(s) in this project (${unneededSkills.join(', ')}). Would you like me to archive them to .agents/.archive/?"\n`;
-    previewMsg += '2. Re-run `prune_skills` with `confirm: true` only after developer approves.\n';
-
-    return {
-      projectPath: safeProjectPath,
-      success: true,
-      previewOnly: true,
-      requiresConfirmation: true,
-      detectedSkills: Array.from(detected),
-      archivedSkills: unneededSkills,
-      retainedSkills,
-      archiveDirectory: archiveDir,
-      summaryMessage: previewMsg,
-    };
-  }
-
-  // Execution: Move unneeded skills to .agents/.archive/
-  try {
-    makeDirInside(safeProjectPath, archiveDir);
-  } catch (err) {
-    return {
-      projectPath: safeProjectPath,
-      success: false,
-      previewOnly: false,
-      requiresConfirmation: false,
-      detectedSkills: Array.from(detected),
-      archivedSkills: [],
-      retainedSkills: installedEntries,
-      archiveDirectory: archiveDir,
-      summaryMessage: `Failed to create archive directory \`${archiveDir}\`: ${(err as Error).message}`,
-    };
-  }
-
-  const successfullyArchived: string[] = [];
-  const failedToArchive: string[] = [];
-
-  for (const skillId of unneededSkills) {
-    const archived = archiveSkill(
-      safeProjectPath,
-      path.join(skillsDir, skillId),
-      path.join(archiveDir, skillId),
-    );
-    (archived ? successfullyArchived : failedToArchive).push(skillId);
-  }
-
-  const archivedList = successfullyArchived
-    .map((s) => `  - 📦 **\`${s}\`** -> \`.agents/.archive/${s}/\``)
-    .join('\n');
-  const retainedList = retainedSkills.map((s) => `  - ✓ **\`${s}\`** (Active)`).join('\n');
-
-  let successMsg = `# Fredo QA Skills: Successfully Archived (${successfullyArchived.length})\n\n`;
-  successMsg +=
-    '> [!NOTE] **Non-Destructive**: Skills have been moved from `.agents/skills/` to `.agents/.archive/`.\n';
-  successMsg +=
-    '> They are now inactive for AI agents, saving context tokens, but remain 100% recoverable.\n\n';
-  successMsg += `Archive Location: \`${archiveDir}\`\n\n`;
-  successMsg += `### Archived Skills:\n${archivedList}\n\n`;
-  if (retainedSkills.length > 0) {
-    successMsg += `### Active Retained Skills (${retainedSkills.length}):\n${retainedList}\n\n`;
-  }
-  if (failedToArchive.length > 0) {
-    successMsg += `⚠️ Failed to move: ${failedToArchive.join(', ')}\n`;
-  }
-
-  return {
-    projectPath: safeProjectPath,
-    success: true,
-    previewOnly: false,
-    requiresConfirmation: false,
-    detectedSkills: Array.from(detected),
-    archivedSkills: successfullyArchived,
-    retainedSkills,
-    archiveDirectory: archiveDir,
-    summaryMessage: successMsg,
+  const plan: PrunePlan = {
+    root,
+    skillsDir,
+    archiveDir,
+    detected,
+    installed,
+    unneeded: installed.filter((id) => !needed.has(id)),
+    retained: installed.filter((id) => needed.has(id)),
   };
+  return applyPlan(plan, Boolean(options?.confirm));
 }

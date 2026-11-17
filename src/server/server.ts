@@ -7,10 +7,15 @@ import { LineFramer } from './framing.js';
 import { negotiateProtocolVersion } from './protocol.js';
 import { findToolDefinition, MCP_TOOLS, validateToolParams } from './tools.js';
 
-export const MAX_REQUEST_BYTES = 1024 * 1024; // 1MB DoS guard per JSON-RPC frame
+/** JSON-RPC 2.0 error codes the server answers with. */
+const PARSE_ERROR = -32_700;
+const METHOD_NOT_FOUND = -32_601;
+const INVALID_PARAMS = -32_602;
+
+type RequestId = JsonRpcRequest['id'];
 
 const parseError = (message: string): string =>
-  JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32_700, message } });
+  JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: PARSE_ERROR, message } });
 
 /** The answer to a request line larger than MAX_REQUEST_BYTES (the line itself is dropped). */
 function oversizeError(): string {
@@ -18,6 +23,35 @@ function oversizeError(): string {
     `Parse error: request line exceeds maximum allowed size of ${MAX_REQUEST_BYTES} bytes.`,
   );
 }
+
+function errorResponse(id: RequestId, code: number, message: string): JsonRpcResponse {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+/** A tools/call result: one text block, flagged when the tool failed. */
+function textResult(id: RequestId, text: string, isError = false): JsonRpcResponse {
+  const content = [{ type: 'text', text }];
+  return { jsonrpc: '2.0', id, result: isError ? { content, isError } : { content } };
+}
+
+function initializeResult(id: RequestId, params: JsonRpcRequest['params']): JsonRpcResponse {
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: {
+      protocolVersion: negotiateProtocolVersion(params?.protocolVersion),
+      capabilities: { tools: {} },
+      serverInfo: {
+        name: '@illicomedia/skills-mcp-server',
+        version: SERVER_VERSION,
+        description: 'Official Fredo QA Skills Model Context Protocol Server',
+      },
+    },
+  };
+}
+
+/** 1 MiB: a DoS guard per JSON-RPC frame. */
+export const MAX_REQUEST_BYTES = 1_048_576;
 
 export class FredoQaMcpServer {
   private licenseKey?: string;
@@ -32,132 +66,29 @@ export class FredoQaMcpServer {
     this.licenseOptions = licenseOptions;
   }
 
-  public setLicenseKey(key: string): void {
+  setLicenseKey(key: string): void {
     this.licenseKey = key;
   }
 
-  public handleRequest(request: JsonRpcRequest): JsonRpcResponse {
+  handleRequest(request: JsonRpcRequest): JsonRpcResponse {
     const { id, method, params } = request;
-
     switch (method) {
-      case 'initialize': {
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            protocolVersion: negotiateProtocolVersion(params?.protocolVersion),
-            capabilities: {
-              tools: {},
-            },
-            serverInfo: {
-              name: '@illicomedia/skills-mcp-server',
-              version: SERVER_VERSION,
-              description: 'Official Fredo QA Skills Model Context Protocol Server',
-            },
-          },
-        };
-      }
-
-      case 'notifications/initialized': {
+      case 'initialize':
+        return initializeResult(id, params);
+      case 'notifications/initialized':
         return { jsonrpc: '2.0', id };
-      }
-
-      case 'ping': {
+      case 'ping':
         return { jsonrpc: '2.0', id, result: {} };
-      }
-
-      case 'tools/list': {
-        return {
-          jsonrpc: '2.0',
-          id,
-          result: {
-            tools: MCP_TOOLS,
-          },
-        };
-      }
-
-      case 'tools/call': {
-        const toolName = params?.name as string;
-        const toolArgs = (params?.arguments || {}) as Record<string, unknown>;
-
-        // 1. Verify tool exists (error -32601)
-        const toolDef = findToolDefinition(toolName);
-        if (!toolDef) {
-          return {
-            jsonrpc: '2.0',
-            id,
-            error: {
-              code: -32_601,
-              message: `Tool not found: '${toolName}'`,
-            },
-          };
-        }
-
-        // 2. Strict schema and parameter validation (error -32602)
-        const validationError = validateToolParams(toolDef, toolArgs);
-        if (validationError) {
-          return {
-            jsonrpc: '2.0',
-            id,
-            error: {
-              code: -32_602,
-              message: `Invalid params for tool '${toolName}': ${validationError}`,
-            },
-          };
-        }
-
-        // 3. Execute tool
-        try {
-          const content = ToolExecutor.execute(
-            toolName,
-            toolArgs,
-            this.licenseKey,
-            (k) => this.setLicenseKey(k),
-            this.licenseOptions,
-          );
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: {
-              content: [
-                {
-                  type: 'text',
-                  text: content,
-                },
-              ],
-            },
-          };
-        } catch (error) {
-          return {
-            jsonrpc: '2.0',
-            id,
-            result: {
-              content: [
-                {
-                  type: 'text',
-                  text: `Error executing tool '${toolName}': ${(error as Error).message}`,
-                },
-              ],
-              isError: true,
-            },
-          };
-        }
-      }
-
-      default: {
-        return {
-          jsonrpc: '2.0',
-          id,
-          error: {
-            code: -32_601,
-            message: `Method not found: ${method}`,
-          },
-        };
-      }
+      case 'tools/list':
+        return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
+      case 'tools/call':
+        return this.callTool(id, params);
+      default:
+        return errorResponse(id, METHOD_NOT_FOUND, `Method not found: ${method}`);
     }
   }
 
-  public startStdio(): void {
+  startStdio(): void {
     const write = (output: string | null): void => {
       if (output !== null) {
         process.stdout.write(`${output}\n`);
@@ -173,7 +104,7 @@ export class FredoQaMcpServer {
   }
 
   /** One line of the stdio protocol: the JSON to answer with, or null when no answer is due. */
-  public handleLine(line: string): string | null {
+  handleLine(line: string): string | null {
     if (Buffer.byteLength(line, 'utf8') > MAX_REQUEST_BYTES) {
       return oversizeError();
     }
@@ -187,6 +118,38 @@ export class FredoQaMcpServer {
       return request.id === undefined ? null : JSON.stringify(response);
     } catch (err) {
       return parseError(`Parse error: ${(err as Error).message}`);
+    }
+  }
+
+  /** tools/call: an unknown tool or invalid arguments are protocol errors; a failing tool is not. */
+  private callTool(id: RequestId, params: JsonRpcRequest['params']): JsonRpcResponse {
+    const toolName = params?.name as string;
+    const toolArgs = (params?.arguments || {}) as Record<string, unknown>;
+    const toolDef = findToolDefinition(toolName);
+    if (!toolDef) {
+      return errorResponse(id, METHOD_NOT_FOUND, `Tool not found: '${toolName}'`);
+    }
+    const validationError = validateToolParams(toolDef, toolArgs);
+    if (validationError) {
+      return errorResponse(
+        id,
+        INVALID_PARAMS,
+        `Invalid params for tool '${toolName}': ${validationError}`,
+      );
+    }
+    try {
+      const text = ToolExecutor.execute(toolName, toolArgs, {
+        licenseKey: this.licenseKey,
+        setLicenseKey: (key) => this.setLicenseKey(key),
+        licenseOptions: this.licenseOptions,
+      });
+      return textResult(id, text);
+    } catch (error) {
+      return textResult(
+        id,
+        `Error executing tool '${toolName}': ${(error as Error).message}`,
+        true,
+      );
     }
   }
 }

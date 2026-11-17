@@ -5,11 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import {
-  createAuditContext,
-  resolveLanguageRule,
-  runComplianceAudit,
-} from '../../dist/audit/index.js';
+import { createAuditContext } from '../../dist/audit/context.js';
+import { runComplianceAudit } from '../../dist/audit/index.js';
+import { resolveLanguageRule } from '../../dist/audit/languages/index.js';
 import { makeProject, rule } from '../helpers/audit-fixture.ts';
 
 describe('audit › audit-rules', () => {

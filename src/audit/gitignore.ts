@@ -7,6 +7,7 @@ const TRAILING_CR = /\r$/u;
 const UNESCAPED_TRAILING_SPACES = /(?<!\\) +$/u;
 /** A slash, a bracket or a backslash: the pattern needs the full matcher. */
 const PATH_OR_CLASS_CHARS = /[/[\\]/u;
+const DOUBLE_STAR_PREFIX = '**/';
 
 /**
  * Reading .gitignore the way git does, for the audit's "is this secret kept out of git" checks.
@@ -51,6 +52,30 @@ function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => bo
   return (name) => glob.test(name);
 }
 
+/** One rule line (not blank, not a comment): its rule, or null when it applies to nothing here. */
+function parseRule(line: string, fromParent: boolean): GitignoreRule | null {
+  const negated = line.startsWith('!');
+  let pattern = negated ? line.slice(1) : line;
+  let anchored = false;
+  if (pattern.startsWith('/')) {
+    anchored = true;
+    pattern = pattern.slice(1);
+  }
+  while (pattern.startsWith(DOUBLE_STAR_PREFIX)) {
+    anchored = false;
+    pattern = pattern.slice(DOUBLE_STAR_PREFIX.length);
+  }
+  const folderOnly = pattern.endsWith('/');
+  if (folderOnly) {
+    pattern = pattern.slice(0, -1);
+  }
+  if (pattern === '' || (anchored && fromParent)) {
+    return null;
+  }
+  const matches = PATH_OR_CLASS_CHARS.test(pattern) ? null : nameMatcher(pattern, negated);
+  return { negated, anchored, folderOnly, matches };
+}
+
 /**
  * The rules of a .gitignore, read the way git reads them: leading whitespace counts, trailing
  * spaces do not (unless escaped), CR and a leading BOM are dropped, "#" starts a comment. With
@@ -58,38 +83,21 @@ function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => bo
  * left out. A positive rule matches case-sensitively, a negation case-insensitively (git may run
  * with core.ignorecase), so neither choice can report a committed file as ignored.
  *
- * Rules are returned last first, and a line that appears again later is dropped: the last
- * matching rule wins, so an earlier copy can never decide.
+ * Rules are returned last first, since the last matching rule wins. A repeated line is kept once
+ * (its last copy): identical rules decide alike, and this bounds the work on a large .gitignore.
  */
 function parseRules(content: string, fromParent: boolean): GitignoreRule[] {
   const rules: GitignoreRule[] = [];
   const seen = new Set<string>();
   for (const raw of content.replace(BYTE_ORDER_MARK, '').split('\n').reverse()) {
     const line = raw.replace(TRAILING_CR, '').replace(UNESCAPED_TRAILING_SPACES, '');
-    if (line === '' || line.startsWith('#') || seen.has(line)) {
-      continue;
+    if (line !== '' && !line.startsWith('#') && !seen.has(line)) {
+      seen.add(line);
+      const rule = parseRule(line, fromParent);
+      if (rule) {
+        rules.push(rule);
+      }
     }
-    seen.add(line);
-    const negated = line.startsWith('!');
-    let pattern = negated ? line.slice(1) : line;
-    let anchored = false;
-    if (pattern.startsWith('/')) {
-      anchored = true;
-      pattern = pattern.slice(1);
-    }
-    while (pattern.startsWith('**/')) {
-      anchored = false;
-      pattern = pattern.slice(3);
-    }
-    const folderOnly = pattern.endsWith('/');
-    if (folderOnly) {
-      pattern = pattern.slice(0, -1);
-    }
-    if (pattern === '' || (anchored && fromParent)) {
-      continue;
-    }
-    const matches = PATH_OR_CLASS_CHARS.test(pattern) ? null : nameMatcher(pattern, negated);
-    rules.push({ negated, anchored, folderOnly, matches });
   }
   return rules;
 }
@@ -124,12 +132,12 @@ export function isIgnored(rules: readonly GitignoreRule[], relPath: string): boo
       if (rule.negated) {
         return false;
       }
-      continue;
-    }
-    const names = rule.folderOnly ? folders : segments;
-    const candidates = rule.anchored ? names.slice(0, 1) : names;
-    if (candidates.some(rule.matches)) {
-      return !rule.negated;
+    } else {
+      const names = rule.folderOnly ? folders : segments;
+      const candidates = rule.anchored ? names.slice(0, 1) : names;
+      if (candidates.some(rule.matches)) {
+        return !rule.negated;
+      }
     }
   }
   return false;

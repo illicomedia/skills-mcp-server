@@ -10,8 +10,6 @@ import { rustRule } from './rust.js';
 import { shellRule } from './shell.js';
 import type { LanguageAuditRule, StackAuditRule } from './types.js';
 
-export * from './types.js';
-
 /** The rules of a known stack, in priority order; a project matching none gets `defaultRule`. */
 const STACK_RULES: readonly StackAuditRule[] = [
   nodeRule,

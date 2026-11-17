@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LANGUAGE_RULES, type runComplianceAudit } from '../../dist/audit/index.js';
+import type { runComplianceAudit } from '../../dist/audit/index.js';
+import { LANGUAGE_RULES } from '../../dist/audit/languages/index.js';
 
 /**
  * A throwaway project under `root`: names ending in / are directories, other names are files

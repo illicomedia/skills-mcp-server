@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { generateCanaryWatermark } from '../../dist/license/license.js';
+import { generateCanaryWatermark } from '../../dist/license/watermark.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, withTempDir } from '../helpers/mcp-fixture.ts';

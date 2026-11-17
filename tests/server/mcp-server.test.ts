@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import test, { describe } from 'node:test';
-import { generateCanaryWatermark } from '../../dist/license/license.js';
+import { generateCanaryWatermark } from '../../dist/license/watermark.js';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';
@@ -276,9 +276,11 @@ describe('server › mcp-server', () => {
         const text = ToolExecutor.execute(
           'install_skill',
           { skill_id: 'qa-go', project_path: tmpDir, confirm: badConfirm as never },
-          undefined,
-          () => undefined,
-          TEST_LICENSE_OPTIONS,
+          {
+            licenseKey: undefined,
+            setLicenseKey: () => undefined,
+            licenseOptions: TEST_LICENSE_OPTIONS,
+          },
         );
         const result = JSON.parse(text);
         assert.strictEqual(

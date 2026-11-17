@@ -166,9 +166,7 @@ describe('regression › coverage-expansion', () => {
     const resCat = ToolExecutor.execute(
       'list_skills',
       { category: 'core' },
-      undefined,
-      () => {},
-      TEST_LICENSE_OPTIONS,
+      { licenseKey: undefined, setLicenseKey: () => {}, licenseOptions: TEST_LICENSE_OPTIONS },
     );
     assert.match(resCat, /qa-core/u);
     assert.ok(!resCat.includes('qa-python'));
@@ -177,16 +175,19 @@ describe('regression › coverage-expansion', () => {
     const restrictedRes = ToolExecutor.execute(
       'get_skill_rules',
       { skill_id: 'qa-security' },
-      undefined,
-      () => {},
-      TEST_LICENSE_OPTIONS,
+      { licenseKey: undefined, setLicenseKey: () => {}, licenseOptions: TEST_LICENSE_OPTIONS },
     );
     assert.match(restrictedRes, /# Access Restricted: qa-security/u);
     assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
     // Unsupported tool name
     assert.throws(
-      () => ToolExecutor.execute('invalid_tool', {}, undefined, () => {}),
+      () =>
+        ToolExecutor.execute(
+          'invalid_tool',
+          {},
+          { licenseKey: undefined, setLicenseKey: () => {} },
+        ),
       /Unsupported tool: invalid_tool/u,
     );
   });

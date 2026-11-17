@@ -2,17 +2,20 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import type { LicenseValidationResult } from '../types.js';
 import { SERVER_RELEASE_DATE, TRUSTED_LICENSE_KEYS } from './keys.js';
 
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 
-const HMAC_SALT = 'fredo-qa-skills-provenance-v1';
-export const PRICING_URL = 'https://www.illicomedia.com/qa-skills/pricing';
-const MAX_LICENSE_BYTES = 64 * 1024;
+/** 64 KiB: a license file is a few hundred bytes. */
+const MAX_LICENSE_BYTES = 65_536;
+
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/u;
+
 const STRING_FIELDS = [
   'license_id',
   'licensee',
@@ -22,6 +25,7 @@ const STRING_FIELDS = [
   'key_id',
   'signature',
 ] as const;
+
 const ALLOWED_FIELDS = new Set<string>([
   ...STRING_FIELDS,
   'tier',
@@ -30,20 +34,6 @@ const ALLOWED_FIELDS = new Set<string>([
   'schema_version',
   '$schema',
 ]);
-
-/** License file format version understood by this build (see LICENSE_SCHEMA_URL). */
-export const LICENSE_SCHEMA_VERSION = 1;
-export const LICENSE_SCHEMA_URL = 'https://www.illicomedia.com/schemas/qa-license-v1.schema.json';
-
-export const USER_LICENSE_PATH = ['.config', 'fredo-qa', 'license.json'];
-export const PROJECT_LICENSE_FILE = '.qa-license.json';
-
-export interface LicenseOptions {
-  trustedKeys?: Readonly<Record<string, string>>;
-  releaseDate?: string;
-  homeDir?: string;
-  projectRoot?: string;
-}
 
 interface LicenseDocument {
   $schema?: string;
@@ -60,19 +50,12 @@ interface LicenseDocument {
   signature: string;
 }
 
-/** Canonical JSON (RFC 8785 for the value types a license uses): sorted keys, no whitespace. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(',')}]`;
-  }
-  if (value !== null && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    const members = Object.keys(record)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`);
-    return `{${members.join(',')}}`;
-  }
-  return JSON.stringify(value);
+/**
+ * UTF-16 code-unit order, the order of a plain sort() of strings: canonical JSON (and so every
+ * signature) depends on it. Never a locale order.
+ */
+function compareCodeUnits(a: string, b: string): number {
+  return Number(a > b) - Number(a < b);
 }
 
 function freeTier(
@@ -184,28 +167,6 @@ function verifySignature(
 const UNUSABLE_PATH_MESSAGE =
   'License file could not be used: the path is missing, unreadable, or not a valid signed license. Free tier active. To see the exact reason, place the file at ~/.config/fredo-qa/license.json or pass its JSON content instead of its path.';
 
-/**
- * Verifies an Ed25519-signed license file and returns the tier it unlocks for this build.
- * `source` is the license JSON itself or a path to it; when omitted, the license file is
- * discovered from ~/.config/fredo-qa/license.json, then
- * .qa-license.json at the project root. Any failure degrades to the free tier.
- *
- * A path given by the caller can name any file, so its failures all get one message: the answer
- * never tells whether that file exists, is a folder or a device, is JSON or looks like a
- * license. Inline JSON (content the caller holds) and the fixed locations keep the reason.
- */
-export function validateLicense(
-  source?: string,
-  options: LicenseOptions = {},
-): LicenseValidationResult {
-  const result = validateLicenseDetailed(source, options);
-  const trimmed = source?.trim() ?? '';
-  const callerPath = trimmed !== '' && !trimmed.startsWith('{');
-  return callerPath && !result.valid && !result.isExpired
-    ? freeTier(UNUSABLE_PATH_MESSAGE)
-    : result;
-}
-
 function validateLicenseDetailed(
   source?: string,
   options: LicenseOptions = {},
@@ -266,39 +227,55 @@ function validateLicenseDetailed(
   };
 }
 
-/**
- * The id written into provenance marks: the license id. Never a name or an email (GDPR action
- * G2): the marked files are committed and sent to AI providers.
- */
-export function provenanceId(license: LicenseValidationResult): string {
-  return license.licenseId || 'community';
+/** License file format version understood by this build (see LICENSE_SCHEMA_URL). */
+export const LICENSE_SCHEMA_VERSION = 1;
+
+export const LICENSE_SCHEMA_URL = 'https://www.illicomedia.com/schemas/qa-license-v1.schema.json';
+
+export const USER_LICENSE_PATH = ['.config', 'fredo-qa', 'license.json'];
+
+export const PROJECT_LICENSE_FILE = '.qa-license.json';
+
+export interface LicenseOptions {
+  trustedKeys?: Readonly<Record<string, string>>;
+  releaseDate?: string;
+  homeDir?: string;
+  projectRoot?: string;
+}
+
+/** Canonical JSON (RFC 8785 for the value types a license uses): sorted keys, no whitespace. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const members = Object.keys(record)
+      .sort(compareCodeUnits)
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`);
+    return `{${members.join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
 /**
- * A comment-based canary watermark for provenance tracking of distributed skills. Only letters,
- * digits, '-', '_' and '/' are written, so no value can close the HTML comment or add a line.
+ * Verifies an Ed25519-signed license file and returns the tier it unlocks for this build.
+ * `source` is the license JSON itself or a path to it; when omitted, the license file is
+ * discovered from ~/.config/fredo-qa/license.json, then
+ * .qa-license.json at the project root. Any failure degrades to the free tier.
+ *
+ * A path given by the caller can name any file, so its failures all get one message: the answer
+ * never tells whether that file exists, is a folder or a device, is JSON or looks like a
+ * license. Inline JSON (content the caller holds) and the fixed locations keep the reason.
  */
-/** The exact line `generateCanaryWatermark` writes. */
-const WATERMARK_LINE =
-  /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/u;
-
-/**
- * A skill's text without the watermark line install_skill wrote above it (that exact line and its
- * blank line, nothing else), so a served copy carries one watermark: the current one (B10).
- */
-export function withoutWatermark(text: string): string {
-  const end = text.indexOf('\n\n');
-  const first = end === -1 ? '' : text.slice(0, end);
-  return WATERMARK_LINE.test(first) ? text.slice(end + 2) : text;
-}
-
-export function generateCanaryWatermark(provenance: string, skillId: string): string {
-  const id = provenance.replace(/[^A-Za-z0-9_/-]/gu, '_');
-  const hash = crypto
-    .createHmac('sha256', HMAC_SALT)
-    .update(`${id}:${skillId}:${new Date().toISOString().slice(0, 10)}`)
-    .digest('hex')
-    .slice(0, 16);
-
-  return `<!-- Fredo QA Skills Provenance: License=${id}; Skill=${skillId}; Token=${hash}; Copyright (c) Frédéric Charles Viallet -->`;
+export function validateLicense(
+  source?: string,
+  options: LicenseOptions = {},
+): LicenseValidationResult {
+  const result = validateLicenseDetailed(source, options);
+  const trimmed = source?.trim() ?? '';
+  const callerPath = trimmed !== '' && !trimmed.startsWith('{');
+  return callerPath && !result.valid && !result.isExpired
+    ? freeTier(UNUSABLE_PATH_MESSAGE)
+    : result;
 }

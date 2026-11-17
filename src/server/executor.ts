@@ -1,15 +1,8 @@
 import process from 'node:process';
 import { runComplianceAudit } from '../audit/index.js';
-import {
-  generateCanaryWatermark,
-  type LicenseOptions,
-  PRICING_URL,
-  PROJECT_LICENSE_FILE,
-  provenanceId,
-  validateLicense,
-  withoutWatermark,
-} from '../license/license.js';
-import { HELP_URL } from '../links.js';
+import { type LicenseOptions, PROJECT_LICENSE_FILE, validateLicense } from '../license/license.js';
+import { generateCanaryWatermark, provenanceId, withoutWatermark } from '../license/watermark.js';
+import { HELP_URL, PRICING_URL } from '../links.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
 import { findSkill, getAvailableSkills, loadSkillContent } from '../skills/catalog.js';
 import { SKILLS_CATALOG } from '../skills/catalog-data.js';
@@ -52,14 +45,18 @@ function setLicenseKey(
   );
 }
 
+/** What verify_license reports: the license works, its updates ended, or the free tier. */
+function licenseStatus(license: LicenseValidationResult): 'ACTIVE' | 'UPDATES_ENDED' | 'FREE_TIER' {
+  if (license.valid) {
+    return 'ACTIVE';
+  }
+  return license.isExpired ? 'UPDATES_ENDED' : 'FREE_TIER';
+}
+
 function verifyLicense(targetLicense: LicenseValidationResult): string {
   return JSON.stringify(
     {
-      status: targetLicense.valid
-        ? 'ACTIVE'
-        : targetLicense.isExpired
-          ? 'UPDATES_ENDED'
-          : 'FREE_TIER',
+      status: licenseStatus(targetLicense),
       tier: targetLicense.tier.toUpperCase(),
       customer: targetLicense.customerName || 'Community User',
       licenseId: targetLicense.licenseId ?? null,
@@ -144,21 +141,22 @@ function getVersion(license: LicenseValidationResult): string {
   );
 }
 
+/** What a tool call runs against: the session's license, how to replace it, its options. */
+export interface ToolSession {
+  licenseKey: string | undefined;
+  setLicenseKey: (key: string) => void;
+  licenseOptions?: LicenseOptions;
+}
+
 export const ToolExecutor = {
-  execute(
-    name: string,
-    args: ToolArguments,
-    activeLicenseKey: string | undefined,
-    onLicenseUpdate: (key: string) => void,
-    licenseOptions: LicenseOptions = {},
-  ): string {
+  execute(name: string, args: ToolArguments, session: ToolSession): string {
     const providedKey = typeof args.license_key === 'string' ? args.license_key.trim() : '';
-    const license = validateLicense(providedKey || activeLicenseKey, licenseOptions);
+    const license = validateLicense(providedKey || session.licenseKey, session.licenseOptions);
     // A license passed with a call is used for that call. It becomes the session license only when
     // it verifies, and never through verify_license, which only inspects.
     const sessionUpdated = providedKey !== '' && license.valid && name !== 'verify_license';
     if (sessionUpdated) {
-      onLicenseUpdate(providedKey);
+      session.setLicenseKey(providedKey);
     }
     const confirm = args.confirm === true;
 

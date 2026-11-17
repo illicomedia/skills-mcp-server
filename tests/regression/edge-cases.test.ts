@@ -6,7 +6,8 @@ import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, mock, test } from 'node:test';
-import { createAuditContext, runComplianceAudit } from '../../dist/audit/index.js';
+import { createAuditContext } from '../../dist/audit/context.js';
+import { runComplianceAudit } from '../../dist/audit/index.js';
 import { validateLicense } from '../../dist/license/license.js';
 import { getCommercialLicenseText, resolveSkillLicense } from '../../dist/license/templates.js';
 import {
@@ -246,7 +247,13 @@ describe('regression › edge-cases', () => {
 
   test('tools: license tools report valid, invalid and empty licenses', () => {
     const run = (name: string, args: Record<string, unknown> = {}, key?: string) =>
-      JSON.parse(ToolExecutor.execute(name, args, key, () => undefined, TEST_LICENSE_OPTIONS));
+      JSON.parse(
+        ToolExecutor.execute(name, args, {
+          licenseKey: key,
+          setLicenseKey: () => undefined,
+          licenseOptions: TEST_LICENSE_OPTIONS,
+        }),
+      );
 
     const valid = run('set_license_key', {
       license_key: signedLicense({ licensee: 'Example Licensee Ltd' }),
@@ -267,7 +274,11 @@ describe('regression › edge-cases', () => {
 
   test('tools: project tools use the given folder, or the working directory', () => {
     const run = (args: Record<string, unknown>) =>
-      ToolExecutor.execute('prune_skills', args, undefined, () => undefined, TEST_LICENSE_OPTIONS);
+      ToolExecutor.execute('prune_skills', args, {
+        licenseKey: undefined,
+        setLicenseKey: () => undefined,
+        licenseOptions: TEST_LICENSE_OPTIONS,
+      });
     assert.match(run({ project_path: project() }), /Nothing to do/u);
     assert.ok(run({}).length > 0);
   });

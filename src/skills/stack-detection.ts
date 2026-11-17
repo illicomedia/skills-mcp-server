@@ -2,6 +2,15 @@ import path from 'node:path';
 import process from 'node:process';
 import { exists, listDir, readProjectText } from '../security/path-guard.js';
 
+/** Whether a dependency block of package.json names an MCP SDK package. */
+function declaresMcpSdk(block: unknown): boolean {
+  return (
+    typeof block === 'object' &&
+    block !== null &&
+    Object.keys(block).some((name) => name.startsWith('@modelcontextprotocol/'))
+  );
+}
+
 /** Any of these paths in a project selects these skills. */
 const FILE_INDICATORS: ReadonlyArray<{ files: string[]; skills: string[] }> = [
   { files: ['package.json', 'tsconfig.json'], skills: ['qa-javascript-typescript'] },
@@ -62,19 +71,7 @@ function packageJsonIndicatesMcp(packageJsonPath: string): boolean {
       pkg.peerDependencies,
       pkg.optionalDependencies,
     ];
-    for (const block of depBlocks) {
-      if (!block || typeof block !== 'object') {
-        continue;
-      }
-      if (
-        Object.keys(block as Record<string, unknown>).some((name) =>
-          name.startsWith('@modelcontextprotocol/'),
-        )
-      ) {
-        return true;
-      }
-    }
-    return false;
+    return depBlocks.some(declaresMcpSdk);
   } catch {
     return false;
   }

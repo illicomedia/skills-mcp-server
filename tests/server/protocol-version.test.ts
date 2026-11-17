@@ -96,9 +96,11 @@ describe('server › protocol-version', () => {
     const text = ToolExecutor.execute(
       'get_version',
       {},
-      undefined,
-      () => undefined,
-      TEST_LICENSE_OPTIONS,
+      {
+        licenseKey: undefined,
+        setLicenseKey: () => undefined,
+        licenseOptions: TEST_LICENSE_OPTIONS,
+      },
     );
     const info = JSON.parse(text);
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);

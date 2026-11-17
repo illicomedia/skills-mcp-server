@@ -4,6 +4,8 @@ import { resolveSkillLicense } from '../license/templates.js';
 import { exists, readProjectText } from '../security/path-guard.js';
 import type { LicenseValidationResult, SkillMetadata, SkillTier } from '../types.js';
 import { SKILLS_CATALOG } from './catalog-data.js';
+import { SkillFileEmptyError } from './skill-file-empty-error.js';
+import { SkillNotInstalledError } from './skill-not-installed-error.js';
 
 /**
  * Filter skills by active license tier
@@ -46,10 +48,7 @@ export function loadSkillContent(skillId: string, searchDir?: string): string {
   ];
 
   let firstEmpty: string | undefined;
-  for (const p of candidatePaths) {
-    if (!exists(p)) {
-      continue;
-    }
+  for (const p of candidatePaths.filter((candidate) => exists(candidate))) {
     try {
       const content = readProjectText(p);
       if (content.trim() !== '') {
@@ -69,49 +68,6 @@ export function loadSkillContent(skillId: string, searchDir?: string): string {
   // The package ships no skill files. Never synthesize rules: an agent would follow
   // invented directives (e.g. scripts the project does not have).
   throw new SkillNotInstalledError(skillId, candidatePaths);
-}
-
-const SKILL_PAGE_BASE_URL = 'https://www.illicomedia.com/qa-skills/skills';
-
-/**
- * Raised when a known skill has no SKILL.md on disk. The message tells the agent to stop
- * and how the developer can install the skill, instead of letting it improvise rules.
- * @public Callers tell it apart with instanceof (the tests do, through dist/).
- */
-export class SkillNotInstalledError extends Error {
-  constructor(
-    public readonly skillId: string,
-    public readonly searchedPaths: string[],
-  ) {
-    super(
-      `Skill '${skillId}' is not installed in this project: no SKILL.md found ` +
-        `(searched: ${searchedPaths.join(', ')}). This MCP server does not ship skill files. ` +
-        `Ask the developer to download the skill from ${SKILL_PAGE_BASE_URL}/${skillId} ` +
-        `and extract it into .agents/skills/${skillId}/, then retry. ` +
-        'Do not apply or invent rules for this skill until it is installed.',
-    );
-    this.name = 'SkillNotInstalledError';
-  }
-}
-
-/**
- * Raised when a skill's SKILL.md exists but holds nothing but whitespace (a failed download,
- * a truncated copy). Like SkillNotInstalledError, the message tells the developer what to do.
- * @public Callers tell it apart with instanceof (the tests do, through dist/).
- */
-export class SkillFileEmptyError extends Error {
-  constructor(
-    public readonly skillId: string,
-    public readonly emptyPath: string,
-  ) {
-    super(
-      `Skill '${skillId}' has an empty SKILL.md (${emptyPath}). The file looks like a failed ` +
-        `or truncated download: download the skill again from ${SKILL_PAGE_BASE_URL}/${skillId} ` +
-        `and extract it into .agents/skills/${skillId}/, then retry. ` +
-        'Do not apply or invent rules for this skill until it is installed.',
-    );
-    this.name = 'SkillFileEmptyError';
-  }
 }
 
 /**

@@ -9,6 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { isBlockedSystemPath } from './system-paths.js';
 
+// ---------------------------------------------------------------------------------------------
+// Private helpers of the path checks, reads and writes below.
+
 /** Credential stores under the home directory: never a project, nor anything inside them. */
 const CREDENTIAL_STORES: readonly string[] = [
   '.ssh',
@@ -28,6 +31,32 @@ function getSensitiveUserDirs(): string[] {
   const home = os.homedir();
   return CREDENTIAL_STORES.map((store) => path.join(home, ...store.split('/')));
 }
+
+/** Refuses anything but a regular file: a device never ends, a named pipe blocks. */
+function ensureRegularFile(stats: fs.Stats): void {
+  if (!stats.isFile()) {
+    throw new Error('not a regular file');
+  }
+}
+
+/** Largest project file the server reads (.gitignore, package.json, SKILL.md, LICENSE, ...). */
+const MAX_PROJECT_FILE_BYTES = 1_048_576; // 1 MiB
+
+/**
+ * For operations on a directory entry itself (remove, move, unlink): the entry must sit inside
+ * root, and the folders above it must not lead outside through a symlink. The entry may itself be
+ * a symlink: removing or moving a link never touches what it points to.
+ */
+function validateEntryInside(root: string, entry: string): void {
+  const rel = path.relative(path.resolve(root), path.resolve(entry));
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Security restriction: '${entry}' is not inside project root '${root}'.`);
+  }
+  validateSafeWriteTarget(root, path.dirname(entry));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Path checks: what the server may read as a project, and where it may write.
 
 /**
  * Validates and canonicalizes a project path, rejecting sensitive system directories,
@@ -141,12 +170,6 @@ export function readText(file: string): string {
   return fs.readFileSync(file, 'utf8');
 }
 
-function ensureRegularFile(stats: fs.Stats): void {
-  if (!stats.isFile()) {
-    throw new Error('not a regular file');
-  }
-}
-
 /**
  * Reads a small text file defensively: only a regular file is opened (a device such as
  * /dev/zero never ends, a named pipe blocks the open), and reading stops one byte past
@@ -157,6 +180,7 @@ export function readTextBounded(file: string, maxBytes: number): string {
   // descriptor, because the path may be swapped for a pipe in between. O_NONBLOCK keeps that
   // open from blocking (it is 0 where the platform has no such flag; regular files ignore it).
   ensureRegularFile(fs.statSync(file));
+  // biome-ignore lint/suspicious/noBitwiseOperators: open flags are a bit set, combined with |.
   const descriptor = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
   try {
     ensureRegularFile(fs.fstatSync(descriptor));
@@ -178,9 +202,6 @@ export function readTextBounded(file: string, maxBytes: number): string {
   }
 }
 
-/** Largest project file the server reads (.gitignore, package.json, SKILL.md, LICENSE, ...). */
-const MAX_PROJECT_FILE_BYTES = 1024 * 1024;
-
 /**
  * Reads a file of the audited project, which may be hostile: a regular file only (never a pipe
  * or a device) and at most 1 MiB. Callers treat a failure as "no usable file".
@@ -200,19 +221,6 @@ export function listDirEntries(directory: string): DirEntry[] {
 // ---------------------------------------------------------------------------------------------
 // Writes. Each one checks its target with validateSafeWriteTarget first: a write outside the
 // project root, or through a symlink leading outside it, throws before anything is touched.
-
-/**
- * For operations on a directory entry itself (remove, move, unlink): the entry must sit inside
- * root, and the folders above it must not lead outside through a symlink. The entry may itself be
- * a symlink: removing or moving a link never touches what it points to.
- */
-function validateEntryInside(root: string, entry: string): void {
-  const rel = path.relative(path.resolve(root), path.resolve(entry));
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Security restriction: '${entry}' is not inside project root '${root}'.`);
-  }
-  validateSafeWriteTarget(root, path.dirname(entry));
-}
 
 export function makeDirInside(root: string, directory: string): void {
   validateSafeWriteTarget(root, directory);

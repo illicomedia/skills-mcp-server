@@ -1,5 +1,46 @@
 import type { McpTool } from '../types.js';
 
+interface SchemaProperty {
+  type?: string;
+  items?: { type?: string };
+}
+
+/** Why a parameter's value does not have its declared type, or null (an absent value is fine). */
+function paramTypeError(key: string, prop: SchemaProperty, val: unknown): string | null {
+  if (val === undefined || val === null) {
+    return null;
+  }
+  if (prop.type === 'boolean' && typeof val !== 'boolean') {
+    return `Invalid type for parameter '${key}': expected boolean, received ${typeof val}`;
+  }
+  if (prop.type === 'string' && typeof val !== 'string') {
+    return `Invalid type for parameter '${key}': expected string, received ${typeof val}`;
+  }
+  if (prop.type === 'array') {
+    if (!Array.isArray(val)) {
+      return `Invalid type for parameter '${key}': expected array, received ${typeof val}`;
+    }
+    if (prop.items?.type === 'string' && !val.every((item) => typeof item === 'string')) {
+      return `Invalid item in array parameter '${key}': all items must be strings`;
+    }
+  }
+  return null;
+}
+
+/** The first parameter whose value does not match its schema type, as a message, or null. */
+function validateParamTypes(
+  properties: Record<string, unknown>,
+  params: Record<string, unknown>,
+): string | null {
+  for (const [key, prop] of Object.entries(properties)) {
+    const error = paramTypeError(key, prop as SchemaProperty, params[key]);
+    if (error) {
+      return error;
+    }
+  }
+  return null;
+}
+
 export const MCP_TOOLS: McpTool[] = [
   {
     name: 'list_skills',
@@ -191,39 +232,6 @@ export const MCP_TOOLS: McpTool[] = [
 
 export function findToolDefinition(name: string): McpTool | undefined {
   return MCP_TOOLS.find((t) => t.name === name);
-}
-
-interface SchemaProperty {
-  type?: string;
-  items?: { type?: string };
-}
-
-function validateParamTypes(
-  properties: Record<string, unknown>,
-  params: Record<string, unknown>,
-): string | null {
-  for (const [key, rawProp] of Object.entries(properties)) {
-    const prop = rawProp as SchemaProperty;
-    const val = params[key];
-    if (val === undefined || val === null) {
-      continue;
-    }
-    if (prop.type === 'boolean' && typeof val !== 'boolean') {
-      return `Invalid type for parameter '${key}': expected boolean, received ${typeof val}`;
-    }
-    if (prop.type === 'string' && typeof val !== 'string') {
-      return `Invalid type for parameter '${key}': expected string, received ${typeof val}`;
-    }
-    if (prop.type === 'array') {
-      if (!Array.isArray(val)) {
-        return `Invalid type for parameter '${key}': expected array, received ${typeof val}`;
-      }
-      if (prop.items?.type === 'string' && !val.every((item) => typeof item === 'string')) {
-        return `Invalid item in array parameter '${key}': all items must be strings`;
-      }
-    }
-  }
-  return null;
 }
 
 /**

@@ -1,6 +1,9 @@
 import { gitignoreRules, isIgnored } from '../gitignore.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
+/** How many unignored key files a finding names, at most. */
+const KEY_FILES_SHOWN = 3;
+
 const LICENSE_FILE = '.qa-license.json';
 
 /** Sample key file names: a .gitignore "has rules for private keys" when it ignores one of them. */
@@ -28,11 +31,8 @@ function checkVulnerabilityPolicy(ctx: AuditContext): AuditCheckResult {
 
   const hasSecurityMd = ctx.fileExists('SECURITY.md') || ctx.fileExists('.github/SECURITY.md');
 
-  const secCheckName = ctx.stack.isWebProject
-    ? 'security.txt present'
-    : hasSecTxt
-      ? 'security.txt present'
-      : 'SECURITY.md present';
+  const secCheckName =
+    ctx.stack.isWebProject || hasSecTxt ? 'security.txt present' : 'SECURITY.md present';
 
   const secPassed = hasSecTxt || (!ctx.stack.isWebProject && hasSecurityMd);
   let secDetails = 'No security policy found.';
@@ -116,7 +116,7 @@ function checkPrivateKeyHygiene(ctx: AuditContext): AuditCheckResult {
   if (hasRawKeyFile) {
     keyPassed = false;
     keySeverity = 'blocker';
-    keyDetails = `Raw private key or certificate file not ignored by .gitignore (${committedKeyFiles.slice(0, 3).join(', ')}).`;
+    keyDetails = `Raw private key or certificate file not ignored by .gitignore (${committedKeyFiles.slice(0, KEY_FILES_SHOWN).join(', ')}).`;
   } else if (ignoresKeys) {
     keyPassed = true;
     keySeverity = 'warning';

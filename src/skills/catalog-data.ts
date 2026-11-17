@@ -101,6 +101,7 @@ export const SKILLS_CATALOG: SkillMetadata[] = [
       'Clippy -D warnings & panic-restriction lints, forbid(unsafe_code), pure architectural boundaries, adversarial input bounds, cargo-deny, cargo-audit, and Miri.',
     rulesSummary: [
       'cargo clippy --all-targets -- -D warnings (plus unwrap_used / expect_used / missing_errors_doc bans)',
+      // biome-ignore lint/security/noSecrets: catalog text (a Rust attribute), not a secret.
       '#![forbid(unsafe_code)], pure domain/parser boundaries, and adversarial input caps',
       'cargo fmt --check, cargo deny check, cargo audit, and Miri',
     ],

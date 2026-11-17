@@ -1,70 +1,68 @@
 import { isDirectory, listDir } from '../../security/path-guard.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
-function checkCiWorkflows(ctx: AuditContext): AuditCheckResult {
-  const checkCiDir = (fullDir: string | null): boolean =>
-    fullDir !== null &&
-    isDirectory(fullDir) &&
-    listDir(fullDir).some((f) => f.endsWith('.yml') || f.endsWith('.yaml'));
+/** CI folders that hold YAML workflow files, searched from the project up to its repository root. */
+const CI_WORKFLOW_DIRS = [
+  '.github/workflows',
+  '.gitlab/ci',
+  '.forgejo/workflows',
+  '.gitea/workflows',
+  '.woodpecker',
+];
 
-  const hasGithubCi = checkCiDir(ctx.findUp('.github/workflows'));
-  const hasGitlabCi =
-    ctx.fileExists('.gitlab-ci.yml') ||
-    ctx.parentFileExists('.gitlab-ci.yml') ||
-    checkCiDir(ctx.findUp('.gitlab/ci'));
-  const hasForgejoCi =
-    checkCiDir(ctx.findUp('.forgejo/workflows')) || checkCiDir(ctx.findUp('.gitea/workflows'));
-  const hasWoodpeckerCi =
-    ctx.fileExists('.woodpecker.yml') ||
-    ctx.parentFileExists('.woodpecker.yml') ||
-    checkCiDir(ctx.findUp('.woodpecker'));
+/** CI configuration files, at the project root or in a parent folder of the same repository. */
+const CI_FILES = [
+  '.gitlab-ci.yml',
+  '.woodpecker.yml',
+  '.circleci/config.yml',
+  'azure-pipelines.yml',
+  'bitbucket-pipelines.yml',
+  'Jenkinsfile',
+];
 
-  const hasCiWorkflow =
-    hasGithubCi ||
-    hasGitlabCi ||
-    hasForgejoCi ||
-    hasWoodpeckerCi ||
-    ctx.fileExists('.circleci/config.yml') ||
-    ctx.parentFileExists('.circleci/config.yml') ||
-    ctx.fileExists('azure-pipelines.yml') ||
-    ctx.parentFileExists('azure-pipelines.yml') ||
-    ctx.fileExists('bitbucket-pipelines.yml') ||
-    ctx.parentFileExists('bitbucket-pipelines.yml') ||
-    ctx.fileExists('Jenkinsfile') ||
-    ctx.parentFileExists('Jenkinsfile') ||
-    ctx.fileExists('.travis.yml') ||
-    ctx.fileExists('.drone.yml') ||
-    ctx.fileExists('.cirrus.yml');
+/** CI configuration files recognised at the project root only. */
+const ROOT_CI_FILES = ['.travis.yml', '.drone.yml', '.cirrus.yml'];
 
-  if (hasCiWorkflow) {
-    return {
-      category: 'devops',
-      name: 'CI workflow definition present',
-      passed: true,
-      severity: 'info',
-      details: 'CI workflow definition file present (workflow execution not evaluated).',
-    };
-  }
+function hasYamlFiles(dir: string | null): boolean {
+  return (
+    dir !== null &&
+    isDirectory(dir) &&
+    listDir(dir).some((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
+  );
+}
 
-  if (ctx.stack.hasLocalQaRunner) {
-    return {
-      category: 'devops',
-      name: 'CI workflow definition present',
-      passed: true,
-      severity: 'info',
-      details:
-        'Local QA automation detected (scripts/qa.sh / Makefile). Cloud CI workflow is optional and depends on team deployment choices.',
-    };
-  }
+function hasCiWorkflow(ctx: AuditContext): boolean {
+  return (
+    CI_WORKFLOW_DIRS.some((dir) => hasYamlFiles(ctx.findUp(dir))) ||
+    CI_FILES.some((file) => ctx.fileExists(file) || ctx.parentFileExists(file)) ||
+    ROOT_CI_FILES.some((file) => ctx.fileExists(file))
+  );
+}
 
+function ciCheck(passed: boolean, details: string): AuditCheckResult {
   return {
     category: 'devops',
     name: 'CI workflow definition present',
-    passed: false,
+    passed,
     severity: 'info',
-    details:
-      'No CI workflow configuration or local QA runner found (.github/workflows, .gitlab-ci.yml, scripts/qa.sh, Makefile).',
+    details,
   };
+}
+
+function checkCiWorkflows(ctx: AuditContext): AuditCheckResult {
+  if (hasCiWorkflow(ctx)) {
+    return ciCheck(true, 'CI workflow definition file present (workflow execution not evaluated).');
+  }
+  if (ctx.stack.hasLocalQaRunner) {
+    return ciCheck(
+      true,
+      'Local QA automation detected (scripts/qa.sh / Makefile). Cloud CI workflow is optional and depends on team deployment choices.',
+    );
+  }
+  return ciCheck(
+    false,
+    'No CI workflow configuration or local QA runner found (.github/workflows, .gitlab-ci.yml, scripts/qa.sh, Makefile).',
+  );
 }
 
 export function auditDevops(ctx: AuditContext): AuditCheckResult[] {

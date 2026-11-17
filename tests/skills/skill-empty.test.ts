@@ -4,12 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import {
-  loadSkillContent,
-  SkillFileEmptyError,
-  SkillNotInstalledError,
-} from '../../dist/skills/catalog.js';
+import { loadSkillContent } from '../../dist/skills/catalog.js';
 import { installSkill } from '../../dist/skills/installer.js';
+import { SkillFileEmptyError } from '../../dist/skills/skill-file-empty-error.js';
+import { SkillNotInstalledError } from '../../dist/skills/skill-not-installed-error.js';
 import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 

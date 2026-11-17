@@ -5,6 +5,15 @@ import type { GitForge } from './types.js';
 /** Whether a path, relative to the audited project, exists (a file or a folder). */
 type PathProbe = (rel: string) => boolean;
 
+/** Each forge and the host names of its remotes, in priority order (a config can name two). */
+const FORGES: readonly (readonly [GitForge, RegExp])[] = [
+  ['gitlab', /gitlab/iu],
+  ['forgejo', /forgejo|gitea|codeberg/iu],
+  ['bitbucket', /bitbucket/iu],
+  ['azure', /dev\.azure\.com|visualstudio\.com/iu],
+  ['github', /github/iu],
+];
+
 /** HTTP/HTTPS web origin signals only — bare dist/ or public/ is not a website. */
 export function detectWebProject(fileExists: PathProbe, hasDir: PathProbe): boolean {
   const hasWebDocumentRoot =
@@ -48,15 +57,6 @@ export function detectWebProject(fileExists: PathProbe, hasDir: PathProbe): bool
     hasDir('website/public') || hasDir('apps/web/public') || hasDir('client/public');
   return hasWebDocumentRoot || hasWebFrameworkConfig || hasBundlerStaticSite || hasNestedWebPackage;
 }
-
-/** Each forge and the host names of its remotes, in priority order (a config can name two). */
-const FORGES: readonly (readonly [GitForge, RegExp])[] = [
-  ['gitlab', /gitlab/iu],
-  ['forgejo', /forgejo|gitea|codeberg/iu],
-  ['bitbucket', /bitbucket/iu],
-  ['azure', /dev\.azure\.com|visualstudio\.com/iu],
-  ['github', /github/iu],
-];
 
 /** The code forge named in the git remote configuration. */
 export function detectGitForge(gitConfigContent: string): GitForge {

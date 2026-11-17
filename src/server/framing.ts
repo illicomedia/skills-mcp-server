@@ -7,15 +7,19 @@ const NEWLINE = 0x0a;
  * Lines are decoded as UTF-8 only once complete, so a multi-byte character may span chunks.
  */
 export class LineFramer {
+  private readonly maxBytes: number;
+  private readonly onLine: (line: string) => void;
+  private readonly onOversize: () => void;
   private pending: Buffer[] = [];
   private pendingBytes = 0;
-  private discarding = false;
+  /** `discard` from the moment a line passes the cap until its newline. */
+  private mode: 'collect' | 'discard' = 'collect';
 
-  constructor(
-    private readonly maxBytes: number,
-    private readonly onLine: (line: string) => void,
-    private readonly onOversize: () => void,
-  ) {}
+  constructor(maxBytes: number, onLine: (line: string) => void, onOversize: () => void) {
+    this.maxBytes = maxBytes;
+    this.onLine = onLine;
+    this.onOversize = onOversize;
+  }
 
   push(chunk: Buffer): void {
     let start = 0;
@@ -37,13 +41,13 @@ export class LineFramer {
   }
 
   private take(part: Buffer): void {
-    if (this.discarding || part.length === 0) {
+    if (this.mode === 'discard' || part.length === 0) {
       return;
     }
     if (this.pendingBytes + part.length > this.maxBytes) {
       this.pending = [];
       this.pendingBytes = 0;
-      this.discarding = true;
+      this.mode = 'discard';
       this.onOversize();
       return;
     }
@@ -53,12 +57,12 @@ export class LineFramer {
   }
 
   private finishLine(): void {
-    const wasDiscarding = this.discarding;
+    const finished = this.mode;
     const line = Buffer.concat(this.pending).toString('utf8');
     this.pending = [];
     this.pendingBytes = 0;
-    this.discarding = false;
-    if (!wasDiscarding) {
+    this.mode = 'collect';
+    if (finished === 'collect') {
       this.onLine(line);
     }
   }

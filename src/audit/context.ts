@@ -9,10 +9,22 @@ import {
 } from '../security/path-guard.js';
 import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
-import type { AuditContext, StackDetection } from './types.js';
+import type { AuditContext, GitForge, StackDetection } from './types.js';
 
 /** A Makefile target named qa* or test*. */
 const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
+
+/** The file accessors of an audit, bound to the audited project. */
+type ProjectFiles = Omit<
+  AuditContext,
+  'projectPath' | 'resolvedPath' | 'parentPath' | 'stack' | 'detectedForge'
+>;
+
+/** The language stacks a project uses (the first eight fields of StackDetection). */
+type Languages = Pick<
+  StackDetection,
+  'isRust' | 'isGo' | 'isNode' | 'isPython' | 'isJava' | 'isCpp' | 'isPhp' | 'isBash'
+>;
 
 function readEntries(directory: string): DirEntry[] {
   try {
@@ -22,232 +34,168 @@ function readEntries(directory: string): DirEntry[] {
   }
 }
 
-export function createAuditContext(projectPath: string): AuditContext {
-  const resolvedPath = path.resolve(projectPath);
-  const parentPath = path.dirname(resolvedPath);
-
-  const fileExists = (rel: string): boolean => exists(path.join(resolvedPath, rel));
-
-  const findUp = (rel: string): string | null => {
-    let curr = resolvedPath;
-    while (true) {
-      const candidate = path.join(curr, rel);
-      if (exists(candidate)) {
-        return candidate;
-      }
-      const parent = path.dirname(curr);
-      if (parent === curr) {
-        break;
-      }
-      if (exists(path.join(curr, '.git'))) {
-        break;
-      }
-      curr = parent;
-    }
+/** A file's text, or null when it is missing or unreadable. */
+function readText(file: string): string | null {
+  try {
+    return exists(file) ? readProjectText(file) : null;
+  } catch {
     return null;
-  };
+  }
+}
 
-  const parentFileExists = (rel: string): boolean => {
-    const found = findUp(rel);
-    return found !== null && path.dirname(found) !== resolvedPath;
-  };
+/** A folder's entry names, or none when it is missing or unreadable. */
+function readDirAt(dir: string): string[] {
+  try {
+    return exists(dir) ? listDir(dir) : [];
+  } catch {
+    return [];
+  }
+}
 
-  const hasDir = (rel: string): boolean => {
-    const p = path.join(resolvedPath, rel);
-    return exists(p) && isDirectory(p);
-  };
+/** Whether a folder holds a file with this suffix (false when it is missing or unreadable). */
+function hasFilesEndingWith(dir: string, suffix: string): boolean {
+  try {
+    return exists(dir) && listDir(dir).some((name) => name.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
 
-  const readFile = (rel: string): string | null => {
-    try {
-      const p = path.join(resolvedPath, rel);
-      if (!exists(p)) {
-        return null;
+/** The nearest `rel` from `root` upward; the search stops at the repository root (`.git`). */
+function findUp(root: string, rel: string): string | null {
+  let dir: string | null = root;
+  while (dir !== null) {
+    const candidate = path.join(dir, rel);
+    if (exists(candidate)) {
+      return candidate;
+    }
+    const parent = path.dirname(dir);
+    dir = parent === dir || exists(path.join(dir, '.git')) ? null : parent;
+  }
+  return null;
+}
+
+/** Files under `root` matching `predicate`, at most `maxDepth` folders deep, skipping ignored ones. */
+function findFilesUnder(
+  root: string,
+  maxDepth: number,
+  predicate: (relPath: string, fileName: string) => boolean,
+): string[] {
+  const matches: string[] = [];
+  const walk = (currentDir: string, currentRel: string, depth: number): void => {
+    if (depth > maxDepth) {
+      return;
+    }
+    for (const entry of readEntries(currentDir)) {
+      const relPath = currentRel ? `${currentRel}/${entry.name}` : entry.name;
+      if (entry.isDirectory() && !DEFAULT_IGNORED_SCAN_DIRS.has(entry.name)) {
+        walk(path.join(currentDir, entry.name), relPath, depth + 1);
+      } else if (entry.isFile() && predicate(relPath, entry.name)) {
+        matches.push(relPath);
       }
-      return readProjectText(p);
-    } catch {
-      return null;
     }
   };
+  walk(root, '', 1);
+  return matches;
+}
 
-  const readParentFile = (rel: string): string | null => {
-    const found = findUp(rel);
-    if (!found || path.dirname(found) === resolvedPath) {
-      return null;
-    }
-    try {
-      return readProjectText(found);
-    } catch {
-      return null;
-    }
+function projectFiles(root: string): ProjectFiles {
+  const nearest = (rel: string): string | null => findUp(root, rel);
+  // A file found above the project (in a parent folder of the same repository), or null.
+  const inParent = (rel: string): string | null => {
+    const found = nearest(rel);
+    return found !== null && path.dirname(found) !== root ? found : null;
   };
-
-  const readDir = (rel: string): string[] => {
-    try {
-      const p = path.join(resolvedPath, rel);
-      if (!exists(p)) {
-        return [];
-      }
-      return listDir(p);
-    } catch {
-      return [];
-    }
+  return {
+    fileExists: (rel) => exists(path.join(root, rel)),
+    findUp: nearest,
+    parentFileExists: (rel) => inParent(rel) !== null,
+    readParentFile: (rel) => {
+      const found = inParent(rel);
+      return found === null ? null : readText(found);
+    },
+    hasDir: (rel) => {
+      const dir = path.join(root, rel);
+      return exists(dir) && isDirectory(dir);
+    },
+    readFile: (rel) => readText(path.join(root, rel)),
+    readDir: (rel) => readDirAt(path.join(root, rel)),
+    findFiles: (maxDepth, predicate) => findFilesUnder(root, maxDepth, predicate),
   };
+}
 
-  const findFiles = (
-    maxDepth: number,
-    predicate: (relPath: string, fileName: string) => boolean,
-  ): string[] => {
-    const matches: string[] = [];
-
-    const walk = (currentDir: string, currentRel: string, depth: number) => {
-      if (depth > maxDepth) {
-        return;
-      }
-      for (const entry of readEntries(currentDir)) {
-        const relPath = currentRel ? `${currentRel}/${entry.name}` : entry.name;
-        if (entry.isDirectory() && !DEFAULT_IGNORED_SCAN_DIRS.has(entry.name)) {
-          walk(path.join(currentDir, entry.name), relPath, depth + 1);
-        } else if (entry.isFile() && predicate(relPath, entry.name)) {
-          matches.push(relPath);
-        }
-      }
-    };
-
-    walk(resolvedPath, '', 1);
-    return matches;
-  };
-
-  const hasPhpFiles = (relDir: string): boolean => {
-    try {
-      const fullDir = path.join(resolvedPath, relDir);
-      return exists(fullDir) && listDir(fullDir).some((f) => f.endsWith('.php'));
-    } catch {
-      return false;
-    }
-  };
-
-  const hasShellScripts = (): boolean => {
-    try {
-      const rootFiles = listDir(resolvedPath);
-      if (rootFiles.some((f) => f.endsWith('.sh'))) {
-        return true;
-      }
-      const scriptsDir = path.join(resolvedPath, 'scripts');
-      return (
-        exists(scriptsDir) &&
-        isDirectory(scriptsDir) &&
-        listDir(scriptsDir).some((f) => f.endsWith('.sh'))
-      );
-    } catch {
-      return false;
-    }
-  };
-
-  // Stack detection across all 8 Fredo QA language skills
+/** Stack detection across the 8 Fredo QA language skills, from each stack's marker files. */
+function detectLanguages({ fileExists, hasDir }: ProjectFiles, root: string): Languages {
   const isRust = fileExists('Cargo.toml');
   const isGo = fileExists('go.mod');
   const isNode = fileExists('package.json');
-  const isPython =
-    fileExists('pyproject.toml') ||
-    fileExists('requirements.txt') ||
-    fileExists('setup.py') ||
-    fileExists('Pipfile');
-  const isJava =
-    fileExists('pom.xml') ||
-    fileExists('build.gradle') ||
-    fileExists('build.gradle.kts') ||
-    fileExists('mvnw') ||
-    fileExists('gradlew');
-  const isCpp =
-    fileExists('CMakeLists.txt') ||
-    fileExists('compile_commands.json') ||
-    fileExists('meson.build') ||
-    fileExists('configure.ac');
+  const isPython = ['pyproject.toml', 'requirements.txt', 'setup.py', 'Pipfile'].some(fileExists);
+  const isJava = ['pom.xml', 'build.gradle', 'build.gradle.kts', 'mvnw', 'gradlew'].some(
+    fileExists,
+  );
+  const isCpp = ['CMakeLists.txt', 'compile_commands.json', 'meson.build', 'configure.ac'].some(
+    fileExists,
+  );
   const isPhp =
     fileExists('composer.json') ||
-    hasPhpFiles('.') ||
-    hasPhpFiles('public/api') ||
-    hasPhpFiles('api') ||
-    hasPhpFiles('src');
+    ['.', 'public/api', 'api', 'src'].some((dir) =>
+      hasFilesEndingWith(path.join(root, dir), '.php'),
+    );
+  const hasShellScripts =
+    hasFilesEndingWith(root, '.sh') || hasFilesEndingWith(path.join(root, 'scripts'), '.sh');
   const isBash =
     !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-    (hasShellScripts() || fileExists('.shellcheckrc') || hasDir('tests/bats'));
-  const hasMakefile =
-    fileExists('Makefile') || fileExists('justfile') || fileExists('scripts/qa.sh');
-  const makefileContent = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
-  const makefileHasQaRunner = MAKEFILE_QA_TARGET.test(makefileContent);
+    (hasShellScripts || fileExists('.shellcheckrc') || hasDir('tests/bats'));
+  return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
+}
+
+/** What the project has beyond its languages: QA runners, agent files, web origin, manifests. */
+function detectTraits(
+  { fileExists, hasDir, parentFileExists, readFile }: ProjectFiles,
+  languages: Languages,
+): Omit<StackDetection, keyof Languages> {
+  const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
+  const makefile = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
   const hasLocalQaRunner =
-    fileExists('scripts/qa.sh') ||
-    fileExists('scripts/qa') ||
-    fileExists('justfile') ||
-    fileExists('Taskfile.yml') ||
-    fileExists('Taskfile.yaml') ||
-    fileExists('Taskfile') ||
+    ['scripts/qa.sh', 'scripts/qa', 'justfile', 'Taskfile.yml', 'Taskfile.yaml', 'Taskfile'].some(
+      fileExists,
+    ) ||
     hasDir('.githooks') ||
-    fileExists('.git/hooks/pre-push') ||
-    fileExists('.git/hooks/pre-commit') ||
-    makefileHasQaRunner;
-  const hasAgentArtifacts =
-    hasDir('.agents') ||
-    hasDir('.claude') ||
-    hasDir('.cursor') ||
-    hasDir('.windsurf') ||
-    fileExists('AGENTS.md') ||
-    parentFileExists('AGENTS.md');
+    ['.git/hooks/pre-push', '.git/hooks/pre-commit'].some(fileExists) ||
+    MAKEFILE_QA_TARGET.test(makefile);
   // Aligns with qa-core / qa-well-known: security.txt applies to HTTP origins, not CLI/libs/MCP.
   const isWebProject = detectWebProject(fileExists, hasDir);
-  const isOfflineCliProject =
-    !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner);
-  const hasEnvFiles =
-    fileExists('.env') ||
-    fileExists('.env.local') ||
-    fileExists('.env.prod') ||
-    fileExists('.env.example');
-  const hasManifest =
-    isNode || isRust || isGo || isPython || isJava || isCpp || fileExists('composer.json');
-
-  const gitConfigPath = findUp('.git/config');
-  let gitConfigContent = '';
-  if (gitConfigPath) {
-    try {
-      gitConfigContent = readProjectText(gitConfigPath);
-    } catch {
-      gitConfigContent = '';
-    }
-  }
-  const detectedForge = detectGitForge(gitConfigContent);
-
-  const stack: StackDetection = {
-    isRust,
-    isGo,
-    isNode,
-    isPython,
-    isJava,
-    isCpp,
-    isPhp,
-    isBash,
-    hasMakefile,
+  return {
+    hasMakefile: ['Makefile', 'justfile', 'scripts/qa.sh'].some(fileExists),
     hasLocalQaRunner,
-    hasAgentArtifacts,
-    isOfflineCliProject,
+    hasAgentArtifacts:
+      ['.agents', '.claude', '.cursor', '.windsurf'].some(hasDir) ||
+      fileExists('AGENTS.md') ||
+      parentFileExists('AGENTS.md'),
+    isOfflineCliProject: !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner),
     isWebProject,
-    hasEnvFiles,
-    hasManifest,
+    hasEnvFiles: ['.env', '.env.local', '.env.prod', '.env.example'].some(fileExists),
+    hasManifest:
+      isNode || isRust || isGo || isPython || isJava || isCpp || fileExists('composer.json'),
   };
+}
 
+/** The code forge of the repository the project is in, from its git remote configuration. */
+function gitForge({ findUp: nearest }: ProjectFiles): GitForge {
+  const gitConfig = nearest('.git/config');
+  return detectGitForge(gitConfig === null ? '' : (readText(gitConfig) ?? ''));
+}
+
+export function createAuditContext(projectPath: string): AuditContext {
+  const resolvedPath = path.resolve(projectPath);
+  const files = projectFiles(resolvedPath);
+  const languages = detectLanguages(files, resolvedPath);
   return {
     projectPath,
     resolvedPath,
-    parentPath,
-    stack,
-    detectedForge,
-    fileExists,
-    parentFileExists,
-    findUp,
-    findFiles,
-    hasDir,
-    readFile,
-    readParentFile,
-    readDir,
+    parentPath: path.dirname(resolvedPath),
+    stack: { ...languages, ...detectTraits(files, languages) },
+    detectedForge: gitForge(files),
+    ...files,
   };
 }

@@ -3,7 +3,7 @@ import type { AuditCheckResult, AuditContext } from '../types.js';
 
 export function auditQuality(ctx: AuditContext): AuditCheckResult[] {
   const matchedRules = resolveAllMatchingRules(ctx);
-  const primaryRule = matchedRules[0];
+  const [primaryRule] = matchedRules;
 
   let qaScript = primaryRule.getQaScript(ctx);
   const typeCheck = primaryRule.getTypeCheck(ctx);
