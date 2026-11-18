@@ -6,7 +6,8 @@
 import { createRequire } from 'node:module';
 import { extractChangelogSection } from './changelog.mjs';
 import { MIN_NPM_FOR_STAGING } from './checks.mjs';
-import { npm, registryState } from './shared.mjs';
+import { npm } from './context.mjs';
+import { registryState } from './registry.mjs';
 import { tagForVersion, tarballFileName, versionAtLeast } from './versions.mjs';
 
 const { publishedManifest } = createRequire(import.meta.url)('../../.pnpmfile.cjs');

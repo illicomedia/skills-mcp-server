@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
-import { CHECK_CLEAN_HELP, wantsHelp } from './cli-help.mjs';
+import { CHECK_CLEAN_HELP, wantsHelp } from './lib/cli-help.mjs';
 
 if (wantsHelp(process.argv.slice(2))) {
   process.stdout.write(CHECK_CLEAN_HELP);

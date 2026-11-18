@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { readState } from '../../scripts/github-settings/state.mjs';
-import { applySettings, planSettings } from '../../scripts/github-settings-flow.mjs';
-import { DECLARED, ENV, REPO, USER_ID } from '../helpers/fake-github.ts';
+import { applySettings, planSettings } from '../../../scripts/github-settings/flow.mjs';
+import { readState } from '../../../scripts/github-settings/state.mjs';
+import { DECLARED, ENV, REPO, USER_ID } from '../../helpers/fake-github.ts';
 
-describe('release › github-settings-state', () => {
+describe('scripts › github-settings › state', () => {
   test('Sparse GitHub answers (missing fields) are read as "not configured", errors without details', async () => {
     const answers: Record<string, { status: number; data: unknown }> = {
       [`${REPO}/rulesets?includes_parents=false`]: { status: 200, data: [] },

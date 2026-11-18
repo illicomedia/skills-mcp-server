@@ -6,12 +6,12 @@ import {
   ship,
   undeprecate,
   verifyFromRegistry,
-} from '../../scripts/release/npm-steps.mjs';
-import { REGISTRY_ATTEMPTS, registryState } from '../../scripts/release/shared.mjs';
-import { has, RUN, STAGE_ENTRY, STAGED } from '../helpers/release-cases.ts';
-import { fakeWorld, NAME, PKG } from '../helpers/release-world.ts';
+} from '../../../scripts/release/npm-steps.mjs';
+import { REGISTRY_ATTEMPTS, registryState } from '../../../scripts/release/registry.mjs';
+import { has, RUN, STAGE_ENTRY, STAGED } from '../../helpers/release-cases.ts';
+import { fakeWorld, NAME, PKG } from '../../helpers/release-world.ts';
 
-describe('release › npm-steps', () => {
+describe('scripts › release › npm-steps', () => {
   test('registryState: an unknown package has no versions; other registry errors surface', () => {
     assert.deepStrictEqual(registryState(fakeWorld({ registryMissing: true }).ctx, NAME), {
       versions: [],

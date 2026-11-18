@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { readState } from '../../scripts/github-settings/state.mjs';
 import {
   applySettings,
   checkSettings,
   parseSettingsArgs,
-} from '../../scripts/github-settings-flow.mjs';
-import { DECLARED, ENV, fakeGitHub, LEGACY_RULESET, REPO } from '../helpers/fake-github.ts';
+} from '../../../scripts/github-settings/flow.mjs';
+import { readState } from '../../../scripts/github-settings/state.mjs';
+import { DECLARED, ENV, fakeGitHub, LEGACY_RULESET, REPO } from '../../helpers/fake-github.ts';
 
-describe('release › github-settings-apply', () => {
+describe('scripts › github-settings › flow-apply', () => {
   test('Settings args: one action, --yes, an optional token file; anything else is refused', () => {
     assert.deepStrictEqual(parseSettingsArgs(['--check']), {
       action: 'check',

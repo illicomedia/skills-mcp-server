@@ -1,20 +1,19 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import type { ReleaseContext } from '../../scripts/release/shared.mjs';
-import { poll } from '../../scripts/release/shared.mjs';
+import { poll } from '../../../scripts/lib/poll.mjs';
 
-// poll: the release steps' one way to wait on something outside (CI, the registry).
+// poll: how the maintainer scripts wait on something outside (CI, the registry).
 function context() {
   const sleeps: number[] = [];
   const ctx = {
     sleep: async (ms: number) => {
       sleeps.push(ms);
     },
-  } as unknown as ReleaseContext;
+  };
   return { ctx, sleeps };
 }
 
-describe('release › poll', () => {
+describe('scripts › lib › poll', () => {
   test('returns the first defined answer, passing the attempt number, waiting between attempts', async () => {
     const { ctx, sleeps } = context();
     const seen: number[] = [];

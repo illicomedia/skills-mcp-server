@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
 
-import type { Pkg, ReleaseContext } from './shared.mjs';
+import type { Pkg, ReleaseContext } from './context.mjs';
 export function findTarball(ctx: ReleaseContext, pkg: Pkg, dir: string): string;
 export function smoke(ctx: ReleaseContext, pkg: Pkg, options?: { tarballDir?: string | null }): Promise<void>;
 export function expectRefusal(ctx: ReleaseContext, pkg: Pkg, options: { tarballDir: string }): Promise<void>;

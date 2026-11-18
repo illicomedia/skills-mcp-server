@@ -9,10 +9,10 @@ import {
   RELEASE_HELP,
   SETTINGS_HELP,
   wantsHelp,
-} from '../../scripts/cli-help.mjs';
-import { REPO_ROOT } from '../helpers/paths.ts';
+} from '../../../scripts/lib/cli-help.mjs';
+import { REPO_ROOT } from '../../helpers/paths.ts';
 
-describe('release › cli-help', () => {
+describe('scripts › lib › cli-help', () => {
   const script = (name: string): string => path.join(REPO_ROOT, 'scripts', name);
 
   /** Runs a script from an empty folder with no token and no network use expected. */

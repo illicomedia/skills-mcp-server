@@ -12,7 +12,7 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { COVERAGE_HELP, wantsHelp } from './cli-help.mjs';
+import { COVERAGE_HELP, wantsHelp } from './lib/cli-help.mjs';
 
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 if (isMain && wantsHelp(process.argv.slice(2))) {

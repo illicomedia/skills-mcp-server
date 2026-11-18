@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { promote } from '../../scripts/release/npm-steps.mjs';
-import { has, LISTED_PKG, PUBLIC_150, STAGED, withListing } from '../helpers/release-cases.ts';
-import { fakeWorld, NAME, PKG } from '../helpers/release-world.ts';
+import { promote } from '../../../scripts/release/npm-steps.mjs';
+import { has, LISTED_PKG, PUBLIC_150, STAGED, withListing } from '../../helpers/release-cases.ts';
+import { fakeWorld, NAME, PKG } from '../../helpers/release-world.ts';
 
-describe('release › promote', () => {
+describe('scripts › release › npm-steps-promote', () => {
   test('promote: verifies from the registry, asks, then moves latest and clears next', async () => {
     const { ctx, calls, questions } = fakeWorld(STAGED);
     await promote(ctx, PKG, { version: '1.5.0' });

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { readState } from '../../scripts/github-settings/state.mjs';
-import { planSettings } from '../../scripts/github-settings-flow.mjs';
-import { DECLARED, fakeGitHub, USER_ID } from '../helpers/fake-github.ts';
-import { REPO_ROOT } from '../helpers/paths.ts';
+import { planSettings } from '../../../scripts/github-settings/flow.mjs';
+import { readState } from '../../../scripts/github-settings/state.mjs';
+import { DECLARED, fakeGitHub, USER_ID } from '../../helpers/fake-github.ts';
+import { REPO_ROOT } from '../../helpers/paths.ts';
 
-describe('release › github-settings-plan', () => {
+describe('scripts › github-settings › flow-plan', () => {
   test('Settings can also be switched off: features are disabled, not left as they were', () => {
     const declared = {
       ...DECLARED,

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { checkSettings, formatPlan, planSettings } from '../../scripts/github-settings-flow.mjs';
-import { DECLARED, fakeGitHub, LEGACY_RULESET, USER_ID } from '../helpers/fake-github.ts';
+import { checkSettings, formatPlan, planSettings } from '../../../scripts/github-settings/flow.mjs';
+import { DECLARED, fakeGitHub, LEGACY_RULESET, USER_ID } from '../../helpers/fake-github.ts';
 
-describe('release › github-settings-report', () => {
+describe('scripts › github-settings › flow-report', () => {
   test('The report speaks plainly: areas, "now -> after", and what needs a person', async () => {
     const world = fakeGitHub({ configured: true });
     await world.ready;

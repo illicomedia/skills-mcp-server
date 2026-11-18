@@ -6,9 +6,9 @@ import {
   githubRepoSlug,
   parseRegistryState,
   parseStageList,
-} from '../../scripts/release/checks.mjs';
+} from '../../../scripts/release/checks.mjs';
 
-describe('release › checks', () => {
+describe('scripts › release › checks', () => {
   test('parseRegistryState: reads npm 11 objects and npm 12 arrays', () => {
     const state = { versions: ['1.0.0', '1.1.0'], 'dist-tags': { latest: '1.1.0' } };
     const expected = { versions: ['1.0.0', '1.1.0'], distTags: { latest: '1.1.0' } };

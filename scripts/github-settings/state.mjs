@@ -3,7 +3,7 @@
 
 /** The live GitHub settings, read through `ctx.api` and normalized like the declaration. */
 
-import { NO_CONTENT, NOT_FOUND, OK } from '../http-status.mjs';
+import { NO_CONTENT, NOT_FOUND, OK } from '../lib/http-status.mjs';
 import { sorted } from './words.mjs';
 
 async function get(ctx, path) {

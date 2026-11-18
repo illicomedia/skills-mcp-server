@@ -3,7 +3,9 @@
 
 /** The MCP Registry listing (server.json): its checks and its publication. */
 
-import { approve, npm, registryState } from './shared.mjs';
+import { approve } from '../lib/approve.mjs';
+import { npm } from './context.mjs';
+import { registryState } from './registry.mjs';
 
 /** The official MCP Registry publisher the release accepts: installed by the maintainer, verified. */
 const MCP_PUBLISHER_VERSION = '1.8.9';

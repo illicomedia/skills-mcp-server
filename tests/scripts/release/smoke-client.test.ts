@@ -8,9 +8,9 @@ import {
   expectServerRefusal,
   SMOKE_PROTOCOL_VERSION,
   smokeTestServer,
-} from '../../scripts/release/smoke-client.mjs';
+} from '../../../scripts/release/smoke-client.mjs';
 
-describe('release › smoke-client', () => {
+describe('scripts › release › smoke-client', () => {
   const SMOKE_DIRS: string[] = [];
 
   test.after(() => {

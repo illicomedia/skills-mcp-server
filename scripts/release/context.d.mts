@@ -35,27 +35,9 @@ export interface Pkg {
   files?: string[];
   [key: string]: unknown;
 }
-export const REGISTRY_ATTEMPTS: number;
-export function registryState(
-  ctx: ReleaseContext,
-  packageName: string,
-): { versions: string[]; distTags: Record<string, string> };
-export function approve(ctx: ReleaseContext, question: string, options: { yes: boolean }): Promise<boolean>;
 /** The only branch releases are cut from. */
 export const RELEASE_BRANCH: string;
-/** How long to wait between registry polls, in milliseconds. */
-export const REGISTRY_WAIT_MS: number;
 /** Runs git with these arguments in the package folder; its trimmed output. */
 export function git(ctx: ReleaseContext, ...args: string[]): string;
 /** Runs npm with these arguments in the package folder; its trimmed output. */
 export function npm(ctx: ReleaseContext, ...args: string[]): string;
-/** The deprecation message of a published version, or an empty string. */
-export function deprecationOf(ctx: ReleaseContext, packageName: string, version: string): string;
-/** Throws unless npm has a logged-in user. */
-export function requireLogin(ctx: ReleaseContext): void;
-/** The first answer of `attempt` other than undefined, trying `attempts` times `waitMs` apart. */
-export function poll<T>(
-  ctx: ReleaseContext,
-  options: { attempts: number; waitMs: number },
-  attempt: (n: number) => T | undefined | Promise<T | undefined>,
-): Promise<T | undefined>;

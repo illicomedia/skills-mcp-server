@@ -4,7 +4,8 @@
 /** `pnpm release` without an action: what is published and what is pending (read-only). */
 
 import { unreleasedSummary } from './changelog.mjs';
-import { git, RELEASE_BRANCH, registryState } from './shared.mjs';
+import { git, RELEASE_BRANCH } from './context.mjs';
+import { registryState } from './registry.mjs';
 import { tagForVersion } from './versions.mjs';
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;

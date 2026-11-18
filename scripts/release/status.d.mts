@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
 
-import type { Pkg, ReleaseContext } from './shared.mjs';
+import type { Pkg, ReleaseContext } from './context.mjs';
 export interface ReleaseStatus {
   version: string;
   latest: string | null;

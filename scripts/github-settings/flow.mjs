@@ -7,11 +7,11 @@
  * is reported as drift, for a person to remove on purpose.
  */
 
-import { planEnvironment, planRulesets } from './github-settings/plan-access.mjs';
-import { planActions, planFeatures, planSecurity } from './github-settings/plan-repository.mjs';
-import { readState } from './github-settings/state.mjs';
-import { FIRST_NON_SUCCESS } from './http-status.mjs';
-import { approve } from './release/shared.mjs';
+import { approve } from '../lib/approve.mjs';
+import { FIRST_NON_SUCCESS } from '../lib/http-status.mjs';
+import { planEnvironment, planRulesets } from './plan-access.mjs';
+import { planActions, planFeatures, planSecurity } from './plan-repository.mjs';
+import { readState } from './state.mjs';
 
 const COLORS = { header: '1', actual: '31', required: '32', review: '33' };
 

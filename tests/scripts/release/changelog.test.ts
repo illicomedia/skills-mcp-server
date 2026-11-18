@@ -5,9 +5,9 @@ import {
   extractChangelogSection,
   stampChangelog,
   stampReleaseDate,
-} from '../../scripts/release/changelog.mjs';
+} from '../../../scripts/release/changelog.mjs';
 
-describe('release › changelog', () => {
+describe('scripts › release › changelog', () => {
   test('A release needs its changelog section, in either heading style', () => {
     assert.equal(changelogHasVersion('# Changelog\n\n## 1.5.0 - 2026-11-02\n', '1.5.0'), true);
     assert.equal(changelogHasVersion('## [1.5.0] - 2026-11-02\n', '1.5.0'), true);

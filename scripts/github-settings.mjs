@@ -16,9 +16,9 @@ import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { SETTINGS_HELP, wantsHelp } from './cli-help.mjs';
-import { CYAN, GREEN, RED, YELLOW } from './console-colors.mjs';
-import { applySettings, checkSettings, parseSettingsArgs } from './github-settings-flow.mjs';
+import { applySettings, checkSettings, parseSettingsArgs } from './github-settings/flow.mjs';
+import { SETTINGS_HELP, wantsHelp } from './lib/cli-help.mjs';
+import { CYAN, GREEN, RED, YELLOW } from './lib/console-colors.mjs';
 
 /** Permission bits of the token file for its group and for others: they must all be off. */
 const GROUP_OR_OTHER_ACCESS = 0o077;

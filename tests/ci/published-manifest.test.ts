@@ -16,7 +16,7 @@ const pnpmfile = createRequire(import.meta.url)('../../.pnpmfile.cjs') as {
 };
 const { hooks, publishedManifest, PUBLISHED_FIELDS, REPOSITORY_FIELDS } = pnpmfile;
 
-describe('release › published-manifest', () => {
+describe('ci › published-manifest', () => {
   test('publishedManifest keeps the published fields in their order and drops the rest', () => {
     const source = {
       name: 'x',

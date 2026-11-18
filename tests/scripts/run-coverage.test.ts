@@ -7,7 +7,7 @@ import process from 'node:process';
 import test, { describe } from 'node:test';
 import { coverageArgs } from '../../scripts/run-coverage.mjs';
 
-describe('release › coverage-cli', () => {
+describe('scripts › run-coverage', () => {
   test('package.json test:coverage goes through run-coverage.mjs (no raw Node flags)', () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),

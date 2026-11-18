@@ -6,11 +6,12 @@ import {
   listingAtVersion,
   listingProblems,
   publishListing,
-} from '../../scripts/release/listing.mjs';
-import { has, LISTED_PKG, PUBLIC_150, withListing } from '../helpers/release-cases.ts';
-import { fakeWorld, PKG } from '../helpers/release-world.ts';
+} from '../../../scripts/release/listing.mjs';
+import { REPO_ROOT } from '../../helpers/paths.ts';
+import { has, LISTED_PKG, PUBLIC_150, withListing } from '../../helpers/release-cases.ts';
+import { fakeWorld, PKG } from '../../helpers/release-world.ts';
 
-describe('release › listing', () => {
+describe('scripts › release › listing', () => {
   test('listingProblems: the MCP Registry listing must point at exactly this package and version', () => {
     const pkg = {
       name: '@illicomedia/skills-mcp-server',
@@ -58,9 +59,8 @@ describe('release › listing', () => {
   });
 
   test('server.json in the repository matches package.json (name, version, npm package)', () => {
-    const root = path.resolve(import.meta.dirname, '..', '..');
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-    const listing = JSON.parse(fs.readFileSync(path.join(root, 'server.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+    const listing = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'server.json'), 'utf8'));
     assert.deepStrictEqual(listingProblems(listing, pkg, pkg.version), []);
   });
 

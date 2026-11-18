@@ -7,11 +7,11 @@ import {
   rehearse,
   smoke,
   stage,
-} from '../../scripts/release/ci.mjs';
-import { has } from '../helpers/release-cases.ts';
-import { fakeWorld, PKG, type World } from '../helpers/release-world.ts';
+} from '../../../scripts/release/ci.mjs';
+import { has } from '../../helpers/release-cases.ts';
+import { fakeWorld, PKG, type World } from '../../helpers/release-world.ts';
 
-describe('release › ci-steps', () => {
+describe('scripts › release › ci', () => {
   test('smoke: packs once and cleans up, or tests the tarball folder it is given', async () => {
     const packed = fakeWorld();
     await smoke(packed.ctx, PKG);

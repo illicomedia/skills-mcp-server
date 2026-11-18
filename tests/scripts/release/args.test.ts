@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { parseReleaseArgs } from '../../scripts/release/args.mjs';
+import { parseReleaseArgs } from '../../../scripts/release/args.mjs';
 
-describe('release › args', () => {
+describe('scripts › release › args', () => {
   test('Release args: prepare needs a bump, and the npm "--" separator is ignored', () => {
     assert.deepStrictEqual(parseReleaseArgs([]), {
       action: 'status',

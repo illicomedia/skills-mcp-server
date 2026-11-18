@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { Pkg, ReleaseContext } from '../../scripts/release/shared.mjs';
+import type { Pkg, ReleaseContext } from '../../scripts/release/context.mjs';
 
 /** The fake release world shared by the release-step tests: a ReleaseContext over an in-memory repo, npm and GitHub. */
 export const NAME = '@illicomedia/skills-mcp-server';

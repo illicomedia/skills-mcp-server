@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { applySettings } from '../../scripts/github-settings-flow.mjs';
+import { applySettings } from '../../scripts/github-settings/flow.mjs';
 import { REPO_ROOT } from './paths.ts';
 
 export const DECLARED = JSON.parse(

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
 
-import type { Pkg, ReleaseContext } from './shared.mjs';
+import type { Pkg, ReleaseContext } from './context.mjs';
 export function approveStaged(ctx: ReleaseContext, pkg: Pkg, options: { version: string; yes?: boolean }): Promise<void>;
 export function verifyFromRegistry(ctx: ReleaseContext, pkg: Pkg, version: string): Promise<void>;
 export function promote(

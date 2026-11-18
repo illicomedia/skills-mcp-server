@@ -1,4 +1,4 @@
-import type { Pkg } from '../../scripts/release/shared.mjs';
+import type { Pkg } from '../../scripts/release/context.mjs';
 import { fakeWorld, NAME, PKG, type World } from './release-world.ts';
 
 function listingFor(version: string): string {

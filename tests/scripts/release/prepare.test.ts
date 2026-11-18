@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { prepare } from '../../scripts/release/prepare.mjs';
-import { has, LISTED_PKG, withListing } from '../helpers/release-cases.ts';
-import { CHANGELOG, fakeWorld, NAME, PKG, PKG_DIR } from '../helpers/release-world.ts';
+import { prepare } from '../../../scripts/release/prepare.mjs';
+import { has, LISTED_PKG, withListing } from '../../helpers/release-cases.ts';
+import { CHANGELOG, fakeWorld, NAME, PKG, PKG_DIR } from '../../helpers/release-world.ts';
 
-describe('release › prepare', () => {
+describe('scripts › release › prepare', () => {
   test('prepare: gates, stamps the changelog, commits, tags and pushes atomically', async () => {
     const { ctx, files, calls } = fakeWorld();
     const result = await prepare(ctx, PKG, { bump: 'minor' });

@@ -3,20 +3,20 @@
 
 /** The npm steps after CI: approve the staged version, verify it, promote, deprecate. */
 
+import { approve } from '../lib/approve.mjs';
+import { poll } from '../lib/poll.mjs';
 import { deprecationProblems, githubRepoSlug, parseStageList } from './checks.mjs';
 import { installAndSmoke } from './ci.mjs';
+import { npm } from './context.mjs';
 import { publishListing, readListing } from './listing.mjs';
 import { prepare } from './prepare.mjs';
 import {
-  approve,
   deprecationOf,
-  npm,
-  poll,
   REGISTRY_ATTEMPTS,
   REGISTRY_WAIT_MS,
   registryState,
   requireLogin,
-} from './shared.mjs';
+} from './registry.mjs';
 import { nextDistTagAfterPromotion, tagForVersion, tarballFileName } from './versions.mjs';
 
 /** How long --approve waits for CI to stage a version: 40 polls of 90 s, one hour. */

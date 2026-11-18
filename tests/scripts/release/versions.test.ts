@@ -8,9 +8,9 @@ import {
   tagForVersion,
   tarballFileName,
   versionAtLeast,
-} from '../../scripts/release/versions.mjs';
+} from '../../../scripts/release/versions.mjs';
 
-describe('release › versions', () => {
+describe('scripts › release › versions', () => {
   test('versionAtLeast: compares x.y.z, ignoring a pre-release suffix', () => {
     assert.strictEqual(versionAtLeast('11.5.1', '11.5.1'), true);
     assert.strictEqual(versionAtLeast('11.6.0', '11.5.1'), true);

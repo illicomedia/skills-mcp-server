@@ -3,11 +3,13 @@
 
 /** Cutting a release: preflight, CI gate, local gates, version, changelog, commit, tag, push. */
 
+import { approve } from '../lib/approve.mjs';
 import { extractChangelogSection, stampChangelog, stampReleaseDate } from './changelog.mjs';
 import { ciProblem, githubRepoSlug } from './checks.mjs';
 import { smoke } from './ci.mjs';
+import { git, RELEASE_BRANCH } from './context.mjs';
 import { LISTING, listingAtVersion, listingReady, readListing } from './listing.mjs';
-import { approve, git, RELEASE_BRANCH, registryState } from './shared.mjs';
+import { registryState } from './registry.mjs';
 import { bumpVersion, tagForVersion } from './versions.mjs';
 
 /** Why GitHub CI does not allow releasing this commit, or null when every check is green. */

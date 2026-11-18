@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { parseReleaseArgs } from '../../scripts/release/args.mjs';
-import { unreleasedSummary } from '../../scripts/release/changelog.mjs';
-import type { ReleaseContext } from '../../scripts/release/shared.mjs';
-import { status } from '../../scripts/release/status.mjs';
+import { parseReleaseArgs } from '../../../scripts/release/args.mjs';
+import { unreleasedSummary } from '../../../scripts/release/changelog.mjs';
+import type { ReleaseContext } from '../../../scripts/release/context.mjs';
+import { status } from '../../../scripts/release/status.mjs';
 
-describe('release › release-status', () => {
+describe('scripts › release › status', () => {
   const PKG = { name: '@illicomedia/skills-mcp-server', version: '3.2.0' };
   const READ_ONLY =
     /^(?:git (?:rev-parse|status --porcelain|tag --list|rev-list --count|log)(?: |$)|npm view )/u;

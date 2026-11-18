@@ -40,7 +40,7 @@ function declarationPairs(): [string, string][] {
     });
 }
 
-describe('release › declarations', () => {
+describe('scripts › declarations', () => {
   test('every script module with a .d.mts declares each of its runtime exports', () => {
     const pairs = declarationPairs();
     assert.ok(pairs.length > 5, 'the scripts have declaration files');
