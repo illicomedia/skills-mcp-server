@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import type { runComplianceAudit } from '../../dist/audit/index.js';
+import { after } from 'node:test';
+import { runComplianceAudit } from '../../dist/audit/index.js';
 import { LANGUAGE_RULES } from '../../dist/audit/languages/index.js';
 
 type AuditReport = ReturnType<typeof runComplianceAudit>;
@@ -49,4 +51,31 @@ export function expectCheck(
     assert.equal(check.severity, expected.severity, label);
   }
   return check;
+}
+
+/**
+ * A suite's throwaway projects: a temporary root, removed after the suite, and `project(...names)`,
+ * which makes one project in it (see makeProject).
+ */
+export function suiteProjects(prefix: string): {
+  root: string;
+  project: (...names: string[]) => string;
+} {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return { root, project: (...names) => makeProject(root, names) };
+}
+
+/** Audits, with confirmation, a throwaway project holding `files` (path to content). */
+export function auditOf(files: Record<string, string>): ReturnType<typeof runComplianceAudit> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-audit-'));
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), content);
+    }
+    return runComplianceAudit(dir, { confirm: true });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }

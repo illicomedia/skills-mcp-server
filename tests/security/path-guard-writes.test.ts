@@ -9,8 +9,11 @@ import {
   removeInside,
   renameInside,
   unlinkInside,
+  validateSafeProjectPath,
+  validateSafeWriteTarget,
   writeTextInside,
 } from '../../dist/security/path-guard.js';
+import { suiteProjects } from '../helpers/audit-fixture.ts';
 
 describe('security › path-guard-writes', () => {
   /** The guarded write helpers: the only way the server changes files (decision D17). */
@@ -97,5 +100,24 @@ describe('security › path-guard-writes', () => {
       assert.strictEqual(fs.existsSync(link), false);
       assert.strictEqual(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8'), 'keep me');
     });
+  });
+
+  const { project } = suiteProjects('fqa-guard-input-');
+
+  test('security guard: bad input, files, and symlinks that leave the project', () => {
+    assert.throws(() => validateSafeProjectPath('', 'op'), /non-empty string/u);
+    assert.throws(() => validateSafeProjectPath(7 as never, 'op'), /non-empty string/u);
+    const file = path.join(project('file.txt'), 'file.txt');
+    assert.throws(() => validateSafeProjectPath(file, 'op'), /not a directory/u);
+
+    const dir = project('real/');
+    fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'inside'));
+    fs.symlinkSync(project(), path.join(dir, 'outside'));
+    validateSafeWriteTarget(dir, path.join(dir, 'inside', 'x'));
+    assert.throws(
+      () => validateSafeWriteTarget(dir, path.join(dir, 'outside', 'x')),
+      /Security restriction/u,
+    );
+    validateSafeWriteTarget(path.parse(dir).root, dir);
   });
 });

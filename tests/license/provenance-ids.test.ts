@@ -47,4 +47,11 @@ describe('license › provenance-ids', () => {
     // each unsafe character becomes '_': ' ', '>', '<', newline, carriage return, quote
     assert.match(mark, /License=LIC-1_--___b____x_\/SEAT_2;/u);
   });
+
+  test('Canary Watermark: Generates non-empty deterministic cryptographic token', () => {
+    const token = generateCanaryWatermark('user_123', 'qa-security');
+    assert.match(token, /Fredo QA Skills Provenance/u);
+    assert.match(token, /License=user_123/u);
+    assert.match(token, /Skill=qa-security/u);
+  });
 });

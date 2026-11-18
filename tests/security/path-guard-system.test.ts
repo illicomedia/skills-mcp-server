@@ -4,7 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { after, describe, test } from 'node:test';
-import { validateSafeProjectPath } from '../../dist/security/path-guard.js';
+import {
+  validateSafeProjectPath,
+  validateSafeWriteTarget,
+} from '../../dist/security/path-guard.js';
 import { isBlockedSystemPath } from '../../dist/security/system-paths.js';
 
 describe('security › path-guard-system', () => {
@@ -179,5 +182,64 @@ describe('security › path-guard-system', () => {
 
   test('validateSafeProjectPath: the error names the operation', { skip: !posix }, () => {
     assert.throws(() => validateSafeProjectPath('/etc/default', 'quick_check'), /\[quick_check\]/u);
+  });
+
+  test('Security Guard: validateSafeProjectPath blocks root and sensitive system directories', () => {
+    assert.throws(
+      () => validateSafeProjectPath('/', 'test_root'),
+      /cannot target system directory/u,
+    );
+
+    assert.throws(
+      () => validateSafeProjectPath('/etc', 'test_etc'),
+      /cannot target system directory/u,
+    );
+
+    // Symlink targeting system directory is rejected
+    const tmpProj = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-sym-'));
+    const symlinkToEtc = path.join(tmpProj, 'link_etc');
+    try {
+      fs.symlinkSync('/etc', symlinkToEtc);
+      assert.throws(
+        () => validateSafeProjectPath(symlinkToEtc, 'test_symlink_etc'),
+        /cannot target system directory/u,
+      );
+    } finally {
+      fs.rmSync(tmpProj, { recursive: true, force: true });
+    }
+
+    // A home of our own, so the credential-store refusal is tested on every machine (CI runners
+    // have no ~/.ssh). os.homedir() reads HOME (USERPROFILE on Windows) at each call.
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-home-'));
+    const sshDir = path.join(fakeHome, '.ssh');
+    fs.mkdirSync(path.join(sshDir, 'keys'), { recursive: true });
+    const symlinkToSsh = path.join(fakeHome, 'link_ssh');
+    fs.symlinkSync(sshDir, symlinkToSsh);
+    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+    process.env.HOME = fakeHome;
+    process.env.USERPROFILE = fakeHome;
+    try {
+      for (const target of [sshDir, path.join(sshDir, 'keys'), symlinkToSsh]) {
+        assert.throws(
+          () => validateSafeProjectPath(target, 'test_ssh'),
+          /cannot target credential directory/u,
+        );
+      }
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+      }
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+
+    // Path escaping in write target
+    assert.throws(
+      () => validateSafeWriteTarget('/tmp/project', '/tmp/other/secret'),
+      /escapes project root/u,
+    );
   });
 });

@@ -10,7 +10,7 @@ import { SERVER_VERSION } from '../../dist/version.js';
 import { distFile } from '../helpers/paths.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
-describe('e2e › e2e-website', () => {
+describe('e2e › website', () => {
   interface JsonRpcMessage {
     jsonrpc: string;
     id?: number | string | null;

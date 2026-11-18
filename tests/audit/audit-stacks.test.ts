@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test, { describe } from 'node:test';
+import { runComplianceAudit } from '../../dist/audit/index.js';
+import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
+
+describe('audit › audit-stacks', () => {
+  test('Audit: pure Rust CLI project (e.g. mdbro) passes without Node.js artifacts', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      'Cargo.toml': '[package]\nname = "mdbro"\nversion = "0.1.0"\n',
+      '.gitignore': 'target/\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+    const qaCheck = report.results.find((r) => r.category === 'quality');
+    assert.equal(qaCheck?.passed, true);
+    assert.match(qaCheck?.details || '', /Rust/iu);
+  });
+
+  test('Audit: pure Go project passes without package.json or security.txt', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      'go.mod': 'module example.com/service\n',
+      '.gitignore': 'bin/\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+  });
+
+  test('Audit: Node CLI/MCP with dist/ and SECURITY.md does not require security.txt', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      LICENSE: 'MIT\n',
+      'package.json': JSON.stringify({
+        name: 'example-mcp',
+        scripts: { 'qa:starter': 'true', 'type-check': 'true', test: 'true' },
+      }),
+      'pnpm-lock.yaml': 'lockfileVersion: "9.0"',
+      'dist/index.js': 'export {};\n',
+      '.gitignore': '.env\n*.pem\n*.key\n',
+      '.github/workflows/ci.yml': 'name: CI\n',
+    });
+    const secCheck = expectCheck(report, 'SECURITY.md present', { passed: true });
+    assert.match(secCheck?.details || '', /security\.txt not required/iu);
+    assert.ok(
+      !report.recommendations.some((rec) => rec.includes('security.txt')),
+      'must not recommend security.txt for non-web Node packages',
+    );
+  });
+
+  test('Audit: Java project passes with Maven/Gradle quality gates and type safety', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      LICENSE: 'Apache 2.0\n',
+      // biome-ignore lint/security/noSecrets: a minimal Maven project file, not a secret.
+      'pom.xml': '<project><modelVersion>4.0.0</modelVersion></project>\n',
+      '.gitignore': 'target/\n',
+      '.github/workflows/ci.yml': 'name: Java CI\n',
+      'src/test/java/AppTest.java': 'class AppTest {}\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+    const qaCheck = report.results.find((r) => r.name.includes('java quality gates'));
+    assert.equal(qaCheck?.passed, true);
+    const typeCheck = report.results.find((r) => r.name.includes('javac'));
+    assert.equal(typeCheck?.passed, true);
+  });
+
+  test('Audit: C/C++ project passes with CMake/Makefile quality gates and type safety', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      LICENSE: 'MIT\n',
+      // biome-ignore lint/security/noSecrets: a minimal CMake file, not a secret.
+      'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.20)\nproject(my_engine)\n',
+      Makefile: 'all:\n\tcc main.c\ntest:\n\tctest\n',
+      '.gitignore': 'build/\n',
+      '.github/workflows/ci.yml': 'name: C++ CI\n',
+      'tests/test_main.c': 'int main() { return 0; }\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+    const qaCheck = report.results.find((r) => r.name.includes('c-cpp quality gates'));
+    assert.equal(qaCheck?.passed, true);
+  });
+
+  test('Audit: PHP project passes with Composer and PHPUnit/PHPStan gates', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      LICENSE: 'MIT\n',
+      'composer.json': JSON.stringify({ name: 'acme/service', require: {} }),
+      'composer.lock': JSON.stringify({}),
+      'phpstan.neon': 'parameters:\n  level: max\n',
+      'phpunit.xml': '<phpunit></phpunit>\n',
+      '.gitignore': 'vendor/\n',
+      '.github/workflows/ci.yml': 'name: PHP CI\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+    const qaCheck = report.results.find((r) => r.name.includes('php quality gates'));
+    assert.equal(qaCheck?.passed, true);
+    const typeCheck = report.results.find((r) => r.name.includes('PHPStan'));
+    assert.equal(typeCheck?.passed, true);
+  });
+
+  test('Audit: Shell project passes without Node/Rust artifacts', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA Policy\n',
+      'SECURITY.md': '# Vulnerability Disclosure\n',
+      LICENSE: 'MIT\n',
+      'scripts/deploy.sh': '#!/usr/bin/env bash\necho deploy\n',
+      'scripts/qa.sh': '#!/usr/bin/env bash\necho qa\n',
+      Makefile: 'test:\n\tbats tests/\n',
+      '.gitignore': '.env\n',
+      // biome-ignore lint/security/noSecrets: a shellcheck setting, not a secret.
+      '.shellcheckrc': 'disable=SC2086\n',
+      '.github/workflows/ci.yml': 'name: Shell CI\n',
+    });
+    const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
+    assert.equal(blockers.length, 0);
+    const qaCheck = report.results.find((r) => r.name.includes('shell quality gates'));
+    assert.equal(qaCheck?.passed, true);
+  });
+
+  test('Audit Robustness: polyglot project credits secondary stack test suite', () => {
+    const report = auditOf({
+      'AGENTS.md': '',
+      'package.json': JSON.stringify({ name: 'frontend-and-backend', scripts: {} }),
+      'Cargo.toml': '[package]\nname = "backend"\n',
+    });
+    const testCheck = expectCheck(report, 'automated test suite declared', { passed: true });
+    assert.match(testCheck?.details || '', /Rust test framework/iu);
+  });
+
+  test('Audit: malformed package.json triggers catch block', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-malformed-pkg-'));
+    try {
+      fs.writeFileSync(path.join(tmp, 'package.json'), '{ broken JSON');
+      const report = runComplianceAudit(tmp, { confirm: true });
+      const qaCheck = report.results.find((r) => r.name.includes('qa:starter'));
+      assert.strictEqual(qaCheck?.passed, false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

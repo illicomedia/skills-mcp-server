@@ -125,4 +125,32 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     await assert.rejects(expectServerRefusal(hangs, 200), /did not exit within 200 ms/u);
     await assert.rejects(expectServerRefusal('/nonexistent/fqa-server'), /ENOENT/u);
   });
+
+  test('smoke test: ignores log lines, refuses a missing tool list, reports a binary that cannot start', async () => {
+    const noise = fakeServer(`
+import readline from 'node:readline';
+console.log('starting up');
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id } = JSON.parse(line);
+  console.log(JSON.stringify({ id, result: id === 1 ? { protocolVersion: '2024-11-05', serverInfo: { version: '9.9.9' } } : {} }));
+});`);
+    await assert.rejects(smokeTestServer(noise, '9.9.9'), /no tools/u);
+    await assert.rejects(
+      smokeTestServer(path.join(path.dirname(noise), 'absent-binary'), '9.9.9'),
+      /ENOENT/u,
+    );
+
+    const hangsUp = fakeServer(`
+import readline from 'node:readline';
+readline.createInterface({ input: process.stdin }).once('line', () => {
+  console.log(JSON.stringify({ id: 1, result: { protocolVersion: '2024-11-05', serverInfo: { version: '9.9.9' } } }));
+  process.stdin.destroy();
+  setTimeout(() => process.exit(0), 600);
+});`);
+    await assert.rejects(smokeTestServer(hangsUp, '9.9.9', 2000), /EPIPE|exited early|no answer/u);
+
+    const closed = path.join(path.dirname(noise), 'server.sh');
+    fs.writeFileSync(closed, '#!/bin/sh\nexec 0<&-\nsleep 0.3\n', { mode: 0o755 });
+    await assert.rejects(smokeTestServer(closed, '9.9.9', 2000), /EPIPE|exited early|no answer/u);
+  });
 });

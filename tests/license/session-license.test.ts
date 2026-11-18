@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
+import type { JsonRpcRequest } from '../../dist/types.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
@@ -154,5 +155,37 @@ describe('license › session-license', () => {
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /license_key is empty/u);
     assert.equal(sessionStatus(server).status, 'ACTIVE');
+  });
+
+  test('MCP Server: set_license_key dynamically unlocks session', () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // start free
+    const req1: JsonRpcRequest = {
+      jsonrpc: '2.0',
+      id: 11,
+      method: 'tools/call',
+      params: {
+        name: 'set_license_key',
+        arguments: {
+          license_key: signedLicense({ tier: 'enterprise', licensee: 'megaenterprise' }),
+        },
+      },
+    };
+    const res1 = server.handleRequest(req1);
+    const text1 = (res1.result as { content: Array<{ text: string }> }).content[0].text;
+    const result1 = JSON.parse(text1);
+    assert.strictEqual(result1.status, 'AUTHENTICATED');
+    assert.strictEqual(result1.tier, 'ENTERPRISE');
+    assert.strictEqual(result1.customer, 'megaenterprise');
+
+    // Verify list_skills now returns enterprise tier
+    const req2: JsonRpcRequest = {
+      jsonrpc: '2.0',
+      id: 12,
+      method: 'tools/call',
+      params: { name: 'list_skills', arguments: {} },
+    };
+    const res2 = server.handleRequest(req2);
+    const text2 = (res2.result as { content: Array<{ text: string }> }).content[0].text;
+    assert.match(text2, /25 accessible under ENTERPRISE plan/u);
   });
 });

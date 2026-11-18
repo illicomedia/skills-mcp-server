@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
+import type { JsonRpcRequest } from '../../dist/types.js';
+import { SERVER_VERSION } from '../../dist/version.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
 
@@ -38,5 +40,27 @@ describe('server › get-version', () => {
     ] as const) {
       assert.equal(typeof data[key], type, key);
     }
+  });
+
+  test('MCP Server: get_version returns package version and protocol metadata', () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
+    const req: JsonRpcRequest = {
+      jsonrpc: '2.0',
+      id: 100,
+      method: 'tools/call',
+      params: {
+        name: 'get_version',
+        arguments: {},
+      },
+    };
+    const res = server.handleRequest(req);
+    assert.strictEqual(res.error, undefined);
+    const [{ text }] = (res.result as { content: Array<{ text: string }> }).content;
+    const parsed = JSON.parse(text);
+    assert.strictEqual(parsed.version, SERVER_VERSION);
+    assert.strictEqual(parsed.package, '@illicomedia/skills-mcp-server');
+    assert.strictEqual(parsed.protocolVersion, '2024-11-05');
+    assert.strictEqual(parsed.skillsCount, 25);
+    assert.strictEqual(parsed.licenseTier, 'FREE');
   });
 });

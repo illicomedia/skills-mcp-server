@@ -141,4 +141,13 @@ describe('audit › audit-rules', () => {
     const withFolder = runComplianceAudit(folder, { confirm: true });
     assert.ok(withFolder.totalChecks > 0);
   });
+
+  test('context and rules: shell at the root, YAML workflows, default tests, no package.json', () => {
+    assert.equal(createAuditContext(project('run.sh')).stack.isBash, true);
+    assert.ok(
+      runComplianceAudit(project('.github/workflows/ci.yaml'), { confirm: true }).totalChecks > 0,
+    );
+    assert.equal(rule('default').getTestSuite(createAuditContext(project('tests/'))).passed, true);
+    assert.equal(rule('node').getQaScript(createAuditContext(project())).passed, false);
+  });
 });
