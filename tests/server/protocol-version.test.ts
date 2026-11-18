@@ -8,6 +8,7 @@ import {
 } from '../../dist/server/protocol.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { sortedText } from '../helpers/sort.ts';
 
 describe('server › protocol-version', () => {
   const server = () => new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
@@ -24,7 +25,7 @@ describe('server › protocol-version', () => {
   test('protocol: the latest supported version is one of the supported versions, newest first', () => {
     assert.ok(SUPPORTED_PROTOCOL_VERSIONS.length > 0);
     assert.equal(LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS[0]);
-    assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS].sort().reverse(), [
+    assert.deepEqual(sortedText(SUPPORTED_PROTOCOL_VERSIONS).reverse(), [
       ...SUPPORTED_PROTOCOL_VERSIONS,
     ]);
     for (const version of SUPPORTED_PROTOCOL_VERSIONS) {
@@ -69,7 +70,7 @@ describe('server › protocol-version', () => {
       assert.equal(
         negotiateProtocolVersion(requested),
         LATEST_PROTOCOL_VERSION,
-        `${typeof requested}: ${JSON.stringify(requested)?.slice(0, 40)}`,
+        `${typeof requested}: ${String(JSON.stringify(requested)).slice(0, 40)}`,
       );
     }
   });

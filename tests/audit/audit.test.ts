@@ -284,6 +284,7 @@ describe('audit › audit', () => {
     const report = auditOf({
       'AGENTS.md': '# QA\n',
       '.gitignore': '.env\n',
+      // biome-ignore lint/security/noSecrets: a truncated fake key: the audit must flag the file, it is not a real key.
       'server.key': '-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASC\n',
     });
     const keyCheck = expectCheck(report, 'private key and secret hygiene in .gitignore', {
@@ -298,6 +299,7 @@ describe('audit › audit', () => {
       'AGENTS.md': '# QA Policy\n',
       'SECURITY.md': '# Vulnerability Disclosure\n',
       LICENSE: 'Apache 2.0\n',
+      // biome-ignore lint/security/noSecrets: a minimal Maven project file, not a secret.
       'pom.xml': '<project><modelVersion>4.0.0</modelVersion></project>\n',
       '.gitignore': 'target/\n',
       '.github/workflows/ci.yml': 'name: Java CI\n',
@@ -316,6 +318,7 @@ describe('audit › audit', () => {
       'AGENTS.md': '# QA Policy\n',
       'SECURITY.md': '# Vulnerability Disclosure\n',
       LICENSE: 'MIT\n',
+      // biome-ignore lint/security/noSecrets: a minimal CMake file, not a secret.
       'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.20)\nproject(my_engine)\n',
       Makefile: 'all:\n\tcc main.c\ntest:\n\tctest\n',
       '.gitignore': 'build/\n',
@@ -357,6 +360,7 @@ describe('audit › audit', () => {
       'scripts/qa.sh': '#!/usr/bin/env bash\necho qa\n',
       Makefile: 'test:\n\tbats tests/\n',
       '.gitignore': '.env\n',
+      // biome-ignore lint/security/noSecrets: a shellcheck setting, not a secret.
       '.shellcheckrc': 'disable=SC2086\n',
       '.github/workflows/ci.yml': 'name: Shell CI\n',
     });

@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { runComplianceAudit } from '../../dist/audit/index.js';
 import { LANGUAGE_RULES } from '../../dist/audit/languages/index.js';
 
+type AuditReport = ReturnType<typeof runComplianceAudit>;
+
 /**
  * A throwaway project under `root`: names ending in / are directories, other names are files
  * with the content `contentOf(name)` (empty by default).
@@ -32,8 +34,6 @@ export function rule(id: string) {
   assert.ok(found, id);
   return found;
 }
-
-type AuditReport = ReturnType<typeof runComplianceAudit>;
 
 /** Finds an audit check by name and asserts its outcome; returns it for further assertions. */
 export function expectCheck(

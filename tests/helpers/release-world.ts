@@ -152,7 +152,7 @@ export function fakeWorld(overrides: Partial<World> = {}) {
 
   let stagePolls = 0;
   const npmStage = (args: string[]): string => {
-    const stage = world.stage;
+    const { stage } = world;
     if (args[1] === 'approve') {
       if (world.approvedPublic && stage) {
         world.versions.push(stage.version);

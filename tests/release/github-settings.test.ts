@@ -53,7 +53,7 @@ describe('release › github-settings', () => {
       workflow: { default_workflow_permissions: 'write', can_approve_pull_request_reviews: true },
       fork: 'first_time_contributors',
       pvr: false,
-      alerts: false,
+      alerts: false as boolean,
       fixes: null as null | boolean,
       analysis: {
         secret_scanning: { status: 'disabled' },
@@ -85,7 +85,8 @@ describe('release › github-settings', () => {
       [`GET ${REPO}/rulesets/(\\d+)`]: (_body, [id]) =>
         gh.rulesets.find((r) => r.id === Number(id)),
       [`POST ${REPO}/rulesets`]: (body) => {
-        gh.rulesets.push({ ...(body as unknown as Ruleset), id: gh.nextId++ });
+        gh.rulesets.push({ ...(body as unknown as Ruleset), id: gh.nextId });
+        gh.nextId += 1;
         return {};
       },
       [`PUT ${REPO}/rulesets/(\\d+)`]: (body, [id]) => {
@@ -149,7 +150,7 @@ describe('release › github-settings', () => {
       },
       [`GET ${REPO}/topics`]: () => ({ names: gh.topics }),
       [`PUT ${REPO}/topics`]: (body) => {
-        gh.topics = [...((body.names as string[]) ?? [])];
+        gh.topics = [...(body.names as string[])];
         return { names: gh.topics };
       },
       [`GET ${REPO}/keys`]: () => gh.keys,
@@ -266,11 +267,14 @@ describe('release › github-settings', () => {
     assert.strictEqual(await applySettings(ctx, DECLARED), true);
     assert.deepStrictEqual(questions, ['Apply 15 change(s) to GitHub?']);
     const order = writes();
-    const before = (a: string, b: string) =>
+    const appliedBefore = (a: string, b: string) =>
       assert.ok(order.indexOf(a) < order.indexOf(b), `${a} < ${b}`);
-    before(`PUT ${REPO}/actions/permissions`, `PUT ${REPO}/actions/permissions/selected-actions`);
-    before(`PUT ${REPO}/vulnerability-alerts`, `PUT ${REPO}/automated-security-fixes`);
-    before(`PUT ${ENV}`, `POST ${ENV}/deployment-branch-policies`);
+    appliedBefore(
+      `PUT ${REPO}/actions/permissions`,
+      `PUT ${REPO}/actions/permissions/selected-actions`,
+    );
+    appliedBefore(`PUT ${REPO}/vulnerability-alerts`, `PUT ${REPO}/automated-security-fixes`);
+    appliedBefore(`PUT ${ENV}`, `POST ${ENV}/deployment-branch-policies`);
     assert.deepStrictEqual(
       gh.rulesets.map((r) => [r.name, r.bypass_actors?.length]),
       [
@@ -407,13 +411,11 @@ describe('release › github-settings', () => {
     );
     const dir = path.join(ROOT, '.github', 'workflows');
     for (const file of fs.readdirSync(dir)) {
-      for (const [, ref] of fs
-        .readFileSync(path.join(dir, file), 'utf8')
-        .matchAll(/uses:\s*(?<ref>[^@\s]+)@/gu)) {
-        if (ref.startsWith('./')) {
-          continue;
-        }
-        const owner = ref.split('/')[0];
+      const uses = [
+        ...fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/uses:\s*(?<ref>[^@\s]+)@/gu),
+      ];
+      for (const [, ref] of uses.filter(([, used]) => !used.startsWith('./'))) {
+        const [owner] = ref.split('/');
         const githubOwned =
           DECLARED.actions.githubOwnedAllowed && ['actions', 'github'].includes(owner);
         const action = ref.split('/').slice(0, 2).join('/');
@@ -534,6 +536,7 @@ describe('release › github-settings', () => {
     ]);
     const colored = formatPlan(plan, { color: true });
     assert.ok(colored[1].includes('\x1b[31mno') && colored[1].includes('\x1b[32myes'));
+    // biome-ignore lint/security/noSecrets: an ANSI colour code before a table cell, not a secret.
     assert.ok(colored[2].startsWith('\x1b[33mrulesets'));
     assert.ok(colored[0].startsWith('\x1b[1mPATH'));
   });

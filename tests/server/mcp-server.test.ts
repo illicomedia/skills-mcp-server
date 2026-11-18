@@ -45,7 +45,7 @@ describe('server › mcp-server', () => {
       params: {},
     };
     const res = server.handleRequest(req);
-    const tools = (res.result as { tools: Array<{ name: string }> }).tools;
+    const { tools } = res.result as { tools: Array<{ name: string }> };
     assert.strictEqual(tools.length, 9);
     const names = tools.map((t) => t.name);
     assert.ok(names.includes('list_skills'));
@@ -167,7 +167,7 @@ describe('server › mcp-server', () => {
     try {
       process.chdir(tmpDir);
       const res = server.handleRequest(req);
-      const text = (res.result as { content: Array<{ text: string }> }).content[0].text;
+      const [{ text }] = (res.result as { content: Array<{ text: string }> }).content;
       assert.match(text, /Fredo QA Skills Provenance/u);
       assert.match(text, /qa-security/u);
     } finally {
@@ -483,7 +483,7 @@ describe('server › mcp-server', () => {
     };
     const res = server.handleRequest(req);
     assert.strictEqual(res.error, undefined);
-    const text = (res.result as { content: Array<{ text: string }> }).content[0].text;
+    const [{ text }] = (res.result as { content: Array<{ text: string }> }).content;
     const parsed = JSON.parse(text);
     assert.strictEqual(parsed.version, SERVER_VERSION);
     assert.strictEqual(parsed.package, '@illicomedia/skills-mcp-server');

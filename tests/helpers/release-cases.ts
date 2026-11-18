@@ -1,6 +1,16 @@
 import type { Pkg } from '../../scripts/release/shared.mjs';
 import { fakeWorld, NAME, PKG, type World } from './release-world.ts';
 
+function listingFor(version: string): string {
+  return JSON.stringify({
+    $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+    name: 'io.github.illicomedia/skills-mcp-server',
+    description: 'QA skills for AI coding agents.',
+    version,
+    packages: [{ registryType: 'npm', identifier: NAME, version, transport: { type: 'stdio' } }],
+  });
+}
+
 /** Small shared cases of the release-step tests: staged entries, CI runs, the MCP Registry listing. */
 export const has = (calls: string[], prefix: string) =>
   calls.some((call) => call.startsWith(prefix));
@@ -20,16 +30,6 @@ export const STAGED = {
 };
 
 export const LISTED_PKG: Pkg = { ...PKG, mcpName: 'io.github.illicomedia/skills-mcp-server' };
-
-function listingFor(version: string): string {
-  return JSON.stringify({
-    $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
-    name: 'io.github.illicomedia/skills-mcp-server',
-    description: 'QA skills for AI coding agents.',
-    version,
-    packages: [{ registryType: 'npm', identifier: NAME, version, transport: { type: 'stdio' } }],
-  });
-}
 
 export function withListing(version: string, overrides: Partial<World> = {}) {
   const world = fakeWorld(overrides);

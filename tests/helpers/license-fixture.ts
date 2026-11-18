@@ -6,9 +6,9 @@ import {
   type LicenseOptions,
 } from '../../dist/license/license.js';
 
-export const TEST_KEY_ID = 'test-key-1';
-
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+
+export const TEST_KEY_ID = 'test-key-1';
 
 export const TEST_LICENSE_OPTIONS: LicenseOptions = {
   trustedKeys: {

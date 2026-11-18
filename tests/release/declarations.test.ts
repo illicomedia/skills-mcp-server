@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { REPO_ROOT } from '../helpers/paths.ts';
+import { sortedText } from '../helpers/sort.ts';
 
 // The scripts are JavaScript with a hand-written .d.mts beside each module the tests import: a
 // runtime export missing from it is an export the type check knows nothing about (B12).
@@ -25,7 +26,7 @@ function runtimeExports(source: string): string[] {
       ),
     );
   }
-  return names.filter(Boolean).sort();
+  return sortedText(names.filter(Boolean));
 }
 
 /** Every .d.mts under scripts/, recursively, with the module it declares. */

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { parse } from 'yaml';
+import { sortedText } from '../helpers/sort.ts';
 
 describe('release › workflows', () => {
   /**
@@ -74,10 +75,8 @@ describe('release › workflows', () => {
 
   test('D9: every third-party action is pinned to a full commit SHA, with its version noted', () => {
     for (const file of WORKFLOW_FILES) {
-      for (const [, ref, rest] of read(file).matchAll(/uses:\s*(?<ref>\S+)(?<rest>.*)$/gmu)) {
-        if (ref.startsWith('./')) {
-          continue;
-        }
+      const uses = [...read(file).matchAll(/uses:\s*(?<ref>\S+)(?<rest>.*)$/gmu)];
+      for (const [, ref, rest] of uses.filter(([, used]) => !used.startsWith('./'))) {
         assert.match(ref, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/u, `${file}: ${ref}`);
         assert.match(rest, /#\s*v\d+\.\d+\.\d+/u, `${file}: ${ref} needs a "# vX.Y.Z" comment`);
       }
@@ -112,7 +111,7 @@ describe('release › workflows', () => {
 
   test('D11: least privilege: read-only defaults, write only where a job needs it', () => {
     assert.deepStrictEqual(ci.permissions, { contents: 'read' });
-    for (const [file, wf] of workflows.filter(([file]) => file !== FILES.ci)) {
+    for (const [file, wf] of workflows.filter(([name]) => name !== FILES.ci)) {
       assert.deepStrictEqual(wf.permissions, {}, `${file}: no workflow-level permissions`);
     }
     assert.deepStrictEqual(
@@ -193,7 +192,7 @@ describe('release › workflows', () => {
         `${file}:${job} must not publish directly`,
       );
     }
-    const jobs = release.jobs;
+    const { jobs } = release;
     assert.strictEqual(jobs.ci.uses, './.github/workflows/ci.yml');
     assert.ok('workflow_call' in ci.on, 'ci.yml must be callable by release.yml');
     assert.ok(needs(jobs.build).includes('ci') && needs(jobs.build).includes('tag'));
@@ -234,7 +233,7 @@ describe('release › workflows', () => {
 
   test('D16: every platform is required, and every job has a time limit', () => {
     const include = ci.jobs.runtime.strategy?.matrix?.include as Array<{ os: string }>;
-    assert.deepStrictEqual(include.map((entry) => entry.os).sort(), [
+    assert.deepStrictEqual(sortedText(include.map((entry) => entry.os)), [
       'macos-latest',
       'windows-latest',
     ]);
@@ -292,7 +291,7 @@ describe('release › workflows', () => {
       match,
       `CHANGELOG.md must contain a section for version ${version} with its release date`,
     );
-    const changelogDate = match[1];
+    const [, changelogDate] = match;
     const { SERVER_RELEASE_DATE } = await import('../../dist/license/keys.js');
     assert.strictEqual(
       SERVER_RELEASE_DATE,

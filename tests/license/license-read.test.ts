@@ -22,7 +22,7 @@ describe('license › license-read', () => {
       const config = path.join(home, '.config', 'fredo-qa');
       fs.mkdirSync(config, { recursive: true });
       fs.symlinkSync(path.resolve(file), path.join(config, 'license.json'));
-      message = validateLicense(undefined, { ...TEST_LICENSE_OPTIONS, homeDir: home }).message;
+      ({ message } = validateLicense(undefined, { ...TEST_LICENSE_OPTIONS, homeDir: home }));
     });
     return message;
   }

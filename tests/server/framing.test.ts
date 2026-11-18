@@ -99,6 +99,7 @@ describe('server › framing', () => {
     const block = Buffer.alloc(1024 * 1024, 0x61);
     for (let i = 0; i < 64; i += 1) {
       if (!child.stdin.write(block)) {
+        // biome-ignore lint/performance/noAwaitInLoops: backpressure: the next block waits until the pipe drains.
         await new Promise((resolve) => child.stdin.once('drain', resolve));
       }
     }
@@ -213,9 +214,11 @@ describe('server › framing', () => {
   test('LineFramer: any chunking of the same bytes gives the same lines (seeded fuzz)', () => {
     let seed = 12_345;
     const next = (n: number): number => {
+      // biome-ignore lint/suspicious/noBitwiseOperators: a 31-bit linear congruential generator keeps its state with a mask.
       seed = (seed * 1_103_515_245 + 12_345) & 0x7f_ff_ff_ff;
       return seed % n;
     };
+    // biome-ignore lint/security/noSecrets: the characters a framing test mixes (multi-byte, quotes, CR), not a secret.
     const alphabet = Buffer.from('ab\n€{}"\r');
     const stream = Buffer.from(Array.from({ length: 4000 }, () => alphabet[next(alphabet.length)]));
     const whole = collect(20);

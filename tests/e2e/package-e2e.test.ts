@@ -7,6 +7,7 @@ import path from 'node:path';
 import process from 'node:process';
 import test, { describe } from 'node:test';
 import { smokeTestServer } from '../../scripts/release/smoke-client.mjs';
+import { sortedText } from '../helpers/sort.ts';
 
 describe('e2e › package-e2e', () => {
   /**
@@ -36,8 +37,8 @@ describe('e2e › package-e2e', () => {
   test('Package: ships the build, the docs and the license, and nothing else', () => {
     const tops = new Set(packed.files.map((file) => file.split('/')[0]));
     assert.deepStrictEqual(
-      [...tops].sort(),
-      ['CHANGELOG.md', 'LICENSE', 'README.md', 'dist', 'package.json'].sort(),
+      sortedText(tops),
+      sortedText(['CHANGELOG.md', 'LICENSE', 'README.md', 'dist', 'package.json']),
     );
     assert.ok(packed.files.includes('dist/index.js'));
     assert.ok(packed.files.includes('dist/index.d.ts'));

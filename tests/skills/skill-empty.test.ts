@@ -35,6 +35,7 @@ describe('skills › skill-empty', () => {
     tabs: '\t\t\n',
     'byte order mark only': '\uFEFF',
     'byte order mark and blank': '\uFEFF \n',
+    // biome-ignore lint/security/noSecrets: whitespace-only test content, not a secret.
     'non-breaking spaces': '\u00A0\u00A0',
   };
 

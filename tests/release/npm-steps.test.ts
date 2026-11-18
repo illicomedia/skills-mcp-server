@@ -73,13 +73,14 @@ describe('release › npm-steps', () => {
       /tarball is not available/u,
     );
 
-    for (const run of ['unreachable', 'empty'] as const) {
-      const never = fakeWorld({ run });
-      await assert.rejects(
-        approveStaged(never.ctx, PKG, { version: '1.5.0' }),
-        /not staged within the hour/u,
-      );
-    }
+    await Promise.all(
+      (['unreachable', 'empty'] as const).map((run) =>
+        assert.rejects(
+          approveStaged(fakeWorld({ run }).ctx, PKG, { version: '1.5.0' }),
+          /not staged within the hour/u,
+        ),
+      ),
+    );
 
     const declined = fakeWorld({
       stage: STAGE_ENTRY,

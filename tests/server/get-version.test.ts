@@ -9,7 +9,7 @@ describe('server › get-version', () => {
     JSON.parse(callToolText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS), 'get_version'));
 
   test('get_version: gives the absolute URL of the website to go to in case of a problem', () => {
-    const helpUrl = info().helpUrl;
+    const { helpUrl } = info();
     assert.equal(helpUrl, 'https://www.illicomedia.com/qa-skills/');
     const url = new URL(String(helpUrl));
     assert.equal(url.protocol, 'https:');

@@ -27,7 +27,7 @@ describe('e2e › e2e-website', () => {
     private readonly child: ReturnType<typeof spawn>;
     private readonly pending = new Map<number, (res: JsonRpcMessage) => void>();
     private nextId = 1;
-    public stderrLogs = '';
+    stderrLogs = '';
 
     constructor(cliPath: string, cwd: string, env: NodeJS.ProcessEnv = {}) {
       this.child = spawn(process.execPath, [cliPath], {
@@ -61,8 +61,9 @@ describe('e2e › e2e-website', () => {
       });
     }
 
-    public sendRequest(method: string, params?: unknown): Promise<JsonRpcMessage> {
-      const id = this.nextId++;
+    sendRequest(method: string, params?: unknown): Promise<JsonRpcMessage> {
+      const id = this.nextId;
+      this.nextId += 1;
       const req = { jsonrpc: '2.0', id, method, params };
       return new Promise((resolve, reject) => {
         this.pending.set(id, resolve);
@@ -74,12 +75,12 @@ describe('e2e › e2e-website', () => {
       });
     }
 
-    public sendNotification(method: string, params?: unknown): void {
+    sendNotification(method: string, params?: unknown): void {
       const notif = { jsonrpc: '2.0', method, params };
       this.child.stdin?.write(`${JSON.stringify(notif)}\n`);
     }
 
-    public async close(): Promise<number | null> {
+    async close(): Promise<number | null> {
       return new Promise((resolve) => {
         this.child.on('close', (code) => resolve(code));
         this.child.stdin?.end();
@@ -117,7 +118,7 @@ describe('e2e › e2e-website', () => {
       // 2. Discover Tools (tools/list)
       const toolsRes = await client.sendRequest('tools/list', {});
       assert.strictEqual(toolsRes.error, undefined);
-      const tools = (toolsRes.result as { tools: Array<{ name: string }> }).tools;
+      const { tools } = toolsRes.result as { tools: Array<{ name: string }> };
       const toolNames = tools.map((t) => t.name);
       assert.ok(toolNames.includes('list_skills'));
       assert.ok(toolNames.includes('get_skill_rules'));

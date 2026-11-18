@@ -199,6 +199,39 @@
           }
         }
       }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "useMaxParams": "error"
+          },
+          "performance": {
+            "noAwaitInLoops": "error"
+          },
+          "security": {
+            "noSecrets": "error"
+          },
+          "style": {
+            "useExportsLast": "error",
+            "noContinue": "error",
+            "useDestructuring": "error",
+            "noIncrementDecrement": "error",
+            "useConsistentMemberAccessibility": "error",
+            "noParameterProperties": "error",
+            "noNestedTernary": "error",
+            "useErrorCause": "error"
+          },
+          "suspicious": {
+            "useArraySortCompare": "error",
+            "noShadow": "error",
+            "noDuplicateTestHooks": "error",
+            "noUnnecessaryConditions": "error",
+            "noBitwiseOperators": "error"
+          }
+        }
+      }
     }
   ]
 }

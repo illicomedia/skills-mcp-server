@@ -81,13 +81,16 @@ describe('audit › audit-gitignore-secrets', () => {
     ['id_rsa\n!id_*\n', true],
   ];
 
-  function differential(
-    label: string,
-    corpus: GitCase[],
-    files: Record<string, string>,
-    probe: string,
-    check: string,
-  ): void {
+  /** A differential run: a corpus of .gitignore contents, the files, the probed path, the check. */
+  interface Differential {
+    label: string;
+    corpus: GitCase[];
+    files: Record<string, string>;
+    probe: string;
+    check: string;
+  }
+
+  function differential({ label, corpus, files, probe, check }: Differential): void {
     const run = (content: string, ignoreCase: boolean) => {
       const dir = repo();
       writeFiles(dir, { ...files, '.gitignore': content });
@@ -102,15 +105,27 @@ describe('audit › audit-gitignore-secrets', () => {
     }
   }
 
-  differential('.env', ENV, { '.env': 'SECRET=1' }, '.env', ENV_CHECK);
-  differential(
-    'nested key',
-    NESTED_KEY,
-    { 'certs/server.key': 'k' },
-    'certs/server.key',
-    KEY_CHECK,
-  );
-  differential('root key', ROOT_KEY, { id_rsa: 'k' }, 'id_rsa', KEY_CHECK);
+  differential({
+    label: '.env',
+    corpus: ENV,
+    files: { '.env': 'SECRET=1' },
+    probe: '.env',
+    check: ENV_CHECK,
+  });
+  differential({
+    label: 'nested key',
+    corpus: NESTED_KEY,
+    files: { 'certs/server.key': 'k' },
+    probe: 'certs/server.key',
+    check: KEY_CHECK,
+  });
+  differential({
+    label: 'root key',
+    corpus: ROOT_KEY,
+    files: { id_rsa: 'k' },
+    probe: 'id_rsa',
+    check: KEY_CHECK,
+  });
 
   test('private keys: one committed key file fails the check even when another is ignored', {
     skip: !gitAvailable,

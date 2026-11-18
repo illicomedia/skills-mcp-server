@@ -5,6 +5,15 @@ import process from 'node:process';
 import { Readable, Writable } from 'node:stream';
 import type { FredoQaMcpServer } from '../../dist/server/server.js';
 
+/** Installs fake skills (`.agents/skills/<id>/SKILL.md`) into a project folder. */
+function addSkills(project: string, skills: Record<string, string>): void {
+  for (const [id, content] of Object.entries(skills)) {
+    const dir = path.join(project, '.agents', 'skills', id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), content);
+  }
+}
+
 /** Calls an MCP tool through the server's JSON-RPC handler and returns its text answer. */
 export function callToolText(
   server: FredoQaMcpServer,
@@ -27,15 +36,6 @@ export function withTempDir(prefix: string, run: (dir: string) => void): void {
     run(dir);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-/** Installs fake skills (`.agents/skills/<id>/SKILL.md`) into a project folder. */
-function addSkills(project: string, skills: Record<string, string>): void {
-  for (const [id, content] of Object.entries(skills)) {
-    const dir = path.join(project, '.agents', 'skills', id);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'SKILL.md'), content);
   }
 }
 

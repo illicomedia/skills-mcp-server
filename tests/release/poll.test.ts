@@ -6,7 +6,11 @@ import { poll } from '../../scripts/release/shared.mjs';
 // poll: the release steps' one way to wait on something outside (CI, the registry).
 function context() {
   const sleeps: number[] = [];
-  const ctx = { sleep: async (ms: number) => void sleeps.push(ms) } as unknown as ReleaseContext;
+  const ctx = {
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+    },
+  } as unknown as ReleaseContext;
   return { ctx, sleeps };
 }
 
@@ -28,7 +32,6 @@ describe('release › poll', () => {
     let calls = 0;
     const value = await poll(ctx, { attempts: 3, waitMs: 1 }, async () => {
       calls += 1;
-      return undefined;
     });
     assert.equal(value, undefined);
     assert.equal(calls, 3);

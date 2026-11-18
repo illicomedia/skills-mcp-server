@@ -49,7 +49,9 @@ describe('security › path-guard-system', () => {
       'C:\\',
       'c:/',
       'C:\\Windows',
+      // biome-ignore lint/security/noSecrets: a Windows system path, not a secret.
       'C:\\Windows\\System32',
+      // biome-ignore lint/security/noSecrets: a Windows system path, not a secret.
       'c:\\windows\\system32\\config',
       'D:\\Windows',
       'C:\\Program Files',

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
+import { sortedText } from '../helpers/sort.ts';
 
 describe('security › capabilities', () => {
   /**
@@ -44,7 +45,7 @@ describe('security › capabilities', () => {
         [...code.matchAll(/https?:\/\/[^\s'"`)<>\\]+/gu)].map((m) => m[0].replace(/[.,]$/u, '')),
       ),
     );
-    assert.deepStrictEqual([...urls].sort(), [
+    assert.deepStrictEqual(sortedText(urls), [
       'https://www.illicomedia.com/qa-skills/',
       'https://www.illicomedia.com/qa-skills/pricing',
       'https://www.illicomedia.com/qa-skills/skills',

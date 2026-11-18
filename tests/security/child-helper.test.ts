@@ -9,6 +9,7 @@ describe('security › child-helper', () => {
     for (const forced of ['1', '2', '3', 'true']) {
       process.env.FORCE_COLOR = forced;
       try {
+        // biome-ignore lint/performance/noAwaitInLoops: each run sets process.env.FORCE_COLOR, shared state, so the runs cannot overlap.
         const { done, out } = await runModuleInChild("console.log('n', 42, true, null);");
         assert.equal(done, true);
         assert.equal(out, 'n 42 true null\n', `FORCE_COLOR=${forced}`);

@@ -17,6 +17,7 @@ import {
   signLicense,
   TEST_LICENSE_OPTIONS,
 } from '../helpers/license-fixture.ts';
+import { sortedText } from '../helpers/sort.ts';
 
 describe('license › license', () => {
   test('License: no license source runs in free mode', () => {
@@ -207,12 +208,10 @@ describe('license › license', () => {
     assert.equal(schema.properties.$schema.const, LICENSE_SCHEMA_URL);
 
     const fixture = JSON.parse(signedLicense()) as Record<string, unknown>;
-    assert.deepEqual(Object.keys(schema.properties).sort(), Object.keys(fixture).sort());
+    assert.deepEqual(sortedText(Object.keys(schema.properties)), sortedText(Object.keys(fixture)));
     assert.deepEqual(
-      [...schema.required].sort(),
-      Object.keys(fixture)
-        .filter((key) => key !== '$schema')
-        .sort(),
+      sortedText(schema.required),
+      sortedText(Object.keys(fixture).filter((key) => key !== '$schema')),
     );
   });
 

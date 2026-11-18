@@ -7,14 +7,9 @@ import process from 'node:process';
 import { after } from 'node:test';
 import { runComplianceAudit } from '../../dist/audit/index.js';
 
-/**
- * Real git, isolated from the machine's configuration (no global or system config, no global
- * excludes file), to check the audit's .gitignore reading against git itself.
- */
-export const gitAvailable = spawnSync('git', ['--version']).status === 0;
-
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-git-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
+
 const emptyConfig = path.join(root, 'empty-gitconfig');
 fs.writeFileSync(emptyConfig, '');
 
@@ -30,6 +25,13 @@ function git(cwd: string, args: string[], ignoreCase: boolean): number | null {
 }
 
 let counter = 0;
+
+/**
+ * Real git, isolated from the machine's configuration (no global or system config, no global
+ * excludes file), to check the audit's .gitignore reading against git itself.
+ */
+export const gitAvailable = spawnSync('git', ['--version']).status === 0;
+
 /** A new, empty git repository. */
 export function repo(): string {
   counter += 1;

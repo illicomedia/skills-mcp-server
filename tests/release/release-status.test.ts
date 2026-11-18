@@ -256,9 +256,9 @@ describe('release › release-status', () => {
   });
 
   test('status: runs read-only commands only, writes nothing, asks nothing', async () => {
-    for (const overrides of [{}, { sinceTag: ['a'], unpushed: 1, dirty: ' M x\n' }, { tags: [] }]) {
-      const { ctx, calls, writes } = world(overrides);
-      await status(ctx, PKG);
+    const runs = [{}, { sinceTag: ['a'], unpushed: 1, dirty: ' M x\n' }, { tags: [] }].map(world);
+    await Promise.all(runs.map(({ ctx }) => status(ctx, PKG)));
+    for (const { calls, writes } of runs) {
       assert.deepEqual(writes, []);
       assert.ok(calls.length > 0);
       for (const call of calls) {
