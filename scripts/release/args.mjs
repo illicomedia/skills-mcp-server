@@ -106,6 +106,46 @@ function checkCombinations(values, action) {
   }
 }
 
+/** The value an action takes (a version, a tag...), checked: { [key]: value }, or nothing. */
+function actionValue(values, name, spec) {
+  if (!spec.value) {
+    return {};
+  }
+  if (!spec.value.test(values[name])) {
+    throw expects(name);
+  }
+  return { [spec.key ?? 'version']: values[name] };
+}
+
+/** A release's bump and pre-release id, or nothing for another action. */
+function releaseBump(values, name) {
+  if (name !== 'prepare' && name !== 'ship') {
+    return {};
+  }
+  return values.preid === undefined
+    ? { bump: values.bump ?? null }
+    : { bump: values.bump ?? null, preid: values.preid };
+}
+
+/** A deprecation's message (required), or nothing for another action. */
+function deprecationMessage(values, name) {
+  if (name !== 'deprecate') {
+    return {};
+  }
+  if (!values.message) {
+    throw expects('message');
+  }
+  return { message: values.message };
+}
+
+/** The folder of the packed tarball, for the actions that use one (required for some). */
+function tarballDir(values, spec) {
+  if (spec.tarball === 'required' && !values['tarball-dir']) {
+    throw expects('tarball-dir');
+  }
+  return spec.tarball ? { tarballDir: values['tarball-dir'] ?? null } : {};
+}
+
 /** Turns the command line into one release action; anything unknown or ambiguous throws. */
 export function parseReleaseArgs(argv) {
   const values = readOptions(argv);
@@ -117,28 +157,14 @@ export function parseReleaseArgs(argv) {
   const name = given[0] ?? (values.bump === undefined ? 'status' : 'prepare');
   checkCombinations(values, name);
   const spec = ACTIONS[name] ?? { as: name };
-  const result = { action: spec.as, dryRun: Boolean(values['dry-run']), yes: Boolean(values.yes) };
-  if (spec.value) {
-    if (!spec.value.test(values[name])) {
-      throw expects(name);
-    }
-    result[spec.key ?? 'version'] = values[name];
-  }
-  if (name === 'prepare' || name === 'ship') {
-    result.bump = values.bump ?? null;
-    Object.assign(result, values.preid === undefined ? {} : { preid: values.preid });
-  }
-  if (name === 'deprecate') {
-    if (!values.message) {
-      throw expects('message');
-    }
-    result.message = values.message;
-  }
-  if (spec.tarball === 'required' && !values['tarball-dir']) {
-    throw expects('tarball-dir');
-  }
-  if (spec.tarball) {
-    result.tarballDir = values['tarball-dir'] ?? null;
-  }
+  const result = {
+    action: spec.as,
+    dryRun: Boolean(values['dry-run']),
+    yes: Boolean(values.yes),
+    ...actionValue(values, name, spec),
+    ...releaseBump(values, name),
+    ...deprecationMessage(values, name),
+    ...tarballDir(values, spec),
+  };
   return values['with-listing'] ? { ...result, withListing: true } : result;
 }

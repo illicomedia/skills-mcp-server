@@ -104,6 +104,19 @@ function parseRules(content: string, fromParent: boolean): GitignoreRule[] {
 
 const parsed = new WeakMap<AuditContext, GitignoreRule[]>();
 
+/**
+ * What one rule says about a path: ignored (true), not ignored (false), or nothing (null). A rule
+ * that cannot be evaluated never ignores; as a negation it restores the path (fail closed).
+ */
+function ruleDecision(rule: GitignoreRule, segments: string[], folders: string[]): boolean | null {
+  if (rule.matches === null) {
+    return rule.negated ? false : null;
+  }
+  const names = rule.folderOnly ? folders : segments;
+  const candidates = rule.anchored ? names.slice(0, 1) : names;
+  return candidates.some(rule.matches) ? !rule.negated : null;
+}
+
 /** The .gitignore rules of the audited project, read and parsed once per audit. */
 export function gitignoreRules(ctx: AuditContext): readonly GitignoreRule[] {
   let rules = parsed.get(ctx);
@@ -128,16 +141,9 @@ export function isIgnored(rules: readonly GitignoreRule[], relPath: string): boo
   const folders = segments.slice(0, -1);
   // Rules come last first: the first one that decides is the one git would apply.
   for (const rule of rules) {
-    if (rule.matches === null) {
-      if (rule.negated) {
-        return false;
-      }
-    } else {
-      const names = rule.folderOnly ? folders : segments;
-      const candidates = rule.anchored ? names.slice(0, 1) : names;
-      if (candidates.some(rule.matches)) {
-        return !rule.negated;
-      }
+    const decision = ruleDecision(rule, segments, folders);
+    if (decision !== null) {
+      return decision;
     }
   }
   return false;

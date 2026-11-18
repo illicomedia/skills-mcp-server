@@ -204,9 +204,9 @@ describe('scripts › release › npm-steps', () => {
     });
     declined.ctx.interactive = true;
     let asked = 0;
-    declined.ctx.confirm = async () => {
+    declined.ctx.confirm = () => {
       asked += 1;
-      return asked === 1;
+      return Promise.resolve(asked === 1);
     };
     await ship(declined.ctx, PKG, { bump: 'patch' });
     assert.ok(!has(declined.calls, 'npm dist-tag'), 'no promotion without the npm approval');

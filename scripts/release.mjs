@@ -206,8 +206,8 @@ const RUNNERS = new Map([
   ['ship', (pkg, options) => ship(ctx, pkg, options)],
   [
     'status',
-    async (pkg) => {
-      await status(ctx, pkg);
+    (pkg) => {
+      status(ctx, pkg);
       process.stdout.write(`\n${RELEASE_HELP}`);
     },
   ],

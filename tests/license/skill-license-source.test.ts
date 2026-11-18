@@ -66,4 +66,36 @@ describe('license › skill-license-source', () => {
       assert.match(enterpriseText, /Fredo QA Commercial Skills License/u);
     });
   });
+
+  test('an unreadable LICENSE is skipped: the next candidate, else the server text', () => {
+    withTempDir('fqa-skill-lic-', (dir) => {
+      // A folder named LICENSE exists but cannot be read as a file.
+      fs.mkdirSync(path.join(dir, 'skills', 'pro', 'qa-security', 'LICENSE'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'skills', 'pro', 'LICENSE'),
+        'Commercial terms of the pro tier\n',
+      );
+      assert.match(
+        resolveSkillLicense(paid, pro(), dir),
+        /^Commercial terms of the pro tier\n\n---\n/u,
+      );
+
+      fs.mkdirSync(path.join(dir, 'skills', 'free', 'qa-core', 'LICENSE'), { recursive: true });
+      assert.match(resolveSkillLicense(free, pro(), dir), /^MIT License/u);
+    });
+  });
+
+  test('an empty LICENSE is skipped like a missing one', () => {
+    withTempDir('fqa-skill-lic-', (dir) => {
+      const own = path.join(dir, 'skills', 'free', 'qa-core');
+      fs.mkdirSync(own, { recursive: true });
+      fs.writeFileSync(path.join(own, 'LICENSE'), ' \n\t\n');
+      fs.mkdirSync(path.join(dir, 'skills', 'qa-core'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'skills', 'qa-core', 'LICENSE'),
+        'Terms of the next candidate\n',
+      );
+      assert.equal(resolveSkillLicense(free, pro(), dir), 'Terms of the next candidate');
+    });
+  });
 });

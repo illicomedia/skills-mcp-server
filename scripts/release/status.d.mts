@@ -12,4 +12,4 @@ export interface ReleaseStatus {
   dirty: number;
   bump: string | null;
 }
-export function status(ctx: ReleaseContext, pkg: Pkg): Promise<ReleaseStatus>;
+export function status(ctx: ReleaseContext, pkg: Pkg): ReleaseStatus;

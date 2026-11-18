@@ -1,5 +1,8 @@
 import path from 'node:path';
 import type { Pkg, ReleaseContext } from '../../scripts/release/context.mjs';
+import { fakeCommands } from './release-commands.ts';
+import { fakeWebAnswer } from './release-web.ts';
+import { settled } from './settled.ts';
 
 /** The fake release world shared by the release-step tests: a ReleaseContext over an in-memory repo, npm and GitHub. */
 export const NAME = '@illicomedia/skills-mcp-server';
@@ -87,184 +90,38 @@ export function fakeWorld(overrides: Partial<World> = {}) {
   const summaries: string[] = [];
   /** Folder listings: what `pnpm pack` / `npm pack` wrote, or what a test put there. */
   const dirs = new Map<string, string[]>();
-  let polls = 0;
-
-  const packInto = (dir: string, packageJsonDir: string): string => {
-    const raw = files.get(path.join(packageJsonDir, 'package.json')) as string;
-    const version = (JSON.parse(raw) as { version?: string }).version ?? '1.4.0';
-    dirs.set(dir, [...(dirs.get(dir) ?? []), `illicomedia-skills-mcp-server-${version}.tgz`]);
-    return '';
-  };
-
-  const git = (args: string[]): string => {
-    const line = args.join(' ');
-    if (line === 'rev-parse --abbrev-ref HEAD') {
-      return world.branch;
-    }
-    if (line === 'status --porcelain') {
-      return world.status;
-    }
-    if (line === 'rev-parse HEAD') {
-      return world.head;
-    }
-    if (line === 'rev-parse origin/main') {
-      return world.originHead;
-    }
-    if (args[0] === 'tag' && args[1] === '--list') {
-      return world.tags.includes(args[2]) ? args[2] : '';
-    }
-    return '';
-  };
-
-  const npmView = (args: string[]): string => {
-    if (args.includes('dist-tags')) {
-      if (world.registryBroken) {
-        throw new Error('npm view failed: ETIMEDOUT');
-      }
-      if (world.registryMissing) {
-        throw new Error('npm view failed: E404 Not Found');
-      }
-      polls += 1;
-      const versions =
-        polls > world.publishAfterPolls ? world.versions : world.versions.slice(0, -1);
-      return JSON.stringify([{ versions, 'dist-tags': world.distTags }]);
-    }
-    if (args[2] === 'mcpName') {
-      return world.npmMcpName;
-    }
-    return world.deprecated[args[1].split('@').at(-1) as string] ?? '';
-  };
-
-  const npmWhoami = (): string => {
-    if (!world.loggedIn) {
-      throw new Error('ENEEDAUTH');
-    }
-    return 'illicomedia';
-  };
-
-  const npmInstall = (): string => {
-    if (world.installFailures > 0) {
-      world.installFailures -= 1;
-      throw new Error('ETARGET No matching version');
-    }
-    return '';
-  };
-
-  let stagePolls = 0;
-  const npmStage = (args: string[]): string => {
-    const { stage } = world;
-    if (args[1] === 'approve') {
-      if (world.approvedPublic && stage) {
-        world.versions.push(stage.version);
-      }
-      return '';
-    }
-    stagePolls += 1;
-    if (!stage || stagePolls <= stage.afterPolls) {
-      return `No staged versions of package name "${NAME}".`;
-    }
-    return `id: ${stage.id}\npackage name: ${NAME}\nversion: ${stage.version}\nstatus: staged\ntag: next\nshasum: ${stage.shasum}`;
-  };
-
-  const npmHandlers: Record<string, (args: string[]) => string> = {
-    stage: npmStage,
-    view: npmView,
-    whoami: npmWhoami,
-    install: npmInstall,
-    '--version': () => world.npmVersion,
-  };
-  const npm = (args: string[]): string => npmHandlers[args[0]]?.(args) ?? '';
-
-  const pnpm = (args: string[]): string => {
-    if (args[0] === 'run' && args[1] === world.failScript) {
-      throw new Error(`${args[1]} failed`);
-    }
-    if (args[0] === 'pack') {
-      return packInto(args[2], PKG_DIR);
-    }
-    return '';
-  };
-
-  const gh = (args: string[]): string => {
-    if (args[1] === 'view' && !world.ghReleaseExists) {
-      throw new Error('release not found');
-    }
-    return '';
-  };
+  const run = fakeCommands(world, { files, dirs }, { name: NAME, dir: PKG_DIR });
 
   const ctx: ReleaseContext = {
     pkgDir: PKG_DIR,
-    async downloadSha1(url) {
+    downloadSha1(url) {
       calls.push(`download ${url}`);
-      return world.releaseSha1;
+      return Promise.resolve(world.releaseSha1);
     },
-    async fetchJson(url) {
+    fetchJson(url) {
       calls.push(`fetch ${url}`);
-      if (url.includes('/actions/workflows/release.yml/runs')) {
-        if (world.run === 'unreachable') {
-          throw new Error('403 rate limit exceeded');
-        }
-        if (world.run === 'empty') {
-          return {};
-        }
-        return { workflow_runs: world.run ? [world.run] : [] };
-      }
-      if (url.startsWith('https://registry.modelcontextprotocol.io/')) {
-        if (world.listedVersions === null) {
-          return {};
-        }
-        return {
-          servers: world.listedVersions.map((version) => ({
-            server: { name: 'io.github.illicomedia/skills-mcp-server', version },
-          })),
-        };
-      }
-      if (world.ci === 'unreachable') {
-        throw new Error('403 rate limit exceeded');
-      }
-      const conclusion = world.ci === 'green' ? 'success' : 'failure';
-      return { check_runs: [{ name: 'quality', status: 'completed', conclusion }] };
+      return settled(() => fakeWebAnswer(world, url));
     },
     interactive: world.interactive,
     sh(command, args, options = {}) {
       calls.push(`${command} ${args.join(' ')}${options.cwd ? ` @${options.cwd}` : ''}`);
-      if (command === 'git') {
-        return git(args);
-      }
-      if (command === 'npm' && args[0] === 'pack') {
-        return packInto(args[2], options.cwd as string);
-      }
-      if (command === 'npm') {
-        return npm(args);
-      }
-      if (command === 'gh') {
-        return gh(args);
-      }
-      if (command === 'mcp-publisher') {
-        if (world.publisher === null) {
-          throw new Error('mcp-publisher: command not found');
-        }
-        return args[0] === '--version' && options.withStderr ? world.publisher : '';
-      }
-      return pnpm(args);
+      return run(command, args, options);
     },
-    async confirm(question) {
+    confirm(question) {
       questions.push(question);
-      return world.answer;
+      return Promise.resolve(world.answer);
     },
-    async smokeServer() {
-      if (world.smokeFails) {
-        throw new Error('server crashed');
-      }
-      return { tools: 9 };
+    smokeServer() {
+      return world.smokeFails
+        ? Promise.reject(new Error('server crashed'))
+        : Promise.resolve({ tools: 9 });
     },
-    async refusingServer() {
-      if (!world.refuses) {
-        throw new Error('Expected a refusal, got exit 0');
-      }
-      return '[FATAL] Node.js v20.20.2 is not supported';
+    refusingServer() {
+      return world.refuses
+        ? Promise.resolve('[FATAL] Node.js v20.20.2 is not supported')
+        : Promise.reject(new Error('Expected a refusal, got exit 0'));
     },
-    sleep: async () => undefined,
+    sleep: () => Promise.resolve(),
     log: (message) => logs.push(message),
     ok: (message) => logs.push(message),
     warn: (message) => logs.push(message),

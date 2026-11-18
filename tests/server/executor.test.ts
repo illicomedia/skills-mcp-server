@@ -5,7 +5,8 @@ import path from 'node:path';
 import test, { describe } from 'node:test';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
-import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { signedLicense } from '../helpers/license-fixture.ts';
+import { testSession } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › executor', () => {
@@ -13,11 +14,7 @@ describe('server › executor', () => {
 
   test('Executor: category filter and restricted skill prompt', () => {
     // Category filter
-    const resCat = ToolExecutor.execute(
-      'list_skills',
-      { category: 'core' },
-      { licenseKey: undefined, setLicenseKey: () => {}, licenseOptions: TEST_LICENSE_OPTIONS },
-    );
+    const resCat = ToolExecutor.execute('list_skills', { category: 'core' }, testSession());
     assert.match(resCat, /qa-core/u);
     assert.ok(!resCat.includes('qa-python'));
 
@@ -25,19 +22,14 @@ describe('server › executor', () => {
     const restrictedRes = ToolExecutor.execute(
       'get_skill_rules',
       { skill_id: 'qa-security' },
-      { licenseKey: undefined, setLicenseKey: () => {}, licenseOptions: TEST_LICENSE_OPTIONS },
+      testSession(),
     );
     assert.match(restrictedRes, /# Access Restricted: qa-security/u);
     assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
     // Unsupported tool name
     assert.throws(
-      () =>
-        ToolExecutor.execute(
-          'invalid_tool',
-          {},
-          { licenseKey: undefined, setLicenseKey: () => {} },
-        ),
+      () => ToolExecutor.execute('invalid_tool', {}, testSession()),
       /Unsupported tool: invalid_tool/u,
     );
   });
@@ -50,11 +42,7 @@ describe('server › executor', () => {
         const text = ToolExecutor.execute(
           'install_skill',
           { skill_id: 'qa-go', project_path: tmpDir, confirm: badConfirm as never },
-          {
-            licenseKey: undefined,
-            setLicenseKey: () => undefined,
-            licenseOptions: TEST_LICENSE_OPTIONS,
-          },
+          testSession(),
         );
         const result = JSON.parse(text);
         assert.strictEqual(
@@ -75,13 +63,7 @@ describe('server › executor', () => {
 
   test('tools: license tools report valid, invalid and empty licenses', () => {
     const run = (name: string, args: Record<string, unknown> = {}, key?: string) =>
-      JSON.parse(
-        ToolExecutor.execute(name, args, {
-          licenseKey: key,
-          setLicenseKey: () => undefined,
-          licenseOptions: TEST_LICENSE_OPTIONS,
-        }),
-      );
+      JSON.parse(ToolExecutor.execute(name, args, testSession(key)));
 
     const valid = run('set_license_key', {
       license_key: signedLicense({ licensee: 'Example Licensee Ltd' }),
@@ -102,11 +84,7 @@ describe('server › executor', () => {
 
   test('tools: project tools use the given folder, or the working directory', () => {
     const run = (args: Record<string, unknown>) =>
-      ToolExecutor.execute('prune_skills', args, {
-        licenseKey: undefined,
-        setLicenseKey: () => undefined,
-        licenseOptions: TEST_LICENSE_OPTIONS,
-      });
+      ToolExecutor.execute('prune_skills', args, testSession());
     assert.match(run({ project_path: project() }), /Nothing to do/u);
     assert.ok(run({}).length > 0);
   });

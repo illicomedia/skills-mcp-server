@@ -5,50 +5,13 @@ import process from 'node:process';
 import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import type { LicenseValidationResult } from '../types.js';
+import { type LicenseDocument, parseLicense } from './format.js';
 import { SERVER_RELEASE_DATE, TRUSTED_LICENSE_KEYS } from './keys.js';
-
-const BYTE_ORDER_MARK = /^\uFEFF/u;
 
 /** 64 KiB: a license file is a few hundred bytes. */
 const MAX_LICENSE_BYTES = 65_536;
 
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
-
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/u;
-
-const STRING_FIELDS = [
-  'license_id',
-  'licensee',
-  'contact',
-  'issued_at',
-  'updates_until',
-  'key_id',
-  'signature',
-] as const;
-
-const ALLOWED_FIELDS = new Set<string>([
-  ...STRING_FIELDS,
-  'tier',
-  'seats',
-  'binding',
-  'schema_version',
-  '$schema',
-]);
-
-interface LicenseDocument {
-  $schema?: string;
-  schema_version: number;
-  license_id: string;
-  licensee: string;
-  contact: string;
-  tier: 'pro' | 'enterprise';
-  seats: number;
-  issued_at: string;
-  updates_until: string;
-  binding: { kind: string };
-  key_id: string;
-  signature: string;
-}
 
 /**
  * UTF-16 code-unit order, the order of a plain sort() of strings: canonical JSON (and so every
@@ -86,57 +49,6 @@ function discoverLicenseFile(options: LicenseOptions): string | undefined {
   return candidates.find((file): file is string => Boolean(file) && exists(file as string));
 }
 
-function parseLicense(text: string): LicenseDocument | string {
-  let data: unknown;
-  try {
-    // One leading byte order mark (saved by some Windows editors) is not part of the JSON; the
-    // signature covers the parsed content, so dropping it cannot change what is verified.
-    data = JSON.parse(text.replace(BYTE_ORDER_MARK, ''));
-  } catch {
-    return 'license file is not valid JSON';
-  }
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    return 'license file must contain a JSON object';
-  }
-  const record = data as Record<string, unknown>;
-  if (record.schema_version !== LICENSE_SCHEMA_VERSION) {
-    return Number.isInteger(record.schema_version) &&
-      (record.schema_version as number) > LICENSE_SCHEMA_VERSION
-      ? `license format requires a newer MCP server (this build reads version ${LICENSE_SCHEMA_VERSION}); update the MCP server`
-      : `license schema_version must be ${LICENSE_SCHEMA_VERSION}`;
-  }
-  if (record.$schema !== undefined && record.$schema !== LICENSE_SCHEMA_URL) {
-    return `license $schema must be ${LICENSE_SCHEMA_URL}`;
-  }
-  // Messages never repeat what the file contains: the path can be any file the caller names.
-  if (Object.keys(record).some((key) => !ALLOWED_FIELDS.has(key))) {
-    return 'license contains a field that is not supported';
-  }
-  const missing = STRING_FIELDS.find(
-    (field) => typeof record[field] !== 'string' || (record[field] as string).length === 0,
-  );
-  if (missing) {
-    return `license field '${missing}' must be a non-empty string`;
-  }
-  if (record.tier !== 'pro' && record.tier !== 'enterprise') {
-    return "license tier must be 'pro' or 'enterprise'";
-  }
-  if (!Number.isInteger(record.seats) || (record.seats as number) < 1) {
-    return 'license seats must be a positive integer';
-  }
-  for (const field of ['issued_at', 'updates_until'] as const) {
-    const value = record[field] as string;
-    if (!ISO_INSTANT.test(value) || Number.isNaN(Date.parse(value))) {
-      return `license field '${field}' must be an ISO-8601 UTC timestamp`;
-    }
-  }
-  const binding = record.binding as Record<string, unknown> | undefined;
-  if (!binding || typeof binding !== 'object' || binding.kind !== 'none') {
-    return "license binding kind must be 'none' in this build";
-  }
-  return record as unknown as LicenseDocument;
-}
-
 function verifySignature(
   doc: LicenseDocument,
   trustedKeys: Readonly<Record<string, string>>,
@@ -167,33 +79,41 @@ function verifySignature(
 const UNUSABLE_PATH_MESSAGE =
   'License file could not be used: the path is missing, unreadable, or not a valid signed license. Free tier active. To see the exact reason, place the file at ~/.config/fredo-qa/license.json or pass its JSON content instead of its path.';
 
-function validateLicenseDetailed(
-  source?: string,
-  options: LicenseOptions = {},
-): LicenseValidationResult {
+/** The license text (inline JSON, a path, or the discovered file), or the free tier without one. */
+function licenseText(
+  source: string | undefined,
+  options: LicenseOptions,
+): string | LicenseValidationResult {
   const trimmed = source?.trim();
-  let text: string;
   try {
     if (trimmed?.startsWith('{')) {
       // The same cap as for a file, measured on what the caller sent (before trimming).
       if (Buffer.byteLength(source as string, 'utf8') > MAX_LICENSE_BYTES) {
         throw new Error(`file exceeds ${MAX_LICENSE_BYTES} bytes`);
       }
-      text = trimmed;
-    } else {
-      const file = trimmed ? path.resolve(trimmed) : discoverLicenseFile(options);
-      if (!file) {
-        return freeTier(
-          `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, place a signed license file at ~/.config/fredo-qa/license.json or ${PROJECT_LICENSE_FILE} in the project, or load it with the 'set_license_key' tool.`,
-        );
-      }
-      text = readLicenseFile(file);
+      return trimmed;
     }
+    const file = trimmed ? path.resolve(trimmed) : discoverLicenseFile(options);
+    if (!file) {
+      return freeTier(
+        `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, place a signed license file at ~/.config/fredo-qa/license.json or ${PROJECT_LICENSE_FILE} in the project, or load it with the 'set_license_key' tool.`,
+      );
+    }
+    return readLicenseFile(file);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return freeTier(`License file could not be read (${reason}). Free tier active.`);
   }
+}
 
+function validateLicenseDetailed(
+  source?: string,
+  options: LicenseOptions = {},
+): LicenseValidationResult {
+  const text = licenseText(source, options);
+  if (typeof text !== 'string') {
+    return text;
+  }
   const doc = parseLicense(text);
   if (typeof doc === 'string') {
     return freeTier(`Invalid license: ${doc}. Free tier active.`);
@@ -226,11 +146,6 @@ function validateLicenseDetailed(
     ...identity,
   };
 }
-
-/** License file format version understood by this build (see LICENSE_SCHEMA_URL). */
-export const LICENSE_SCHEMA_VERSION = 1;
-
-export const LICENSE_SCHEMA_URL = 'https://www.illicomedia.com/schemas/qa-license-v1.schema.json';
 
 export const USER_LICENSE_PATH = ['.config', 'fredo-qa', 'license.json'];
 
@@ -285,5 +200,6 @@ export function validateLicense(
 /** @public */
 // biome-ignore lint/performance/noBarrelFile: 3.x compatibility re-exports of 3.2.1's import paths, not a barrel.
 export { PRICING_URL } from '../links.js';
+export { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from './format.js';
 /** @public */
 export { generateCanaryWatermark, provenanceId } from './watermark.js';

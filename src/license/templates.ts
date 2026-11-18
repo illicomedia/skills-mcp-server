@@ -25,6 +25,29 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
+/** A LICENSE file's text, trimmed, or null when it is missing, empty or unreadable. */
+function licenseFileText(file: string): string | null {
+  if (!exists(file)) {
+    return null;
+  }
+  try {
+    const content = readProjectText(file).trim();
+    return content.length > 0 ? content : null;
+  } catch {
+    // Unreadable: the next candidate decides, or the server's own text.
+    return null;
+  }
+}
+
+/** A paid skill's terms, followed by the activation block of this license. */
+function withActivation(
+  content: string,
+  meta: SkillMetadata,
+  license: LicenseValidationResult,
+): string {
+  return `${content}\n\n---\nCOMMERCIAL LICENSE ACTIVATION\nLicensee: ${license.customerName || 'Licensed Organization'}\nLicense Tier: ${meta.tier.toUpperCase()}\nLicense: ${license.licenseId || 'unknown'} (Ed25519 signature verified)\nUpdates Until: ${license.updatesUntil || 'unknown'}\nAuthorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)`;
+}
+
 export function getCommercialLicenseText(
   meta: SkillMetadata,
   license: LicenseValidationResult,
@@ -69,19 +92,10 @@ export function resolveSkillLicense(
     path.join(base, 'skills', meta.id, 'LICENSE'),
   ];
 
-  for (const p of candidatePaths) {
-    if (exists(p)) {
-      try {
-        const content = readProjectText(p).trim();
-        if (content.length > 0) {
-          if (meta.tier === 'free') {
-            return content;
-          }
-          return `${content}\n\n---\nCOMMERCIAL LICENSE ACTIVATION\nLicensee: ${license.customerName || 'Licensed Organization'}\nLicense Tier: ${meta.tier.toUpperCase()}\nLicense: ${license.licenseId || 'unknown'} (Ed25519 signature verified)\nUpdates Until: ${license.updatesUntil || 'unknown'}\nAuthorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)`;
-        }
-      } catch {
-        // Fallback
-      }
+  for (const file of candidatePaths) {
+    const terms = licenseFileText(file);
+    if (terms !== null) {
+      return meta.tier === 'free' ? terms : withActivation(terms, meta, license);
     }
   }
 

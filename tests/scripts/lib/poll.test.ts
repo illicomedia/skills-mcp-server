@@ -6,8 +6,9 @@ import { poll } from '../../../scripts/lib/poll.mjs';
 function context() {
   const sleeps: number[] = [];
   const ctx = {
-    sleep: async (ms: number) => {
+    sleep: (ms: number) => {
       sleeps.push(ms);
+      return Promise.resolve();
     },
   };
   return { ctx, sleeps };
@@ -29,8 +30,9 @@ describe('scripts › lib › poll', () => {
   test('gives up after the last attempt, without a final wait', async () => {
     const { ctx, sleeps } = context();
     let calls = 0;
-    const value = await poll(ctx, { attempts: 3, waitMs: 1 }, async () => {
+    const value = await poll(ctx, { attempts: 3, waitMs: 1 }, () => {
       calls += 1;
+      return Promise.resolve();
     });
     assert.equal(value, undefined);
     assert.equal(calls, 3);

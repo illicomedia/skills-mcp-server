@@ -104,6 +104,7 @@ describe('ci › workflows-security', () => {
     ]);
   });
 
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: ${{ }} is GitHub Actions syntax the test looks for, not a template.
   test('D11: no saved Git credentials, no package caches, no ${{ }} inside shell', () => {
     for (const [file, job, step] of allSteps()) {
       const where = `${file}:${job}: ${step.uses ?? step.run}`;

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { applySettings } from '../../scripts/github-settings/flow.mjs';
 import { REPO_ROOT } from './paths.ts';
+import { settled } from './settled.ts';
 
 export const DECLARED = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, '.github', 'settings.json'), 'utf8'),
@@ -187,23 +188,26 @@ export function fakeGitHub(start: { configured?: boolean } = {}) {
     return null;
   }
 
-  async function api(method: string, url: string, body?: Record<string, unknown>) {
-    const request = `${method} ${url}`;
-    gh.requests.push(request);
-    if (gh.failOn === request) {
-      return { status: 422, data: { message: 'Validation Failed' } };
-    }
-    if (gh.getStatus[url]) {
-      return { status: gh.getStatus[url], data: { message: 'Forbidden' } };
-    }
-    const special = specials[request];
-    if (special) {
-      return special();
-    }
-    const found = route(request);
-    return found
-      ? respond(method, found.handler(body ?? {}, found.args))
-      : { status: 404, data: { message: 'Not Found' } };
+  /** The fake API: an answer as fetch gives one, or a rejection (see settled). */
+  function api(method: string, url: string, body?: Record<string, unknown>) {
+    return settled(() => {
+      const request = `${method} ${url}`;
+      gh.requests.push(request);
+      if (gh.failOn === request) {
+        return { status: 422, data: { message: 'Validation Failed' } };
+      }
+      if (gh.getStatus[url]) {
+        return { status: gh.getStatus[url], data: { message: 'Forbidden' } };
+      }
+      const special = specials[request];
+      if (special) {
+        return special();
+      }
+      const found = route(request);
+      return found
+        ? respond(method, found.handler(body ?? {}, found.args))
+        : { status: 404, data: { message: 'Not Found' } };
+    });
   }
 
   const logs: string[] = [];
@@ -212,9 +216,9 @@ export function fakeGitHub(start: { configured?: boolean } = {}) {
     api,
     interactive: true,
     answer: true,
-    async confirm(question: string) {
+    confirm(question: string) {
       questions.push(question);
-      return ctx.answer;
+      return Promise.resolve(ctx.answer);
     },
     color: false,
     print: (message: string) => logs.push(message),

@@ -5,12 +5,14 @@
  * A step that changes shared state (a release, repository settings): refused unless someone said
  * yes, or passed --yes.
  */
-export async function approve(ctx, question, { yes }) {
+export function approve(ctx, question, { yes }) {
   if (yes) {
-    return true;
+    return Promise.resolve(true);
   }
   if (!ctx.interactive) {
-    throw new Error(`${question} Needs confirmation: run in a terminal or pass --yes.`);
+    return Promise.reject(
+      new Error(`${question} Needs confirmation: run in a terminal or pass --yes.`),
+    );
   }
   return ctx.confirm(question);
 }

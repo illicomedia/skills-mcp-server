@@ -40,7 +40,9 @@ describe('e2e › website', () => {
         this.stderrLogs += d.toString();
       });
 
-      const rl = createInterface({ input: this.child.stdout! });
+      const { stdout } = this.child;
+      assert.ok(stdout, 'the server is started with a piped stdout');
+      const rl = createInterface({ input: stdout });
       rl.on('line', (line) => {
         const trimmed = line.trim();
         if (!trimmed) {
@@ -80,7 +82,7 @@ describe('e2e › website', () => {
       this.child.stdin?.write(`${JSON.stringify(notif)}\n`);
     }
 
-    async close(): Promise<number | null> {
+    close(): Promise<number | null> {
       return new Promise((resolve) => {
         this.child.on('close', (code) => resolve(code));
         this.child.stdin?.end();

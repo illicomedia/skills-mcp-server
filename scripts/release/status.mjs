@@ -67,7 +67,7 @@ function workingTreeState(ctx) {
  * What `pnpm release` shows without an action: the published versions and what is pending.
  * Read-only: it runs git and npm queries, changes nothing and asks nothing.
  */
-export async function status(ctx, pkg) {
+export function status(ctx, pkg) {
   const { version } = pkg;
   const { latest, next, versions } = publishedState(ctx, pkg);
   const waiting = next !== null && next !== latest;

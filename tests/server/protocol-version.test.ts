@@ -8,6 +8,7 @@ import {
 } from '../../dist/server/protocol.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { testSession } from '../helpers/mcp-fixture.ts';
 import { sortedText } from '../helpers/sort.ts';
 
 describe('server › protocol-version', () => {
@@ -94,15 +95,7 @@ describe('server › protocol-version', () => {
   });
 
   test('protocol: get_version reports the latest supported version and the supported list', () => {
-    const text = ToolExecutor.execute(
-      'get_version',
-      {},
-      {
-        licenseKey: undefined,
-        setLicenseKey: () => undefined,
-        licenseOptions: TEST_LICENSE_OPTIONS,
-      },
-    );
+    const text = ToolExecutor.execute('get_version', {}, testSession());
     const info = JSON.parse(text);
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);
     assert.deepEqual(info.supportedProtocolVersions, [...SUPPORTED_PROTOCOL_VERSIONS]);

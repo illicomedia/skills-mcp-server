@@ -1,0 +1,142 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  // Strictest settings (owner: "biome rules strict max"): every stable Biome rule, at error
+  // severity and its default options. A group set to "error" enables all its rules as errors,
+  // including the 147 whose own default is "info", which --error-on-warnings would not fail on.
+  // The first override lists the exceptions, each with why the rule cannot apply here; a
+  // line-level `biome-ignore` must also give its reason.
+  "formatter": {
+    "enabled": true,
+    "formatWithErrors": false,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 100,
+    "bracketSpacing": true,
+    "bracketSameLine": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "a11y": "error",
+      "complexity": "error",
+      "correctness": "error",
+      "performance": "error",
+      "security": "error",
+      "style": "error",
+      "suspicious": "error"
+    }
+  },
+  "files": {
+    "includes": [
+      "src/**/*.ts",
+      "tests/**/*.ts",
+      "!tests/fixtures",
+      "scripts/**/*.mjs",
+      ".pnpmfile.cjs"
+    ],
+    "ignoreUnknown": true
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
+  },
+  "json": {
+    "formatter": {
+      "indentWidth": 2,
+      "trailingCommas": "none"
+    }
+  },
+  "overrides": [
+    {
+      // The exceptions, in every file. A rule with options is also configured here.
+      "includes": ["**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            // A Node.js server and its tools: Node's built-in modules are the platform.
+            "noNodejsModules": "off",
+            // Qwik and React rules: no such framework in this repository.
+            "useQwikValidLexicalScope": "off",
+            "noComponentHookFactories": "off",
+            // Every relative import already names its file (.js, .mjs, .ts); next to a hand-written
+            // .d.mts the rule proposes "./x.mjs.mts", a path that does not exist (a Biome bug).
+            "useImportExtensions": "off"
+          },
+          "style": {
+            // Owner decision: a single ternary is allowed; a nested one is not (noNestedTernary).
+            "noTernary": "off",
+            "useConsistentTestIt": {
+              "level": "error",
+              "options": { "function": "test", "withinDescribe": "test" }
+            },
+            // Properties mirror wire formats the code does not choose (MCP arguments, license files,
+            // the GitHub API, file and variable names); constants may be CONSTANT_CASE at any scope.
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "conventions": [
+                  {
+                    "selector": { "kind": "objectLiteralProperty" },
+                    "match": "[$]?(.+)",
+                    "formats": ["camelCase", "snake_case", "CONSTANT_CASE", "PascalCase"]
+                  },
+                  {
+                    "selector": { "kind": "typeProperty" },
+                    "match": "[$]?(.+)",
+                    "formats": ["camelCase", "snake_case", "CONSTANT_CASE", "PascalCase"]
+                  },
+                  {
+                    "selector": { "kind": "const" },
+                    "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+                  }
+                ]
+              }
+            }
+          },
+          "suspicious": {
+            // Jest and Vitest `expect` rules: the tests use node:assert.
+            "useExpect": "off",
+            "noConditionalExpect": "off",
+            "noMisplacedAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          // Test data: literal inputs and expected values are what a test states.
+          "style": { "noMagicNumbers": "off" },
+          // A describe block holds its tests: its length is the suite's, not one function's.
+          "complexity": { "noExcessiveLinesPerFunction": "off" },
+          // A pattern next to its one assertion reads better than hoisted to the top of the file.
+          "performance": { "useTopLevelRegex": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["tests/**", "scripts/**"],
+      "linter": {
+        "rules": {
+          // Run from a shell, where the environment is their input. The shipped code reads no
+          // environment variable (tests/security/capabilities.test.ts).
+          "style": { "noProcessEnv": "off" }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/**"],
+      "linter": {
+        "rules": {
+          // Command-line tools: the console is their output.
+          "suspicious": { "noConsole": "off" }
+        }
+      }
+    }
+  ]
+}

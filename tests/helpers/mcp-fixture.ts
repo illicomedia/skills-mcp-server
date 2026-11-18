@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable, Writable } from 'node:stream';
+import type { ToolSession } from '../../dist/server/executor.js';
 import type { FredoQaMcpServer } from '../../dist/server/server.js';
+import { TEST_LICENSE_OPTIONS } from './license-fixture.ts';
 
 /** Installs fake skills (`.agents/skills/<id>/SKILL.md`) into a project folder. */
 function addSkills(project: string, skills: Record<string, string>): void {
@@ -53,7 +55,11 @@ export async function runStdio(
   server: FredoQaMcpServer,
   feed: (input: Readable) => void,
 ): Promise<string> {
-  const input = new Readable({ read() {} });
+  const input = new Readable({
+    read() {
+      // Nothing to fetch: `feed` pushes the input.
+    },
+  });
   let text = '';
   const output = new Writable({
     write(chunk, _encoding, callback) {
@@ -74,4 +80,19 @@ export async function runStdio(
     Object.defineProperty(process, 'stdout', { value: origStdout, configurable: true });
   }
   return text;
+}
+
+/**
+ * A tool session like the server's: `set_license_key` stores the key in it. Licenses are read with
+ * the test key and a throwaway home folder (TEST_LICENSE_OPTIONS), never the real license.
+ */
+export function testSession(licenseKey?: string): ToolSession {
+  const session: ToolSession = {
+    licenseKey,
+    setLicenseKey: (key) => {
+      session.licenseKey = key;
+    },
+    licenseOptions: TEST_LICENSE_OPTIONS,
+  };
+  return session;
 }

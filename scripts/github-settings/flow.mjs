@@ -29,6 +29,33 @@ function countWords({ changes, drift }) {
   return parts.join(', ');
 }
 
+const ONE_ACTION = 'Choose one of --check or --apply';
+
+/** Reads the option at `index` into `parsed`; the index of the last item it used. */
+function readSettingsOption(parsed, items, index) {
+  const item = items[index];
+  if (item === '--check' || item === '--apply') {
+    if (parsed.action !== null) {
+      throw new Error(ONE_ACTION);
+    }
+    parsed.action = item.slice(2);
+    return index;
+  }
+  if (item === '--yes' || item === '-y') {
+    parsed.yes = true;
+    return index;
+  }
+  if (item !== '--token-file') {
+    throw new Error(`Unknown option: ${item}`);
+  }
+  const file = items[index + 1];
+  if (!file) {
+    throw new Error('--token-file expects a path');
+  }
+  parsed.tokenFile = file;
+  return index + 1;
+}
+
 /**
  * The plan as a table: PATH, ACTUAL, REQUIRED. With `color`, actual values are red, required
  * ones green, and rows that need a person (undeclared settings) yellow.
@@ -100,34 +127,15 @@ export async function applySettings(ctx, declared, { yes = false } = {}) {
 
 /** Turns the command line into one action; anything unknown throws. */
 export function parseSettingsArgs(argv) {
-  const actions = [];
-  let yes = false;
-  let tokenFile = null;
+  const parsed = { action: null, yes: false, tokenFile: null };
   const items = argv.filter((item) => item !== '--');
   for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-    if (item === '--check' || item === '--apply') {
-      if (actions.length > 0) {
-        throw new Error('Choose one of --check or --apply');
-      }
-      actions.push(item.slice(2));
-    } else if (item === '--yes' || item === '-y') {
-      yes = true;
-    } else if (item === '--token-file') {
-      index += 1;
-      const file = items[index];
-      if (!file) {
-        throw new Error('--token-file expects a path');
-      }
-      tokenFile = file;
-    } else {
-      throw new Error(`Unknown option: ${item}`);
-    }
+    index = readSettingsOption(parsed, items, index);
   }
-  if (actions.length === 0) {
-    throw new Error('Choose one of --check or --apply');
+  if (parsed.action === null) {
+    throw new Error(ONE_ACTION);
   }
-  return { action: actions[0], yes, tokenFile };
+  return parsed;
 }
 
 /** The changes that make the live settings match the declaration, in a safe order, and the drift. */

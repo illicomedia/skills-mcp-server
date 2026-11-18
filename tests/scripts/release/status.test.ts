@@ -47,9 +47,7 @@ describe('scripts › release › status', () => {
       join: path.posix.join,
       readFile: () => w.changelog,
       writeFile: (file: string) => writes.push(file),
-      confirm: async () => {
-        throw new Error('status must never ask');
-      },
+      confirm: () => Promise.reject(new Error('status must never ask')),
       log: say,
       ok: say,
       warn: say,
@@ -146,9 +144,9 @@ describe('scripts › release › status', () => {
     assert.deepEqual(unreleasedSummary(''), { headings: [], entries: 0, bump: null });
   });
 
-  test('status: everything released and pushed: says so, suggests nothing', async () => {
+  test('status: everything released and pushed: says so, suggests nothing', () => {
     const { ctx, text } = world();
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.deepEqual(result, {
       version: '3.2.0',
       latest: '3.2.0',
@@ -164,7 +162,7 @@ describe('scripts › release › status', () => {
     assert.doesNotMatch(text(), /pnpm release --/u);
   });
 
-  test('status: pending commits and changelog notes: lists them and the next command', async () => {
+  test('status: pending commits and changelog notes: lists them and the next command', () => {
     const { ctx, text } = world({
       changelog:
         '# Changelog\n\n## Unreleased\n\n### Added\n\n- help\n\n### Fixed\n\n- colour\n\n## 3.2.0 - 2026-11-11\n',
@@ -172,7 +170,7 @@ describe('scripts › release › status', () => {
       unpushed: 4,
       dirty: ' M package.json\n?? notes.txt\n',
     });
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.equal(result.commitsSinceTag, 14);
     assert.equal(result.unpushed, 4);
     assert.equal(result.dirty, 2);
@@ -189,76 +187,76 @@ describe('scripts › release › status', () => {
     assert.match(out, /pnpm release --bump minor --dry-run/u);
   });
 
-  test('status: commits without changelog notes: asks for notes, suggests no bump', async () => {
+  test('status: commits without changelog notes: asks for notes, suggests no bump', () => {
     const { ctx, text } = world({ sinceTag: ['docs: typo'] });
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.equal(result.bump, null);
     assert.match(text(), /1 commit since v3\.2\.0/u);
     assert.match(text(), /no notes under "## Unreleased"/u);
   });
 
-  test('status: a version waiting under "next" points to --promote', async () => {
+  test('status: a version waiting under "next" points to --promote', () => {
     const { ctx, text } = world({
       npm: JSON.stringify({
         versions: ['3.1.0', '3.2.0'],
         'dist-tags': { latest: '3.1.0', next: '3.2.0' },
       }),
     });
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.equal(result.next, '3.2.0');
     assert.match(text(), /npm next: +v3\.2\.0/u);
     assert.match(text(), /pnpm release --promote 3\.2\.0/u);
   });
 
-  test('status: version of package.json not tagged or not on npm yet', async () => {
+  test('status: version of package.json not tagged or not on npm yet', () => {
     const { ctx, text } = world({
       tags: [],
       npm: JSON.stringify({ versions: ['3.1.0'], 'dist-tags': { latest: '3.1.0' } }),
     });
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.equal(result.tagged, false);
     assert.equal(result.commitsSinceTag, null);
     assert.match(text(), /v3\.2\.0 is not tagged/u);
     assert.match(text(), /not on npm/u);
   });
 
-  test('status: npm unreachable or package unknown: reported, never thrown', async () => {
+  test('status: npm unreachable or package unknown: reported, never thrown', () => {
     const offline = world({ npm: new Error('ENOTFOUND registry.npmjs.org') });
-    assert.equal((await status(offline.ctx, PKG)).latest, null);
+    assert.equal(status(offline.ctx, PKG).latest, null);
     assert.match(offline.text(), /npm registry not reachable/u);
 
     const unknown = world({ npm: new Error('npm error code E404') });
-    assert.equal((await status(unknown.ctx, PKG)).latest, null);
+    assert.equal(status(unknown.ctx, PKG).latest, null);
     assert.match(unknown.text(), /never published/u);
   });
 
-  test('status: notes without any heading still count, as a patch', async () => {
+  test('status: notes without any heading still count, as a patch', () => {
     const { ctx, text } = world({
       changelog: '# Changelog\n\n## Unreleased\n\n- loose\n\n## 3.2.0 - x\n',
     });
-    assert.equal((await status(ctx, PKG)).bump, 'patch');
+    assert.equal(status(ctx, PKG).bump, 'patch');
     assert.match(text(), /Unreleased notes: 1 in CHANGELOG\.md/u);
     assert.match(text(), /pnpm release --bump patch --dry-run/u);
   });
 
-  test('status: published versions without a "latest" tag show none', async () => {
+  test('status: published versions without a "latest" tag show none', () => {
     const { ctx, text } = world({ npm: JSON.stringify({ versions: ['3.2.0'], 'dist-tags': {} }) });
-    const result = await status(ctx, PKG);
+    const result = status(ctx, PKG);
     assert.equal(result.latest, null);
     assert.equal(result.next, null);
     assert.match(text(), /npm latest: none/u);
   });
 
-  test('status: another branch is named', async () => {
+  test('status: another branch is named', () => {
     const { ctx, text } = world({ branch: 'feature/x' });
-    await status(ctx, PKG);
+    status(ctx, PKG);
     assert.match(text(), /On branch feature\/x \(releases are cut from main\)/u);
   });
 
-  test('status: runs read-only commands only, writes nothing, asks nothing', async () => {
-    const runs = [{}, { sinceTag: ['a'], unpushed: 1, dirty: ' M x\n' }, { tags: [] }].map(world);
-    await Promise.all(runs.map(({ ctx }) => status(ctx, PKG)));
-    for (const { calls, writes } of runs) {
+  test('status: runs read-only commands only, writes nothing, asks nothing', () => {
+    for (const overrides of [{}, { sinceTag: ['a'], unpushed: 1, dirty: ' M x\n' }, { tags: [] }]) {
+      const { ctx, calls, writes } = world(overrides);
+      status(ctx, PKG);
       assert.deepEqual(writes, []);
       assert.ok(calls.length > 0);
       for (const call of calls) {
