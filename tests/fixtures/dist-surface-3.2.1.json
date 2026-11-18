@@ -1,0 +1,175 @@
+{
+  "audit/constants.js": [
+    "DEFAULT_IGNORED_SCAN_DIRS"
+  ],
+  "audit/context.js": [
+    "createAuditContext"
+  ],
+  "audit/domains/devops.js": [
+    "auditDevops"
+  ],
+  "audit/domains/governance.js": [
+    "auditGovernance"
+  ],
+  "audit/domains/quality.js": [
+    "auditQuality"
+  ],
+  "audit/domains/security.js": [
+    "auditSecurity"
+  ],
+  "audit/domains/supply-chain.js": [
+    "auditSupplyChain"
+  ],
+  "audit/gitignore.js": [
+    "gitignoreRules",
+    "isIgnored"
+  ],
+  "audit/index.js": [
+    "DEFAULT_IGNORED_SCAN_DIRS",
+    "LANGUAGE_RULES",
+    "auditDevops",
+    "auditGovernance",
+    "auditQuality",
+    "auditSecurity",
+    "auditSupplyChain",
+    "createAuditContext",
+    "resolveAllMatchingRules",
+    "resolveLanguageRule",
+    "runComplianceAudit"
+  ],
+  "audit/languages/cpp.js": [
+    "cppRule"
+  ],
+  "audit/languages/fallback.js": [
+    "defaultRule",
+    "makefileRule"
+  ],
+  "audit/languages/go.js": [
+    "goRule"
+  ],
+  "audit/languages/index.js": [
+    "LANGUAGE_RULES",
+    "resolveAllMatchingRules",
+    "resolveLanguageRule"
+  ],
+  "audit/languages/java.js": [
+    "javaRule"
+  ],
+  "audit/languages/node.js": [
+    "nodeRule"
+  ],
+  "audit/languages/php.js": [
+    "phpRule"
+  ],
+  "audit/languages/python.js": [
+    "pythonRule"
+  ],
+  "audit/languages/rust.js": [
+    "rustRule"
+  ],
+  "audit/languages/shell.js": [
+    "shellRule"
+  ],
+  "audit/stack-signals.js": [
+    "detectGitForge",
+    "detectWebProject"
+  ],
+  "license/keys.js": [
+    "SERVER_RELEASE_DATE",
+    "TRUSTED_LICENSE_KEYS"
+  ],
+  "license/license.js": [
+    "LICENSE_SCHEMA_URL",
+    "LICENSE_SCHEMA_VERSION",
+    "PRICING_URL",
+    "PROJECT_LICENSE_FILE",
+    "USER_LICENSE_PATH",
+    "canonicalJson",
+    "generateCanaryWatermark",
+    "provenanceId",
+    "validateLicense"
+  ],
+  "license/lock.js": [
+    "licenseLockProblem"
+  ],
+  "license/templates.js": [
+    "getCommercialLicenseText",
+    "resolveSkillLicense"
+  ],
+  "links.js": [
+    "HELP_URL"
+  ],
+  "security/path-guard.js": [
+    "copyDirInside",
+    "exists",
+    "fileSize",
+    "isDirectory",
+    "isSymbolicLink",
+    "listDir",
+    "listDirEntries",
+    "makeDirInside",
+    "readProjectText",
+    "readText",
+    "readTextBounded",
+    "realPath",
+    "removeInside",
+    "renameInside",
+    "unlinkInside",
+    "validateSafeProjectPath",
+    "validateSafeWriteTarget",
+    "writeTextInside"
+  ],
+  "security/runtime-guard.js": [
+    "SUPPORTED_NODE_RANGE",
+    "unsupportedRuntimeReason"
+  ],
+  "security/system-paths.js": [
+    "isBlockedSystemPath"
+  ],
+  "server/executor.js": [
+    "ToolExecutor"
+  ],
+  "server/framing.js": [
+    "LineFramer"
+  ],
+  "server/protocol.js": [
+    "LATEST_PROTOCOL_VERSION",
+    "SUPPORTED_PROTOCOL_VERSIONS",
+    "negotiateProtocolVersion"
+  ],
+  "server/server.js": [
+    "FredoQaMcpServer",
+    "MAX_REQUEST_BYTES"
+  ],
+  "server/tools.js": [
+    "MCP_TOOLS",
+    "findToolDefinition",
+    "validateToolParams"
+  ],
+  "skills/catalog-data.js": [
+    "SKILLS_CATALOG"
+  ],
+  "skills/catalog.js": [
+    "SkillFileEmptyError",
+    "SkillNotInstalledError",
+    "findSkill",
+    "getAvailableSkills",
+    "loadSkillContent",
+    "loadSkillLicense"
+  ],
+  "skills/installer.js": [
+    "installSkill"
+  ],
+  "skills/prune.js": [
+    "pruneSkills"
+  ],
+  "skills/stack-detection.js": [
+    "detectProjectSkills"
+  ],
+  "skills/sync.js": [
+    "syncWorkspaceSkills"
+  ],
+  "version.js": [
+    "SERVER_VERSION"
+  ]
+}

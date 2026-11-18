@@ -133,3 +133,23 @@ export function runComplianceAudit(projectPath: string, options?: AuditOptions):
     recommendations: buildRecommendations(ctx, results),
   };
 }
+
+// 3.x compatibility: 3.2.1 exported these names from this module, and the package declares no
+// "exports", so they stay importable here (tests/ci/dist-surface.test.ts). 4.0.0 removes them.
+/** @public */
+// biome-ignore lint/performance/noBarrelFile: 3.x compatibility re-exports of 3.2.1's import paths, not a barrel.
+export { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
+/** @public */
+export { createAuditContext } from './context.js';
+/** @public */
+export { auditDevops } from './domains/devops.js';
+/** @public */
+export { auditGovernance } from './domains/governance.js';
+/** @public */
+export { auditQuality } from './domains/quality.js';
+/** @public */
+export { auditSecurity } from './domains/security.js';
+/** @public */
+export { auditSupplyChain } from './domains/supply-chain.js';
+/** @public */
+export { LANGUAGE_RULES, resolveAllMatchingRules, resolveLanguageRule } from './languages/index.js';

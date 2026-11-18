@@ -10,6 +10,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 - The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
 - The package `author` is the owner's full name, Frédéric Charles Viallet.
+- Internal modules are reorganized (one module per concern, under a stricter lint), and every module path and name 3.2.1 exported still works: the package declares no `"exports"`, so a test imports each of the 93 names 3.2.1 published from its 3.2.1 path. 4.0.0 narrows the package to its command.
 - The published `package.json` holds only what users and the registries read: the build scripts, the dev tools (`devDependencies`) and the package manager pin stay in the repository. A pnpm hook (`beforePacking` in `.pnpmfile.cjs`) keeps an allowlist of fields; a test fails on any `package.json` field that is neither published nor kept back, and the release rehearsal packs the same manifest.
 
 ### Fixed
@@ -23,6 +24,8 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 - Dev tools at their newest versions at least 7 days old (`pnpm update --latest`): Biome 2.6.6, jscpd 5.4.3, knip 6.45.1, pnpm 12.19.0 (pinned by hash).
 - The type declarations of the release scripts list every export again: 14 had drifted out of four `.d.mts` files (B12). A test now fails on any runtime export a declaration file misses.
 - `pnpm run lint` builds first, like the other gates: the linter checks that every module a test imports from `dist/` exists, which a clean checkout (CI) has not built yet.
+- Tests sit next to what they test: `tests/<area>/<module>.test.ts` for the server, `tests/scripts/...` mirroring `scripts/`, and the workflow and packaging policy checks in `tests/ci/`. No test file is over 300 lines. Moving them changed no test: 452 before and after, the bodies compared one by one.
+- Maintainer scripts: one folder per tool (`scripts/release/`, `scripts/github-settings/`) and the shared helpers in `scripts/lib/`. The release's catch-all `shared.mjs` is split by content: `release/context.mjs`, `release/registry.mjs`, `lib/approve.mjs`, `lib/poll.mjs`.
 
 ## 3.2.1 - 2026-11-12
 

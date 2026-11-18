@@ -279,3 +279,11 @@ export function validateLicense(
     ? freeTier(UNUSABLE_PATH_MESSAGE)
     : result;
 }
+
+// 3.x compatibility: 3.2.1 exported these names from this module, and the package declares no
+// "exports", so they stay importable here (tests/ci/dist-surface.test.ts). 4.0.0 removes them.
+/** @public */
+// biome-ignore lint/performance/noBarrelFile: 3.x compatibility re-exports of 3.2.1's import paths, not a barrel.
+export { PRICING_URL } from '../links.js';
+/** @public */
+export { generateCanaryWatermark, provenanceId } from './watermark.js';
