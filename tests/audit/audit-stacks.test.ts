@@ -174,15 +174,51 @@ describe('audit › audit-stacks', () => {
     assert.match(qa?.details ?? '', /^Python quality gates declared \(.+\) alongside Node\.js/u);
   });
 
-  test('Audit Robustness: polyglot project credits secondary stack lockfile', () => {
-    const report = auditOf({
-      'AGENTS.md': '# QA\n',
+  test('Audit Robustness: a polyglot project passes the lockfile check only when every stack does', () => {
+    const lockfileOf = (files: Record<string, string>) =>
+      auditOf({ 'AGENTS.md': '# QA\n', ...files }).results.find(
+        (r) => r.name === 'dependency lockfile present',
+      );
+    const cargo = { 'Cargo.toml': '[package]\nname = "backend"\n' };
+    // Every stack locked: passes.
+    const locked = lockfileOf({
       'package.json': '{}',
-      'Cargo.toml': '[package]\nname = "backend"\n',
+      'pnpm-lock.yaml': 'lockfileVersion: "9.0"',
+      ...cargo,
       'Cargo.lock': '# lock\n',
     });
-    const lockfile = expectCheck(report, 'dependency lockfile present', { passed: true });
-    assert.match(lockfile?.details || '', /Rust lockfile declared/iu);
+    assert.equal(locked?.passed, true);
+    // The primary stack unlocked: a secondary stack's lockfile is no substitute.
+    const primary = lockfileOf({ 'package.json': '{}', ...cargo, 'Cargo.lock': '# lock\n' });
+    assert.equal(primary?.passed, false);
+    assert.match(
+      primary?.details ?? '',
+      /^Node package\.json detected without committed lockfile/u,
+    );
+    // A secondary stack unlocked: fails and names that stack.
+    const secondary = lockfileOf({
+      'package.json': '{}',
+      'pnpm-lock.yaml': 'lockfileVersion: "9.0"',
+      ...cargo,
+    });
+    assert.equal(secondary?.passed, false);
+    assert.match(
+      secondary?.details ?? '',
+      /^Rust, alongside Node\.js \/ TypeScript: Cargo\.lock missing/u,
+    );
+  });
+
+  test('Audit Robustness: a secondary stack with nothing to lock never passes for an unlocked one', () => {
+    for (const runner of ['Makefile', 'justfile', 'scripts/qa.sh']) {
+      const report = auditOf({
+        'AGENTS.md': '# QA\n',
+        'package.json': '{}',
+        [runner]: 'test:\n\techo ok\n',
+      });
+      const lockfile = expectCheck(report, 'dependency lockfile present', { passed: false });
+      assert.match(lockfile?.details ?? '', /without committed lockfile/u, runner);
+      assert.doesNotMatch(lockfile?.details ?? '', /not applicable/u, runner);
+    }
   });
 
   test('Audit Robustness: a polyglot project gets no credit from a secondary stack that also fails', () => {

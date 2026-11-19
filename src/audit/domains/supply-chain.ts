@@ -1,22 +1,26 @@
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
 import { resolveAllMatchingRules } from '../languages/index.js';
-import { secondaryPass } from '../languages/secondary.js';
 
-/** The supply-chain checks, each with its id. */
+/**
+ * The supply-chain checks, each with its id. Every stack the project uses must lock its own
+ * dependencies: another stack's lockfile, or its "nothing to lock", never stands in for a missing
+ * one. The first stack that fails decides, named when it is not the primary one.
+ */
 export function supplyChainChecks(ctx: AuditContext): AuditCheck[] {
-  const matchedRules = resolveAllMatchingRules(ctx);
-  const [primaryRule] = matchedRules;
-  let lockfile = primaryRule.getLockfile(ctx);
-  if (!lockfile.passed) {
-    const other = secondaryPass(matchedRules, (rule) => rule.getLockfile(ctx));
-    if (other) {
-      lockfile = {
-        ...other.result,
-        details: `${other.rule.name} lockfile declared (${other.result.details}) alongside ${primaryRule.name}.`,
-      };
-    }
-  }
+  const outcomes = resolveAllMatchingRules(ctx).map((rule) => ({
+    rule,
+    result: rule.getLockfile(ctx),
+  }));
+  const [primary] = outcomes;
+  const failing = outcomes.find(({ result }) => !result.passed) ?? primary;
+  const lockfile =
+    failing === primary
+      ? primary.result
+      : {
+          ...failing.result,
+          details: `${failing.rule.name}, alongside ${primary.rule.name}: ${failing.result.details}`,
+        };
   return [
     {
       id: 'lockfile',
