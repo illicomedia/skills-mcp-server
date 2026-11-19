@@ -15,7 +15,7 @@ import { sortedText } from '../../helpers/sort.ts';
  */
 const PINNED_INTEGRITY_SHA3_512 =
   // biome-ignore lint/security/noSecrets: a public digest of the integrity manifest, not a secret.
-  'db83829c183faa8cf592a90dafa3267167f0b416b44ffe1628a53d490846f0acde7aeda9cd1ce9fed37d6453de9c827a537ce7ccf01397fbde9db2d0ff90b4cf';
+  '92678ad2467e5f74bba0c73b3d945faf2d6328c3efd6c96720e5d17b6acfe3c01c8484283eba9c3dd9997addd30a23b88b0cd6893610d1785e57a635347373c7';
 
 const AUDIT_DIST = path.join(REPO_ROOT, 'dist', 'audit');
 const AUDIT_SRC = path.join(REPO_ROOT, 'src', 'audit');

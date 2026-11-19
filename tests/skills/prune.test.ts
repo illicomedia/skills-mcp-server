@@ -167,6 +167,26 @@ describe('skills › prune', () => {
     });
   });
 
+  test('pruneSkills: a skill whose 3.2.1 trigger is present is kept, in preview and once confirmed', () => {
+    withTempDir('fqa-prune-trigger-', (dir) => {
+      fs.writeFileSync(path.join(dir, 'tsconfig.json'), '{}');
+      fs.mkdirSync(path.join(dir, 'src', 'app'), { recursive: true });
+      for (const id of ['qa-javascript-typescript', 'qa-seo-website', 'qa-rust']) {
+        fs.mkdirSync(path.join(dir, '.agents', 'skills', id), { recursive: true });
+        fs.writeFileSync(path.join(dir, '.agents', 'skills', id, 'SKILL.md'), `# ${id}`);
+      }
+      for (const confirm of [false, true]) {
+        const result = pruneSkills(dir, { confirm });
+        assert.deepEqual(result.archivedSkills, ['qa-rust'], `confirm: ${confirm}`);
+        assert.deepEqual(
+          [...result.retainedSkills].sort(),
+          ['qa-javascript-typescript', 'qa-seo-website'],
+          `confirm: ${confirm}`,
+        );
+      }
+    });
+  });
+
   test('pruneSkills: confirmed archive with nothing retained still reports success', () => {
     withTempDir('fqa-prune-no-retain-', (tmpDir) => {
       goProjectWithSkills(tmpDir, { 'qa-rust': '# qa-rust' });

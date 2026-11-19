@@ -25,7 +25,7 @@
     }
   },
   "sources": {
-    "dirs": [".", "api", "public/api", "src"],
+    "dirs": [".", "api", "public/api", "src", "tests/php", "website/public/api"],
     "extension": ".php"
   }
 }

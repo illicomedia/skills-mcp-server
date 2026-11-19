@@ -196,6 +196,16 @@ describe('audit › audit-report', () => {
     assert.ok(Array.isArray(report.results));
   });
 
+  test('Audit: PHP sources under website/public/api or tests/php make a PHP project', () => {
+    for (const source of ['website/public/api/index.php', 'tests/php/ExampleTest.php']) {
+      const report = auditOf({ 'AGENTS.md': '# Agents\n', [source]: '<?php echo 1;\n' });
+      assert.deepEqual(report.stack.languages, ['php'], source);
+    }
+    // Contrast: the same folder without a .php file is no PHP project.
+    const report = auditOf({ 'AGENTS.md': '# Agents\n', 'tests/php/README.md': '# Notes\n' });
+    assert.equal(report.stack.languages.includes('php'), false);
+  });
+
   test('Audit: a PHP project without composer.json gets no lockfile advice (nothing to lock)', () => {
     const report = auditOf({ 'AGENTS.md': '# Agents\n', 'index.php': '<?php echo 1;\n' });
     assert.deepEqual(report.stack.languages, ['php']);

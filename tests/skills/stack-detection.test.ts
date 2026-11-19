@@ -7,6 +7,15 @@ import { detectProjectSkills } from '../../dist/skills/stack-detection.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
 
+/** The five skills a website project needs. */
+const WEB_SKILLS = [
+  'qa-accessibility',
+  'qa-cnil',
+  'qa-gdpr-rgpd',
+  'qa-performance',
+  'qa-seo-website',
+] as const;
+
 describe('skills › stack-detection', () => {
   const { project } = suiteProjects('fqa-stacks-');
 
@@ -83,6 +92,39 @@ describe('skills › stack-detection', () => {
     fs.mkdirSync(path.join(phpOnly, 'api'), { recursive: true });
     fs.writeFileSync(path.join(phpOnly, 'api', 'index.php'), '<?php');
     assert.ok(detectProjectSkills(phpOnly).includes('qa-php'));
+  });
+
+  test('detectProjectSkills: every 3.2.1 trigger still selects its skills, and so do the new ones', () => {
+    const cases: [string, readonly string[]][] = [
+      // 3.2.1 triggers, lost by the stack-routing refactor and restored.
+      ['tsconfig.json', ['qa-javascript-typescript']],
+      ['website/', WEB_SKILLS],
+      ['src/pages/', WEB_SKILLS],
+      ['src/app/', WEB_SKILLS],
+      ['public/', WEB_SKILLS],
+      ['website/public/api/index.php', ['qa-php']],
+      ['tests/php/ExampleTest.php', ['qa-php']],
+      // Triggers the audit markers added.
+      ['gradlew', ['qa-java']],
+      ['mvnw', ['qa-java']],
+      ['meson.build', ['qa-c-cpp']],
+      ['configure.ac', ['qa-c-cpp']],
+      ['index.html', WEB_SKILLS],
+      ['www/', WEB_SKILLS],
+    ];
+    for (const [name, skills] of cases) {
+      const detected = detectProjectSkills(project(name));
+      for (const skill of skills) {
+        assert.ok(detected.includes(skill), `${name} selects ${skill}`);
+      }
+    }
+  });
+
+  test('detectProjectSkills: a lone Makefile is no C/C++ project, a PHP folder without PHP no PHP one', () => {
+    assert.equal(detectProjectSkills(project('Makefile')).includes('qa-c-cpp'), false);
+    for (const name of ['website/public/api/openapi.json', 'tests/php/']) {
+      assert.equal(detectProjectSkills(project(name)).includes('qa-php'), false, name);
+    }
   });
 
   test('detectProjectSkills: MCP via mcpName, server.json, and SDK deps — not a bare substring', () => {

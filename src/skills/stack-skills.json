@@ -39,6 +39,22 @@
       "files": ["Cargo.toml", "go.mod", "package.json"],
       "dirs": []
     },
+    "typescript": {
+      "skills": ["qa-javascript-typescript"],
+      "files": ["tsconfig.json"],
+      "dirs": []
+    },
+    "web": {
+      "skills": [
+        "qa-accessibility",
+        "qa-cnil",
+        "qa-gdpr-rgpd",
+        "qa-performance",
+        "qa-seo-website"
+      ],
+      "files": [],
+      "dirs": ["public", "src/app", "src/pages", "website"]
+    },
     "well-known": {
       "skills": ["qa-well-known"],
       "files": [],
