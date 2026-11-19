@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
+import { resultsOf } from '../../dist/audit/checks.js';
+import { createAuditContext } from '../../dist/audit/context.js';
+import { devopsChecks } from '../../dist/audit/domains/devops.js';
+import { governanceChecks } from '../../dist/audit/domains/governance.js';
+import { qualityChecks } from '../../dist/audit/domains/quality.js';
+import { securityChecks } from '../../dist/audit/domains/security.js';
+import { supplyChainChecks } from '../../dist/audit/domains/supply-chain.js';
 import { runComplianceAudit } from '../../dist/audit/index.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
@@ -22,6 +29,30 @@ describe('audit › audit-report', () => {
       assert.strictEqual(preview.score, 0);
       assert.strictEqual(preview.totalChecks, 0);
       assert.match(preview.message || '', /requires explicit user confirmation/iu);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('domain checks aggregate to the report results, without exposing check ids', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-domains-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+      fs.writeFileSync(path.join(dir, '.qa-license.json'), '{}');
+      const ctx = createAuditContext(dir);
+      const results = resultsOf([
+        ...governanceChecks(ctx),
+        ...securityChecks(ctx),
+        ...qualityChecks(ctx),
+        ...supplyChainChecks(ctx),
+        ...devopsChecks(ctx),
+      ]);
+      assert.deepEqual(results, runComplianceAudit(dir, { confirm: true }).results);
+      assert.equal(results.length, 12, 'every check ran, the license file one included');
+      assert.deepEqual(
+        results.filter((result) => 'id' in result),
+        [],
+      );
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -117,6 +148,7 @@ describe('audit › audit-report', () => {
       'Cargo.toml': '[package]\nname = "cli"\nversion = "0.1.0"\n',
       'Cargo.lock': '# lock\n',
       'deny.toml': '[licenses]\n',
+      'tests/smoke.rs': '#[test] fn smoke() {}\n',
     });
     const agentsCheck = expectCheck(report, 'AGENTS.md present', {
       passed: true,
@@ -169,7 +201,8 @@ describe('audit › audit-report', () => {
     assert.deepEqual(report.stack.languages, ['php']);
     assert.equal(report.stack.hasManifest, false);
     const lockfile = report.results.find((r) => r.name === 'dependency lockfile present');
-    assert.equal(lockfile?.passed, false);
+    assert.equal(lockfile?.passed, true);
+    assert.equal(lockfile?.severity, 'info');
     assert.ok(
       !report.recommendations.some((text) => text.startsWith('Commit a dependency lockfile')),
     );

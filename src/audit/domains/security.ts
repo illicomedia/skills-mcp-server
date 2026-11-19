@@ -1,7 +1,9 @@
 import { PROJECT_LICENSE_FILE } from '../../license/license.js';
+import type { AuditCheck } from '../checks.js';
+import type { AuditContext } from '../context.types.js';
 import { gitignoreRules, isIgnored } from '../gitignore.js';
-import { KEY_FILES, PROJECT_MARKERS } from '../project-markers.js';
-import type { AuditCheckResult, AuditContext } from '../types.js';
+import { KEY_FILES, PROJECT_MARKERS } from '../markers/project-markers.js';
+import type { AuditCheckResult } from '../report.types.js';
 
 /** How many unignored key files a finding names, at most. */
 const KEY_FILES_SHOWN = 3;
@@ -137,11 +139,14 @@ function checkLicenseFileIgnored(ctx: AuditContext): AuditCheckResult[] {
   ];
 }
 
-export function auditSecurity(ctx: AuditContext): AuditCheckResult[] {
+/** The security checks, each with its id. */
+export function securityChecks(ctx: AuditContext): AuditCheck[] {
   return [
-    checkVulnerabilityPolicy(ctx),
-    checkGitignoreEnv(ctx),
-    checkPrivateKeyHygiene(ctx),
-    ...checkLicenseFileIgnored(ctx),
+    { id: 'disclosure-policy', result: checkVulnerabilityPolicy(ctx) },
+    { id: 'env-ignored', result: checkGitignoreEnv(ctx) },
+    { id: 'key-hygiene', result: checkPrivateKeyHygiene(ctx) },
+    ...checkLicenseFileIgnored(ctx).map(
+      (result): AuditCheck => ({ id: 'license-file-ignored', result }),
+    ),
   ];
 }

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../markers/schema.json",
+  "markers": {
+    "buildRunners": {
+      "files": ["Makefile", "justfile", "scripts/qa.sh"]
+    }
+  }
+}

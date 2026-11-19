@@ -1,21 +1,18 @@
-import { isDirectory, listDir } from '../../security/path-guard.js';
-import { CI_WORKFLOWS, PROJECT_MARKERS } from '../project-markers.js';
-import type { AuditCheckResult, AuditContext } from '../types.js';
+import type { AuditCheck } from '../checks.js';
+import type { AuditContext } from '../context.types.js';
+import { CI_WORKFLOWS, PROJECT_MARKERS } from '../markers/project-markers.js';
+import type { AuditCheckResult } from '../report.types.js';
 
-/** A CI folder that holds at least one workflow file. */
-function hasWorkflowFiles(dir: string | null): boolean {
-  return (
-    dir !== null &&
-    isDirectory(dir) &&
-    listDir(dir).some((name) =>
-      CI_WORKFLOWS.extensions.some((extension) => name.endsWith(extension)),
-    )
-  );
+/** A CI folder (at the project or a parent) that holds at least one workflow file. */
+function hasWorkflowFiles(ctx: AuditContext, dir: string): boolean {
+  return ctx
+    .readFindUpDir(dir)
+    .some((name) => CI_WORKFLOWS.extensions.some((extension) => name.endsWith(extension)));
 }
 
 function hasCiWorkflow(ctx: AuditContext): boolean {
   return (
-    CI_WORKFLOWS.dirs.some((dir) => hasWorkflowFiles(ctx.findUp(dir))) ||
+    CI_WORKFLOWS.dirs.some((dir) => hasWorkflowFiles(ctx, dir)) ||
     PROJECT_MARKERS.ciConfig.isFoundIn(ctx)
   );
 }
@@ -46,6 +43,7 @@ function checkCiWorkflows(ctx: AuditContext): AuditCheckResult {
   );
 }
 
-export function auditDevops(ctx: AuditContext): AuditCheckResult[] {
-  return [checkCiWorkflows(ctx)];
+/** The DevOps checks, each with its id. */
+export function devopsChecks(ctx: AuditContext): AuditCheck[] {
+  return [{ id: 'ci-workflow', result: checkCiWorkflows(ctx) }];
 }

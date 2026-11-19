@@ -12,6 +12,8 @@ describe('audit › audit-stacks', () => {
       'AGENTS.md': '# QA Policy\n',
       'SECURITY.md': '# Vulnerability Disclosure\n',
       'Cargo.toml': '[package]\nname = "mdbro"\nversion = "0.1.0"\n',
+      'clippy.toml': 'msrv = "1.70"\n',
+      'tests/smoke.rs': '#[test] fn smoke() {}\n',
       '.gitignore': 'target/\n',
     });
     const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
@@ -26,6 +28,8 @@ describe('audit › audit-stacks', () => {
       'AGENTS.md': '# QA Policy\n',
       'SECURITY.md': '# Vulnerability Disclosure\n',
       'go.mod': 'module example.com/service\n',
+      '.golangci.yml': 'run:\n  timeout: 2m\n',
+      'service_test.go': 'package main\n',
       '.gitignore': 'bin/\n',
     });
     const blockers = report.results.filter((r) => r.severity === 'blocker' && !r.passed);
@@ -61,6 +65,7 @@ describe('audit › audit-stacks', () => {
       LICENSE: 'Apache 2.0\n',
       // biome-ignore lint/security/noSecrets: a minimal Maven project file, not a secret.
       'pom.xml': '<project><modelVersion>4.0.0</modelVersion></project>\n',
+      'scripts/qa.sh': '#!/usr/bin/env bash\nexit 0\n',
       '.gitignore': 'target/\n',
       '.github/workflows/ci.yml': 'name: Java CI\n',
       'src/test/java/AppTest.java': 'class AppTest {}\n',
@@ -98,6 +103,7 @@ describe('audit › audit-stacks', () => {
       LICENSE: 'MIT\n',
       'composer.json': JSON.stringify({ name: 'acme/service', require: {} }),
       'composer.lock': JSON.stringify({}),
+      'scripts/qa.sh': '#!/usr/bin/env bash\nexit 0\n',
       'phpstan.neon': 'parameters:\n  level: max\n',
       'phpunit.xml': '<phpunit></phpunit>\n',
       '.gitignore': 'vendor/\n',
@@ -135,9 +141,11 @@ describe('audit › audit-stacks', () => {
       'AGENTS.md': '',
       'package.json': JSON.stringify({ name: 'frontend-and-backend', scripts: {} }),
       'Cargo.toml': '[package]\nname = "backend"\n',
+      // *_test.rs (not tests/) so Node does not claim the suite via its tests/ marker.
+      'api_test.rs': '#[test] fn api() {}\n',
     });
     const testCheck = expectCheck(report, 'automated test suite declared', { passed: true });
-    assert.match(testCheck?.details || '', /Rust test framework/iu);
+    assert.match(testCheck?.details || '', /Rust/iu);
   });
 
   test('Audit: malformed package.json triggers catch block', () => {
@@ -158,11 +166,23 @@ describe('audit › audit-stacks', () => {
       'package.json': '{}',
       // biome-ignore lint/security/noSecrets: a minimal pyproject.toml, not a secret.
       'pyproject.toml': '[project]\nname = "app"\n',
+      'tox.ini': '[tox]\nenvlist = py312\n',
     });
     const qa = report.results.find((r) => r.category === 'quality' && r.name.includes('qa:'));
     assert.equal(qa?.passed, true);
     assert.equal(qa?.name, 'qa:starter / python quality gates declared');
     assert.match(qa?.details ?? '', /^Python quality gates declared \(.+\) alongside Node\.js/u);
+  });
+
+  test('Audit Robustness: polyglot project credits secondary stack lockfile', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA\n',
+      'package.json': '{}',
+      'Cargo.toml': '[package]\nname = "backend"\n',
+      'Cargo.lock': '# lock\n',
+    });
+    const lockfile = expectCheck(report, 'dependency lockfile present', { passed: true });
+    assert.match(lockfile?.details || '', /Rust lockfile declared/iu);
   });
 
   test('Audit Robustness: a polyglot project gets no credit from a secondary stack that also fails', () => {

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../markers/schema.json",
+  "markers": {
+    "scriptedTests": {
+      "files": ["scripts/test.sh"],
+      "dirs": ["test", "tests"]
+    }
+  }
+}

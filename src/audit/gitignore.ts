@@ -1,12 +1,13 @@
-import type { AuditContext } from './types.js';
+import type { AuditContext } from './context.types.js';
 
 const GLOB_CHARS = /[*?]/u;
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 const TRAILING_CR = /\r$/u;
 /** Trailing spaces, unless the last one is escaped (gitignore rule). */
 const UNESCAPED_TRAILING_SPACES = /(?<!\\) +$/u;
-/** A slash, a bracket or a backslash: the pattern needs the full matcher. */
-const PATH_OR_CLASS_CHARS = /[/[\\]/u;
+/** A bracket or a backslash: the pattern needs the full matcher (we stay fail-closed). */
+const CLASS_OR_ESCAPE = /[[\\]/u;
+const HAS_SLASH = /\//u;
 const DOUBLE_STAR_PREFIX = '**/';
 
 /**
@@ -27,7 +28,14 @@ interface GitignoreRule {
   negated: boolean;
   anchored: boolean;
   folderOnly: boolean;
-  matches: ((name: string) => boolean) | null;
+  /** Name rules match a single path segment; path rules match the relative path. */
+  scope: 'name' | 'path';
+  matches: ((value: string) => boolean) | null;
+}
+
+/** Escape one literal character for a RegExp character class / body. */
+function escapeRegexChar(char: string): string {
+  return char.replace(/[.+^${}()|]/gu, '\\$&');
 }
 
 /** A glob without "/", "[" or a backslash ("*" and "?" stop at "/"); plain names skip RegExp. */
@@ -45,11 +53,51 @@ function nameMatcher(pattern: string, ignoreCase: boolean): (name: string) => bo
       if (char === '?') {
         return '[^/]';
       }
-      return char.replace(/[.+^${}()|]/gu, '\\$&');
+      return escapeRegexChar(char);
     })
     .join('');
   const glob = new RegExp(`^${body}$`, ignoreCase ? 'i' : '');
   return (name) => glob.test(name);
+}
+
+const DOUBLE_STAR = '**';
+const DOUBLE_STAR_SLASH = '**/';
+
+/** One path-glob token at `index`: the regex fragment and how far to advance. */
+function pathGlobToken(pattern: string, index: number): { fragment: string; next: number } {
+  if (pattern.startsWith(DOUBLE_STAR_SLASH, index)) {
+    return { fragment: '(?:.*/)?', next: index + DOUBLE_STAR_SLASH.length };
+  }
+  if (
+    pattern.startsWith(DOUBLE_STAR, index) &&
+    (index + DOUBLE_STAR.length === pattern.length || pattern[index + DOUBLE_STAR.length] === '/')
+  ) {
+    return { fragment: '.*', next: index + DOUBLE_STAR.length };
+  }
+  const char = pattern[index];
+  if (char === '*') {
+    return { fragment: '[^/]*', next: index + 1 };
+  }
+  if (char === '?') {
+    return { fragment: '[^/]', next: index + 1 };
+  }
+  return { fragment: escapeRegexChar(char), next: index + 1 };
+}
+
+/**
+ * Path globs with "/" but without "[" or "\\": "*" / "?" stay within a segment, "**" crosses
+ * directories. Patterns that contain a slash are relative to the .gitignore directory.
+ */
+function pathMatcher(pattern: string, ignoreCase: boolean): (relPath: string) => boolean {
+  let i = 0;
+  let body = '^';
+  while (i < pattern.length) {
+    const token = pathGlobToken(pattern, i);
+    body += token.fragment;
+    i = token.next;
+  }
+  const glob = new RegExp(`${body}$`, ignoreCase ? 'i' : '');
+  return (relPath) => glob.test(relPath);
 }
 
 /** One rule line (not blank, not a comment): its rule, or null when it applies to nothing here. */
@@ -72,8 +120,27 @@ function parseRule(line: string, fromParent: boolean): GitignoreRule | null {
   if (pattern === '' || (anchored && fromParent)) {
     return null;
   }
-  const matches = PATH_OR_CLASS_CHARS.test(pattern) ? null : nameMatcher(pattern, negated);
-  return { negated, anchored, folderOnly, matches };
+  if (CLASS_OR_ESCAPE.test(pattern)) {
+    return { negated, anchored, folderOnly, scope: 'name', matches: null };
+  }
+  if (HAS_SLASH.test(pattern)) {
+    // Path patterns are relative to the .gitignore directory. From a parent .gitignore the
+    // audited project's relative paths do not line up, so stay fail-closed.
+    return {
+      negated,
+      anchored,
+      folderOnly,
+      scope: 'path',
+      matches: fromParent ? null : pathMatcher(pattern, negated),
+    };
+  }
+  return {
+    negated,
+    anchored,
+    folderOnly,
+    scope: 'name',
+    matches: nameMatcher(pattern, negated),
+  };
 }
 
 /**
@@ -108,9 +175,20 @@ const parsed = new WeakMap<AuditContext, GitignoreRule[]>();
  * What one rule says about a path: ignored (true), not ignored (false), or nothing (null). A rule
  * that cannot be evaluated never ignores; as a negation it restores the path (fail closed).
  */
-function ruleDecision(rule: GitignoreRule, segments: string[], folders: string[]): boolean | null {
+function ruleDecision(
+  rule: GitignoreRule,
+  relPath: string,
+  segments: string[],
+  folders: string[],
+): boolean | null {
   if (rule.matches === null) {
     return rule.negated ? false : null;
+  }
+  if (rule.scope === 'path') {
+    const candidates = rule.folderOnly
+      ? folders.map((_, index) => segments.slice(0, index + 1).join('/'))
+      : [relPath];
+    return candidates.some(rule.matches) ? !rule.negated : null;
   }
   const names = rule.folderOnly ? folders : segments;
   const candidates = rule.anchored ? names.slice(0, 1) : names;
@@ -131,17 +209,18 @@ export function gitignoreRules(ctx: AuditContext): readonly GitignoreRule[] {
 /**
  * Whether git would ignore `relPath` (a file, relative to the audited project). The last matching
  * rule wins; a rule without "/" matches the file's name or any folder above it, an anchored one
- * only the top entry, a folder rule ("name/") only folders.
+ * only the top entry, a folder rule ("name/") only folders. Path patterns with "/" (no "[" / "\\")
+ * match the relative path from the .gitignore directory.
  *
- * Fail closed: a rule that cannot be evaluated ("[...]", a backslash, a path with "/") never
- * counts as ignoring the file, and such a negation restores it.
+ * Fail closed: a rule that cannot be evaluated ("[...]", a backslash) never counts as ignoring the
+ * file, and such a negation restores it.
  */
 export function isIgnored(rules: readonly GitignoreRule[], relPath: string): boolean {
   const segments = relPath.split('/');
   const folders = segments.slice(0, -1);
   // Rules come last first: the first one that decides is the one git would apply.
   for (const rule of rules) {
-    const decision = ruleDecision(rule, segments, folders);
+    const decision = ruleDecision(rule, relPath, segments, folders);
     if (decision !== null) {
       return decision;
     }

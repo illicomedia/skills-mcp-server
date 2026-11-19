@@ -48,7 +48,13 @@ describe('e2e › package', () => {
   test('Package: every shipped dist file comes from a current source file (no stale build output)', () => {
     const orphans = packed.files
       .filter((file) => file.startsWith('dist/'))
-      .map((file) => file.replace(/^dist\//u, 'src/').replace(/(?:\.d\.ts|\.js)$/u, '.ts'))
+      .map((file) => {
+        const underSrc = file.replace(/^dist\//u, 'src/');
+        if (underSrc.endsWith('.json')) {
+          return underSrc;
+        }
+        return underSrc.replace(/(?:\.d\.ts|\.js)$/u, '.ts');
+      })
       .filter((source) => !fs.existsSync(path.join(ROOT, source)));
     assert.deepStrictEqual(orphans, []);
   });

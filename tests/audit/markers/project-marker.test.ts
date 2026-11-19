@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { ProjectMarker } from '../../dist/audit/project-marker.js';
+import { ProjectMarker } from '../../../dist/audit/markers/project-marker.js';
 
 /** Probes over fixed paths: files at the root, files in a parent folder, folders. */
 function projectWith(existing: { files?: string[]; parentFiles?: string[]; dirs?: string[] }) {
@@ -15,7 +15,7 @@ function projectWith(existing: { files?: string[]; parentFiles?: string[]; dirs?
   };
 }
 
-describe('audit › project-marker', () => {
+describe('audit › markers › project-marker', () => {
   const marker = new ProjectMarker({
     files: ['app.lock'],
     parentFiles: ['root.lock'],

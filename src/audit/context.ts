@@ -8,6 +8,7 @@ import {
   readProjectText,
 } from '../security/path-guard.js';
 import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
+import type { AuditContext, GitForge, LanguageFlags, StackTraits } from './context.types.js';
 import { CPP_MARKERS } from './languages/cpp/markers.js';
 import { GO_MARKERS } from './languages/go/markers.js';
 import { JAVA_MARKERS } from './languages/java/markers.js';
@@ -17,9 +18,8 @@ import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
 import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
-import { PROJECT_MARKERS } from './project-markers.js';
+import { PROJECT_MARKERS } from './markers/project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
-import type { AuditContext, GitForge, LanguageFlags, ProjectFiles, StackTraits } from './types.js';
 
 /** A Makefile target named qa* or test*. */
 const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
@@ -50,130 +50,143 @@ function readDirAt(dir: string): string[] {
   }
 }
 
-/** The nearest `rel` from `root` upward; the search stops at the repository root (`.git`). */
-function findUp(root: string, rel: string): string | null {
-  let dir: string | null = root;
-  while (dir !== null) {
-    const candidate = path.join(dir, rel);
-    if (exists(candidate)) {
-      return candidate;
-    }
-    const parent = path.dirname(dir);
-    dir = parent === dir || exists(path.join(dir, '.git')) ? null : parent;
+/**
+ * One audited project: its root, detected stack, forge, and fail-soft filesystem probes.
+ * Callers keep using the AuditContext shape; this class owns the root path as identity.
+ */
+class ProjectAuditContext implements AuditContext {
+  readonly projectPath: string;
+  readonly resolvedPath: string;
+  readonly parentPath: string;
+  readonly stack: LanguageFlags & StackTraits;
+  readonly detectedForge: GitForge;
+
+  constructor(projectPath: string) {
+    this.projectPath = projectPath;
+    this.resolvedPath = path.resolve(projectPath);
+    this.parentPath = path.dirname(this.resolvedPath);
+    const languages = this.#detectLanguages();
+    this.stack = { ...languages, ...this.#detectTraits(languages) };
+    this.detectedForge = this.#gitForge();
   }
-  return null;
-}
 
-/** Files under `root` matching `predicate`, at most `maxDepth` folders deep, skipping ignored ones. */
-function findFilesUnder(
-  root: string,
-  maxDepth: number,
-  predicate: (relPath: string, fileName: string) => boolean,
-): string[] {
-  const matches: string[] = [];
-  const walk = (currentDir: string, currentRel: string, depth: number): void => {
-    if (depth > maxDepth) {
-      return;
-    }
-    for (const entry of readEntries(currentDir)) {
-      const relPath = currentRel ? `${currentRel}/${entry.name}` : entry.name;
-      if (entry.isDirectory() && !DEFAULT_IGNORED_SCAN_DIRS.has(entry.name)) {
-        walk(path.join(currentDir, entry.name), relPath, depth + 1);
-      } else if (entry.isFile() && predicate(relPath, entry.name)) {
-        matches.push(relPath);
+  fileExists(rel: string): boolean {
+    return exists(path.join(this.resolvedPath, rel));
+  }
+
+  findUp(rel: string): string | null {
+    let dir: string | null = this.resolvedPath;
+    while (dir !== null) {
+      const candidate = path.join(dir, rel);
+      if (exists(candidate)) {
+        return candidate;
       }
+      const parent = path.dirname(dir);
+      dir = parent === dir || exists(path.join(dir, '.git')) ? null : parent;
     }
-  };
-  walk(root, '', 1);
-  return matches;
-}
+    return null;
+  }
 
-function projectFiles(root: string): ProjectFiles {
-  const nearest = (rel: string): string | null => findUp(root, rel);
-  // A file found above the project (in a parent folder of the same repository), or null.
-  const inParent = (rel: string): string | null => {
-    const found = nearest(rel);
-    return found !== null && path.dirname(found) !== root ? found : null;
-  };
-  return {
-    fileExists: (rel) => exists(path.join(root, rel)),
-    findUp: nearest,
-    parentFileExists: (rel) => inParent(rel) !== null,
-    readParentFile: (rel) => {
-      const found = inParent(rel);
-      return found === null ? null : readText(found);
-    },
-    hasDir: (rel) => {
-      const dir = path.join(root, rel);
-      return exists(dir) && isDirectory(dir);
-    },
-    readFile: (rel) => readText(path.join(root, rel)),
-    readDir: (rel) => readDirAt(path.join(root, rel)),
-    findFiles: (maxDepth, predicate) => findFilesUnder(root, maxDepth, predicate),
-  };
-}
+  parentFileExists(rel: string): boolean {
+    return this.#inParent(rel) !== null;
+  }
 
-/** Stack detection across the 8 Fredo QA language skills, from each stack's marker files. */
-function detectLanguages(files: ProjectFiles): LanguageFlags {
-  // Source files in one of these folders (an unreadable folder holds none).
-  const hasSources = ({ dirs, extension }: { dirs: readonly string[]; extension: string }) =>
-    dirs.some((dir) => files.readDir(dir).some((name) => name.endsWith(extension)));
-  const isRust = RUST_MARKERS.manifest.isFoundIn(files);
-  const isGo = GO_MARKERS.manifest.isFoundIn(files);
-  const isNode = NODE_MARKERS.manifest.isFoundIn(files);
-  const isPython = PYTHON_MARKERS.project.isFoundIn(files);
-  const isJava = JAVA_MARKERS.project.isFoundIn(files);
-  const isCpp = CPP_MARKERS.project.isFoundIn(files);
-  const isPhp = PHP_MARKERS.manifest.isFoundIn(files) || hasSources(PHP_SOURCES);
-  const isBash =
-    !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-    (hasSources(SHELL_SOURCES) || SHELL_MARKERS.tooling.isFoundIn(files));
-  return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
-}
+  readParentFile(rel: string): string | null {
+    const found = this.#inParent(rel);
+    return found === null ? null : readText(found);
+  }
 
-/** What the project has beyond its languages: QA runners, agent files, web origin, manifests. */
-function detectTraits(files: ProjectFiles, languages: LanguageFlags): StackTraits {
-  const { fileExists, hasDir, readFile } = files;
-  const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
-  const makefile = readFile('Makefile') ?? '';
-  const hasLocalQaRunner =
-    PROJECT_MARKERS.localQaRunners.isFoundIn(files) || MAKEFILE_QA_TARGET.test(makefile);
-  // Aligns with qa-core / qa-well-known: security.txt applies to HTTP origins, not CLI/libs/MCP.
-  const isWebProject = detectWebProject(fileExists, hasDir);
-  return {
-    hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(files),
-    hasLocalQaRunner,
-    hasAgentArtifacts: PROJECT_MARKERS.agentArtifacts.isFoundIn(files),
-    isOfflineCliProject: !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner),
-    isWebProject,
-    hasEnvFiles: PROJECT_MARKERS.envFiles.isFoundIn(files),
-    hasManifest:
-      isNode ||
-      isRust ||
-      isGo ||
-      isPython ||
-      isJava ||
-      isCpp ||
-      PHP_MARKERS.manifest.isFoundIn(files),
-  };
-}
+  hasDir(rel: string): boolean {
+    const dir = path.join(this.resolvedPath, rel);
+    return exists(dir) && isDirectory(dir);
+  }
 
-/** The code forge of the repository the project is in, from its git remote configuration. */
-function gitForge({ findUp: nearest }: ProjectFiles): GitForge {
-  const gitConfig = nearest('.git/config');
-  return detectGitForge(gitConfig === null ? '' : (readText(gitConfig) ?? ''));
+  readFile(rel: string): string | null {
+    return readText(path.join(this.resolvedPath, rel));
+  }
+
+  readDir(rel: string): string[] {
+    return readDirAt(path.join(this.resolvedPath, rel));
+  }
+
+  readFindUpDir(rel: string): string[] {
+    const found = this.findUp(rel);
+    return found === null ? [] : readDirAt(found);
+  }
+
+  findFiles(maxDepth: number, predicate: (relPath: string, fileName: string) => boolean): string[] {
+    const matches: string[] = [];
+    const walk = (currentDir: string, currentRel: string, depth: number): void => {
+      if (depth > maxDepth) {
+        return;
+      }
+      for (const entry of readEntries(currentDir)) {
+        const relPath = currentRel ? `${currentRel}/${entry.name}` : entry.name;
+        if (entry.isDirectory() && !DEFAULT_IGNORED_SCAN_DIRS.has(entry.name)) {
+          walk(path.join(currentDir, entry.name), relPath, depth + 1);
+        } else if (entry.isFile() && predicate(relPath, entry.name)) {
+          matches.push(relPath);
+        }
+      }
+    };
+    walk(this.resolvedPath, '', 1);
+    return matches;
+  }
+
+  /** A file found above the project (same repository), or null. */
+  #inParent(rel: string): string | null {
+    const found = this.findUp(rel);
+    return found !== null && path.dirname(found) !== this.resolvedPath ? found : null;
+  }
+
+  #hasSources({ dirs, extension }: { dirs: readonly string[]; extension: string }): boolean {
+    return dirs.some((dir) => this.readDir(dir).some((name) => name.endsWith(extension)));
+  }
+
+  #detectLanguages(): LanguageFlags {
+    const isRust = RUST_MARKERS.manifest.isFoundIn(this);
+    const isGo = GO_MARKERS.manifest.isFoundIn(this);
+    const isNode = NODE_MARKERS.manifest.isFoundIn(this);
+    const isPython = PYTHON_MARKERS.project.isFoundIn(this);
+    const isJava = JAVA_MARKERS.project.isFoundIn(this);
+    const isCpp = CPP_MARKERS.project.isFoundIn(this);
+    const isPhp = PHP_MARKERS.manifest.isFoundIn(this) || this.#hasSources(PHP_SOURCES);
+    const isBash =
+      !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
+      (this.#hasSources(SHELL_SOURCES) || SHELL_MARKERS.tooling.isFoundIn(this));
+    return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
+  }
+
+  #detectTraits(languages: LanguageFlags): StackTraits {
+    const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
+    const makefile = this.readFile('Makefile') ?? '';
+    const hasLocalQaRunner =
+      PROJECT_MARKERS.localQaRunners.isFoundIn(this) || MAKEFILE_QA_TARGET.test(makefile);
+    const isWebProject = detectWebProject(this.fileExists.bind(this), this.hasDir.bind(this));
+    return {
+      hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(this),
+      hasLocalQaRunner,
+      hasAgentArtifacts: PROJECT_MARKERS.agentArtifacts.isFoundIn(this),
+      isOfflineCliProject: !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner),
+      isWebProject,
+      hasEnvFiles: PROJECT_MARKERS.envFiles.isFoundIn(this),
+      hasManifest:
+        isNode ||
+        isRust ||
+        isGo ||
+        isPython ||
+        isJava ||
+        isCpp ||
+        PHP_MARKERS.manifest.isFoundIn(this),
+    };
+  }
+
+  #gitForge(): GitForge {
+    const gitConfig = this.findUp('.git/config');
+    return detectGitForge(gitConfig === null ? '' : (readText(gitConfig) ?? ''));
+  }
 }
 
 export function createAuditContext(projectPath: string): AuditContext {
-  const resolvedPath = path.resolve(projectPath);
-  const files = projectFiles(resolvedPath);
-  const languages = detectLanguages(files);
-  return {
-    projectPath,
-    resolvedPath,
-    parentPath: path.dirname(resolvedPath),
-    stack: { ...languages, ...detectTraits(files, languages) },
-    detectedForge: gitForge(files),
-    ...files,
-  };
+  return new ProjectAuditContext(projectPath);
 }

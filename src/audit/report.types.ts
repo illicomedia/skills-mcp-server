@@ -1,0 +1,57 @@
+/**
+ * Public compliance-report shapes (produced by runComplianceAudit in index.ts).
+ */
+
+import type { GitForge } from './context.types.js';
+
+export type AuditSeverity = 'blocker' | 'warning' | 'info';
+
+export interface AuditCheckResult {
+  category: string;
+  name: string;
+  passed: boolean;
+  severity: AuditSeverity;
+  details: string;
+}
+
+export interface AuditOptions {
+  confirm?: boolean;
+}
+
+/** Compact stack snapshot for agents (languages, web vs CLI, forge). */
+export interface AuditStackSummary {
+  languages: string[];
+  isWebProject: boolean;
+  isOfflineCliProject: boolean;
+  hasLocalQaRunner: boolean;
+  hasManifest: boolean;
+  detectedForge: GitForge;
+}
+
+/** Split view so agents list what is OK as well as what needs attention. */
+export interface AuditSummary {
+  ok: string[];
+  attention: string[];
+}
+
+export interface AuditReport {
+  projectPath: string;
+  timestamp: string;
+  status: 'ready' | 'needs_attention';
+  prerequisites: string;
+  /** Share of presence checks that found their file or script, 0-100. */
+  score: number;
+  scope: string;
+  totalChecks: number;
+  passedChecks: number;
+  failedChecks: number;
+  /** Detected project stack used to choose checks (empty in preview-only mode). */
+  stack: AuditStackSummary;
+  /** Human-readable pass/fail lists derived from results. */
+  summary: AuditSummary;
+  results: AuditCheckResult[];
+  recommendations: string[];
+  previewOnly?: boolean;
+  requiresConfirmation?: boolean;
+  message?: string;
+}

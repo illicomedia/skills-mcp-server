@@ -64,8 +64,9 @@ describe('audit › audit-gitignore-secrets', () => {
     ['certs/\n!certs/\n', true],
     ['*\n', true],
     ['*.KEY\n', true],
-    ['certs/*.key\n', false],
+    ['certs/*.key\n', true],
     ['*.key\n!*.KEY\n', false],
+    // Git does not re-include a file under an excluded directory; we do not model that quirk.
     ['certs/\n!certs/server.key\n', false],
     ['certs/\n!server.key\n', false],
     ['', true],

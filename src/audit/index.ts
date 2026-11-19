@@ -1,19 +1,19 @@
 import { validateSafeProjectPath } from '../security/path-guard.js';
+import { type AuditCheck, resultsOf } from './checks.js';
 import { createAuditContext } from './context.js';
-import { auditDevops } from './domains/devops.js';
-import { auditGovernance } from './domains/governance.js';
-import { auditQuality } from './domains/quality.js';
-import { auditSecurity } from './domains/security.js';
-import { auditSupplyChain } from './domains/supply-chain.js';
+import { devopsChecks } from './domains/devops.js';
+import { governanceChecks } from './domains/governance.js';
+import { qualityChecks } from './domains/quality.js';
+import { securityChecks } from './domains/security.js';
+import { supplyChainChecks } from './domains/supply-chain.js';
 import { buildRecommendations } from './recommendations.js';
 import type {
   AuditCheckResult,
-  AuditContext,
   AuditOptions,
   AuditReport,
   AuditStackSummary,
   AuditSummary,
-} from './types.js';
+} from './report.types.js';
 
 const PERCENT = 100;
 
@@ -29,7 +29,7 @@ const EMPTY_STACK: AuditStackSummary = {
   detectedForge: 'unknown',
 };
 
-function summarizeStack(ctx: AuditContext): AuditStackSummary {
+function summarizeStack(ctx: ReturnType<typeof createAuditContext>): AuditStackSummary {
   const languageFlags: [boolean, string][] = [
     [ctx.stack.isNode, 'node'],
     [ctx.stack.isPython, 'python'],
@@ -108,14 +108,14 @@ export function runComplianceAudit(projectPath: string, options?: AuditOptions):
     return previewReport(safePath);
   }
   const ctx = createAuditContext(safePath);
-  // The domains run in the canonical check order (checks 1-11).
-  const results: AuditCheckResult[] = [
-    ...auditGovernance(ctx),
-    ...auditSecurity(ctx),
-    ...auditQuality(ctx),
-    ...auditSupplyChain(ctx),
-    ...auditDevops(ctx),
+  const checks: AuditCheck[] = [
+    ...governanceChecks(ctx),
+    ...securityChecks(ctx),
+    ...qualityChecks(ctx),
+    ...supplyChainChecks(ctx),
+    ...devopsChecks(ctx),
   ];
+  const results = resultsOf(checks);
   const passedChecks = results.filter((r) => r.passed).length;
   return {
     projectPath: ctx.resolvedPath,
@@ -130,26 +130,6 @@ export function runComplianceAudit(projectPath: string, options?: AuditOptions):
     stack: summarizeStack(ctx),
     summary: summarizeResults(results),
     results,
-    recommendations: buildRecommendations(ctx, results),
+    recommendations: buildRecommendations(ctx, checks),
   };
 }
-
-// 3.x compatibility: 3.2.1 exported these names from this module, and the package declares no
-// "exports", so they stay importable here (tests/ci/dist-surface.test.ts). 4.0.0 removes them.
-/** @public */
-// biome-ignore lint/performance/noBarrelFile: 3.x compatibility re-exports of 3.2.1's import paths, not a barrel.
-export { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
-/** @public */
-export { createAuditContext } from './context.js';
-/** @public */
-export { auditDevops } from './domains/devops.js';
-/** @public */
-export { auditGovernance } from './domains/governance.js';
-/** @public */
-export { auditQuality } from './domains/quality.js';
-/** @public */
-export { auditSecurity } from './domains/security.js';
-/** @public */
-export { auditSupplyChain } from './domains/supply-chain.js';
-/** @public */
-export { LANGUAGE_RULES, resolveAllMatchingRules, resolveLanguageRule } from './languages/index.js';

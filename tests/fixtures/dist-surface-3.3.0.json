@@ -6,73 +6,40 @@
     "createAuditContext"
   ],
   "audit/domains/devops.js": [
-    "auditDevops"
+    "devopsChecks"
   ],
   "audit/domains/governance.js": [
-    "auditGovernance"
+    "governanceChecks"
   ],
   "audit/domains/quality.js": [
-    "auditQuality"
+    "qualityChecks"
   ],
   "audit/domains/security.js": [
-    "auditSecurity"
+    "securityChecks"
   ],
   "audit/domains/supply-chain.js": [
-    "auditSupplyChain"
+    "supplyChainChecks"
   ],
   "audit/gitignore.js": [
     "gitignoreRules",
     "isIgnored"
   ],
   "audit/index.js": [
-    "DEFAULT_IGNORED_SCAN_DIRS",
-    "LANGUAGE_RULES",
-    "auditDevops",
-    "auditGovernance",
-    "auditQuality",
-    "auditSecurity",
-    "auditSupplyChain",
-    "createAuditContext",
-    "resolveAllMatchingRules",
-    "resolveLanguageRule",
     "runComplianceAudit"
-  ],
-  "audit/languages/cpp.js": [
-    "cppRule"
-  ],
-  "audit/languages/fallback.js": [
-    "defaultRule",
-    "makefileRule"
-  ],
-  "audit/languages/go.js": [
-    "goRule"
   ],
   "audit/languages/index.js": [
     "LANGUAGE_RULES",
     "resolveAllMatchingRules",
     "resolveLanguageRule"
   ],
-  "audit/languages/java.js": [
-    "javaRule"
-  ],
-  "audit/languages/node.js": [
-    "nodeRule"
-  ],
-  "audit/languages/php.js": [
-    "phpRule"
-  ],
-  "audit/languages/python.js": [
-    "pythonRule"
-  ],
-  "audit/languages/rust.js": [
-    "rustRule"
-  ],
-  "audit/languages/shell.js": [
-    "shellRule"
-  ],
   "audit/stack-signals.js": [
     "detectGitForge",
     "detectWebProject"
+  ],
+  "license/format.js": [
+    "LICENSE_SCHEMA_URL",
+    "LICENSE_SCHEMA_VERSION",
+    "parseLicense"
   ],
   "license/keys.js": [
     "SERVER_RELEASE_DATE",
@@ -96,6 +63,11 @@
     "getCommercialLicenseText",
     "resolveSkillLicense"
   ],
+  "license/watermark.js": [
+    "generateCanaryWatermark",
+    "provenanceId",
+    "withoutWatermark"
+  ],
   "links.js": [
     "HELP_URL"
   ],
@@ -108,6 +80,7 @@
     "listDir",
     "listDirEntries",
     "makeDirInside",
+    "readBytesBounded",
     "readProjectText",
     "readText",
     "readTextBounded",

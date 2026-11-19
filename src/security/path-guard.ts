@@ -171,11 +171,11 @@ export function readText(file: string): string {
 }
 
 /**
- * Reads a small text file defensively: only a regular file is opened (a device such as
+ * Reads a small file defensively: only a regular file is opened (a device such as
  * /dev/zero never ends, a named pipe blocks the open), and reading stops one byte past
  * `maxBytes` whatever size the file claims (files under /proc report size 0).
  */
-export function readTextBounded(file: string, maxBytes: number): string {
+export function readBytesBounded(file: string, maxBytes: number): Buffer {
   // Checked before opening, so a device is never opened at all; and checked again on the open
   // descriptor, because the path may be swapped for a pipe in between. O_NONBLOCK keeps that
   // open from blocking (it is 0 where the platform has no such flag; regular files ignore it).
@@ -196,10 +196,15 @@ export function readTextBounded(file: string, maxBytes: number): string {
     if (length > maxBytes) {
       throw new Error(`file exceeds ${maxBytes} bytes`);
     }
-    return buffer.toString('utf8', 0, length);
+    return buffer.subarray(0, length);
   } finally {
     fs.closeSync(descriptor);
   }
+}
+
+/** Same bounds as `readBytesBounded`, decoded as UTF-8. */
+export function readTextBounded(file: string, maxBytes: number): string {
+  return readBytesBounded(file, maxBytes).toString('utf8');
 }
 
 /**

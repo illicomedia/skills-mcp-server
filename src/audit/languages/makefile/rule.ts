@@ -1,39 +1,33 @@
+import { hasMakefileTestTarget } from '../evidence.js';
+import { alwaysNamed, lockfileNotApplicable, namedOutcome, outcome } from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { SHARED_MARKERS } from '../shared/markers.js';
-import type { StackAuditRule } from '../types.js';
 
 export const makefileRule: StackAuditRule = {
   id: 'makefile',
   name: 'Generic Makefile',
   match: (ctx) => ctx.stack.hasMakefile,
 
-  getQaScript: () => ({
-    name: 'qa:starter / makefile quality gates declared',
-    passed: true,
-    details: 'Makefile / scripts/qa.sh detected for canonical quality gate execution.',
-  }),
+  getQaScript: () =>
+    alwaysNamed(
+      'qa:starter / makefile quality gates declared',
+      'Makefile / scripts/qa.sh detected for canonical quality gate execution.',
+    ),
 
-  getTypeCheck: () => ({
-    name: 'type-check script declared',
-    passed: true,
-    details: 'Static analysis provided by build system.',
-  }),
+  getTypeCheck: () =>
+    namedOutcome(
+      'type-check / static analysis configured',
+      false,
+      '',
+      'No language-level type checker configured (Makefile alone is not static typing).',
+    ),
 
-  getTestSuite: (ctx) => {
-    const makefileContent = ctx.readFile('Makefile') || '';
-    const hasTestTarget = ctx.fileExists('Makefile') && makefileContent.includes('test:');
-    const hasTestSuite = SHARED_MARKERS.scriptedTests.isFoundIn(ctx) || hasTestTarget;
+  getTestSuite: (ctx) =>
+    outcome(
+      SHARED_MARKERS.scriptedTests.isFoundIn(ctx) || hasMakefileTestTarget(ctx),
+      'Test suite configuration or Makefile test: target detected (tests not executed).',
+      'No tests/ directory, scripts/test.sh, or Makefile test: target detected.',
+    ),
 
-    return {
-      passed: hasTestSuite,
-      details: hasTestSuite
-        ? 'Test suite configuration or tests/ directory detected (tests not executed).'
-        : 'No automated test runner script or tests/ directory detected.',
-    };
-  },
-
-  getLockfile: () => ({
-    passed: true,
-    severity: 'info',
-    details: 'No dependency manifest detected; lockfile requirement not applicable.',
-  }),
+  getLockfile: () => lockfileNotApplicable(),
 };

@@ -1,4 +1,6 @@
-import type { StackAuditRule } from '../types.js';
+import { hasDeclaredLocalQa, TEST_FILE_SCAN_DEPTH } from '../evidence.js';
+import { alwaysNamed, lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { GO_MARKERS } from './markers.js';
 
 export const goRule: StackAuditRule = {
@@ -6,31 +8,32 @@ export const goRule: StackAuditRule = {
   name: 'Go',
   match: (ctx) => ctx.stack.isGo,
 
-  getQaScript: () => ({
-    name: 'qa:starter / go quality gates declared',
-    passed: true,
-    details: 'Go project detected (go.mod). Canonical QA available via go test and golangci-lint.',
-  }),
+  getQaScript: (ctx) =>
+    namedOutcome(
+      'qa:starter / go quality gates declared',
+      GO_MARKERS.qaConfig.isFoundIn(ctx) || hasDeclaredLocalQa(ctx),
+      'Go quality gates declared (golangci-lint/staticcheck, Makefile, or scripts/qa.sh).',
+      'No golangci-lint/staticcheck config, Makefile, or scripts/qa.sh found for Go project.',
+    ),
 
-  getTypeCheck: () => ({
-    name: 'compile-time type safety (go build)',
-    passed: true,
-    details: 'Go compiler enforces compile-time type safety.',
-  }),
+  getTypeCheck: () =>
+    alwaysNamed(
+      'compile-time type safety (go build)',
+      'Go compiler enforces compile-time type safety.',
+    ),
 
-  getTestSuite: () => ({
-    passed: true,
-    details: 'Go test framework declared via go test / go.mod (tests not executed).',
-  }),
+  getTestSuite: (ctx) =>
+    outcome(
+      GO_MARKERS.tests.isFoundIn(ctx) ||
+        ctx.findFiles(TEST_FILE_SCAN_DEPTH, (_rel, name) => name.endsWith('_test.go')).length > 0,
+      'Go *_test.go files or tests/ directory detected (tests not executed).',
+      'No *_test.go files or tests/ directory found for Go project.',
+    ),
 
-  getLockfile: (ctx) => {
-    const hasLockfile = GO_MARKERS.lockfile.isFoundIn(ctx);
-    return {
-      passed: hasLockfile,
-      severity: 'warning',
-      details: hasLockfile
-        ? 'go.sum present for reproducible dependency resolution.'
-        : 'go.sum missing for Go module dependency resolution.',
-    };
-  },
+  getLockfile: (ctx) =>
+    lockfileOutcome(
+      GO_MARKERS.lockfile.isFoundIn(ctx),
+      'go.sum present for reproducible dependency resolution.',
+      'go.sum missing for Go module dependency resolution.',
+    ),
 };

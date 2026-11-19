@@ -1,0 +1,23 @@
+{
+  "$schema": "../../markers/schema.json",
+  "markers": {
+    "tooling": {
+      "files": [".shellcheckrc"],
+      "dirs": ["tests/bats"]
+    },
+    "qaRunner": {
+      "files": ["scripts/qa.sh"]
+    },
+    "lint": {
+      "files": [".shellcheckrc"]
+    },
+    "tests": {
+      "files": ["scripts/test.sh"],
+      "dirs": ["test", "tests", "tests/bats"]
+    }
+  },
+  "sources": {
+    "dirs": [".", "scripts"],
+    "extension": ".sh"
+  }
+}

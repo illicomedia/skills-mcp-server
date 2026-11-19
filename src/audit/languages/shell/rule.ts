@@ -1,5 +1,6 @@
-import { SHARED_MARKERS } from '../shared/markers.js';
-import type { StackAuditRule } from '../types.js';
+import { hasDeclaredLocalQa, hasMakefileTestTarget } from '../evidence.js';
+import { lockfileNotApplicable, namedOutcome, outcome } from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { SHELL_MARKERS } from './markers.js';
 
 export const shellRule: StackAuditRule = {
@@ -7,39 +8,28 @@ export const shellRule: StackAuditRule = {
   name: 'Shell / Bash',
   match: (ctx) => ctx.stack.isBash,
 
-  getQaScript: (ctx) => {
-    const hasQaStandard = ctx.stack.hasMakefile || SHELL_MARKERS.qaRunner.isFoundIn(ctx);
-    return {
-      name: 'qa:starter / shell quality gates declared',
-      passed: hasQaStandard,
-      details: hasQaStandard
-        ? 'Shell project detected. Canonical QA available via scripts/qa.sh or Makefile (ShellCheck, bats).'
-        : 'No scripts/qa.sh or Makefile found for Shell project.',
-    };
-  },
+  getQaScript: (ctx) =>
+    namedOutcome(
+      'qa:starter / shell quality gates declared',
+      SHELL_MARKERS.qaRunner.isFoundIn(ctx) || hasDeclaredLocalQa(ctx),
+      'Shell quality gates declared (scripts/qa.sh or Makefile).',
+      'No scripts/qa.sh or Makefile found for Shell project.',
+    ),
 
-  getTypeCheck: (ctx) => {
-    const hasTypeCheck = SHELL_MARKERS.lint.isFoundIn(ctx) || ctx.stack.hasMakefile;
-    return {
-      name: 'static analysis configured (ShellCheck / shfmt)',
-      passed: hasTypeCheck,
-      details: hasTypeCheck
-        ? 'Shell script static analysis or formatting runner detected.'
-        : 'No .shellcheckrc or shell quality runner detected.',
-    };
-  },
+  getTypeCheck: (ctx) =>
+    namedOutcome(
+      'static analysis configured (ShellCheck / shfmt)',
+      SHELL_MARKERS.lint.isFoundIn(ctx) || hasDeclaredLocalQa(ctx),
+      'Shell script static analysis or quality runner detected.',
+      'No .shellcheckrc, Makefile, or scripts/qa.sh found for Shell static analysis.',
+    ),
 
-  getTestSuite: (ctx) => {
-    const hasTestSuite = SHARED_MARKERS.scriptedTests.isFoundIn(ctx) || ctx.stack.hasMakefile;
-    return {
-      passed: hasTestSuite,
-      details: 'Shell test runner or tests/ directory detected (tests not executed).',
-    };
-  },
+  getTestSuite: (ctx) =>
+    outcome(
+      SHELL_MARKERS.tests.isFoundIn(ctx) || hasMakefileTestTarget(ctx),
+      'Shell test runner or tests/ directory detected (tests not executed).',
+      'No scripts/test.sh, tests/, or Makefile test: target found for Shell project.',
+    ),
 
-  getLockfile: () => ({
-    passed: true,
-    severity: 'info',
-    details: 'No dependency manifest detected; lockfile requirement not applicable.',
-  }),
+  getLockfile: () => lockfileNotApplicable(),
 };

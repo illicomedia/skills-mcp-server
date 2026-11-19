@@ -1,5 +1,7 @@
-import { PROJECT_MARKERS } from '../project-markers.js';
-import type { AuditCheckResult, AuditContext } from '../types.js';
+import type { AuditCheck } from '../checks.js';
+import type { AuditContext } from '../context.types.js';
+import { PROJECT_MARKERS } from '../markers/project-markers.js';
+import type { AuditCheckResult } from '../report.types.js';
 
 function checkAgentsMd(ctx: AuditContext): AuditCheckResult {
   const hasAgentsMd = PROJECT_MARKERS.agentsMd.isFoundIn(ctx);
@@ -88,6 +90,11 @@ function checkLicense(ctx: AuditContext): AuditCheckResult {
   };
 }
 
-export function auditGovernance(ctx: AuditContext): AuditCheckResult[] {
-  return [checkAgentsMd(ctx), checkQaExceptions(ctx), checkLicense(ctx)];
+/** The governance checks, each with its id. */
+export function governanceChecks(ctx: AuditContext): AuditCheck[] {
+  return [
+    { id: 'agents-md', result: checkAgentsMd(ctx) },
+    { id: 'qa-exceptions', result: checkQaExceptions(ctx) },
+    { id: 'license', result: checkLicense(ctx) },
+  ];
 }

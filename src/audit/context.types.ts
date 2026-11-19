@@ -1,54 +1,6 @@
-export type AuditSeverity = 'blocker' | 'warning' | 'info';
-
-export interface AuditCheckResult {
-  category: string;
-  name: string;
-  passed: boolean;
-  severity: AuditSeverity;
-  details: string;
-}
-
-export interface AuditOptions {
-  confirm?: boolean;
-}
-
-/** Compact stack snapshot for agents (languages, web vs CLI, forge). */
-export interface AuditStackSummary {
-  languages: string[];
-  isWebProject: boolean;
-  isOfflineCliProject: boolean;
-  hasLocalQaRunner: boolean;
-  hasManifest: boolean;
-  detectedForge: GitForge;
-}
-
-/** Split view so agents list what is OK as well as what needs attention. */
-export interface AuditSummary {
-  ok: string[];
-  attention: string[];
-}
-
-export interface AuditReport {
-  projectPath: string;
-  timestamp: string;
-  status: 'ready' | 'needs_attention';
-  prerequisites: string;
-  /** Share of presence checks that found their file or script, 0-100. */
-  score: number;
-  scope: string;
-  totalChecks: number;
-  passedChecks: number;
-  failedChecks: number;
-  /** Detected project stack used to choose checks (empty in preview-only mode). */
-  stack: AuditStackSummary;
-  /** Human-readable pass/fail lists derived from results. */
-  summary: AuditSummary;
-  results: AuditCheckResult[];
-  recommendations: string[];
-  previewOnly?: boolean;
-  requiresConfirmation?: boolean;
-  message?: string;
-}
+/**
+ * Contracts for the audited project context (implemented by ProjectAuditContext in context.ts).
+ */
 
 export type GitForge = 'github' | 'gitlab' | 'forgejo' | 'bitbucket' | 'azure' | 'unknown';
 
@@ -97,16 +49,16 @@ export interface StackTraits {
 }
 
 /**
- * The stack detected in a project: its languages and its traits. Exported since 3.2.1.
- * @public
+ * Full audit context: project identity, stack, forge, and fail-soft filesystem probes
+ * (missing or unreadable paths read as absent, never as errors).
  */
-export interface StackDetection extends LanguageFlags, StackTraits {}
+export interface AuditContext {
+  projectPath: string;
+  resolvedPath: string;
+  parentPath: string;
+  stack: LanguageFlags & StackTraits;
+  detectedForge: GitForge;
 
-/**
- * How the audit reads the audited project. Each accessor fails soft: a missing or unreadable path
- * reads as absent, never as an error.
- */
-export interface ProjectFiles {
   /** Whether `rel` exists at the project root (a file or a folder). */
   fileExists: (rel: string) => boolean;
   /**
@@ -129,12 +81,6 @@ export interface ProjectFiles {
   readParentFile: (rel: string) => string | null;
   /** The entry names of the folder `rel`, or none. */
   readDir: (rel: string) => string[];
-}
-
-export interface AuditContext extends ProjectFiles {
-  projectPath: string;
-  resolvedPath: string;
-  parentPath: string;
-  stack: StackDetection;
-  detectedForge: GitForge;
+  /** The entry names of the nearest `rel` folder from the project upward, or none. */
+  readFindUpDir: (rel: string) => string[];
 }

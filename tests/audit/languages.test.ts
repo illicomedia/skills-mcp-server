@@ -22,13 +22,24 @@ describe('audit › languages', () => {
     'getQaScript' | 'getTypeCheck' | 'getTestSuite' | 'getLockfile',
     string[],
   ][] = [
-    ['php', 'getQaScript', ['composer.json', 'Makefile']],
-    ['php', 'getTypeCheck', ['phpstan.neon', 'phpstan.neon.dist', 'psalm.xml']],
-    ['php', 'getTestSuite', ['phpunit.xml', 'phpunit.xml.dist', 'pest.php', 'tests/']],
-    ['php', 'getLockfile', ['composer.lock']],
-    ['python', 'getQaScript', ['pyproject.toml', 'tox.ini']],
-    ['python', 'getTypeCheck', ['mypy.ini', 'pyproject.toml']],
-    ['python', 'getTestSuite', ['pytest.ini', 'tox.ini', 'setup.cfg', 'tests/', 'test/']],
+    ['php', 'getQaScript', ['Makefile', 'scripts/qa.sh', 'phpcs.xml', '.php-cs-fixer.php']],
+    [
+      'php',
+      'getTypeCheck',
+      ['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon', 'psalm.xml'],
+    ],
+    ['php', 'getTestSuite', ['phpunit.xml', 'phpunit.xml.dist', 'pest.php', 'tests/', 'test/']],
+    [
+      'python',
+      'getQaScript',
+      ['.flake8', '.ruff.toml', 'Makefile', 'noxfile.py', 'ruff.toml', 'tox.ini', 'scripts/qa.sh'],
+    ],
+    ['python', 'getTypeCheck', ['.mypy.ini', 'mypy.ini', 'pyrightconfig.json']],
+    [
+      'python',
+      'getTestSuite',
+      ['conftest.py', 'pytest.ini', 'tox.ini', 'setup.cfg', 'tests/', 'test/'],
+    ],
     [
       'python',
       'getLockfile',
@@ -36,13 +47,25 @@ describe('audit › languages', () => {
     ],
     ['bash', 'getQaScript', ['Makefile', 'scripts/qa.sh']],
     ['bash', 'getTypeCheck', ['.shellcheckrc', 'Makefile']],
-    ['cpp', 'getQaScript', ['Makefile', 'CMakeLists.txt']],
+    ['bash', 'getTestSuite', ['Makefile', 'scripts/test.sh', 'tests/', 'tests/bats/']],
+    ['cpp', 'getQaScript', ['Makefile', 'CMakeLists.txt', 'meson.build', 'scripts/qa.sh']],
     ['cpp', 'getTestSuite', ['CTestTestfile.cmake', 'tests/', 'test/', 'Makefile']],
-    ['java', 'getTestSuite', ['pom.xml', 'build.gradle', 'src/test/', 'tests/']],
-    ['java', 'getLockfile', ['pom.xml', 'gradle.lockfile', 'build.gradle']],
+    ['java', 'getQaScript', ['Makefile', 'scripts/qa.sh', 'checkstyle.xml']],
+    ['java', 'getTestSuite', ['src/test/', 'tests/']],
+    ['go', 'getQaScript', ['.golangci.yml', 'staticcheck.conf', 'Makefile', 'scripts/qa.sh']],
+    ['go', 'getTestSuite', ['tests/', 'foo_test.go']],
     ['go', 'getLockfile', ['go.sum']],
+    [
+      'rust',
+      'getQaScript',
+      ['.rustfmt.toml', 'clippy.toml', 'Makefile', 'deny.toml', 'scripts/qa.sh'],
+    ],
+    ['rust', 'getTestSuite', ['tests/', 'foo_test.rs']],
     ['rust', 'getLockfile', ['Cargo.lock']],
     ['makefile', 'getTestSuite', ['tests/', 'test/', 'scripts/test.sh', 'Makefile']],
+    ['node', 'getQaScript', ['Makefile', 'scripts/qa.sh']],
+    ['node', 'getTypeCheck', ['tsconfig.json', 'jsconfig.json']],
+    ['node', 'getLockfile', ['pnpm-lock.yaml', 'package-lock.json', 'bun.lock', 'yarn.lock']],
   ];
 
   for (const [id, method, markers] of passing) {
@@ -58,6 +81,28 @@ describe('audit › languages', () => {
     });
   }
 
+  test('php lockfile: only required when composer.json is present', () => {
+    const php = rule('php');
+    assert.equal(php.getLockfile(createAuditContext(project())).passed, true);
+    assert.equal(php.getLockfile(createAuditContext(project())).severity, 'info');
+    assert.equal(php.getLockfile(createAuditContext(project('composer.json'))).passed, false);
+    assert.equal(
+      php.getLockfile(createAuditContext(project('composer.json', 'composer.lock'))).passed,
+      true,
+    );
+  });
+
+  test('java lockfile: only required for Gradle projects', () => {
+    const java = rule('java');
+    assert.equal(java.getLockfile(createAuditContext(project('pom.xml'))).passed, true);
+    assert.equal(java.getLockfile(createAuditContext(project('pom.xml'))).severity, 'info');
+    assert.equal(java.getLockfile(createAuditContext(project('build.gradle'))).passed, false);
+    assert.equal(
+      java.getLockfile(createAuditContext(project('build.gradle', 'gradle.lockfile'))).passed,
+      true,
+    );
+  });
+
   test('cpp lockfile: only a conanfile without a lock fails', () => {
     const cpp = rule('cpp');
     assert.equal(cpp.getLockfile(createAuditContext(project())).passed, true);
@@ -71,14 +116,15 @@ describe('audit › languages', () => {
     }
   });
 
-  test('python and fallback rules: always-true checks and static names', () => {
+  test('python and fallback rules: names, makefile type-check honesty, lockfile N/A', () => {
     const ctx = createAuditContext(project());
     assert.equal(
       rule('python').getQaScript(ctx).name,
       'qa:starter / python quality gates declared',
     );
     assert.equal(rule('makefile').getQaScript(ctx).passed, true);
-    assert.equal(rule('makefile').getTypeCheck(ctx).passed, true);
+    assert.equal(rule('makefile').getTypeCheck(ctx).passed, false);
+    assert.equal(rule('default').getTypeCheck(ctx).passed, false);
     assert.equal(rule('makefile').getLockfile(ctx).passed, true);
     assert.equal(rule('makefile').getLockfile(ctx).severity, 'info');
     assert.equal(rule('makefile').getTestSuite(createAuditContext(project('src/'))).passed, false);

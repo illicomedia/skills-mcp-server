@@ -1,4 +1,9 @@
-import type { AuditContext, AuditSeverity } from '../types.js';
+/**
+ * Contracts for stack audit rules (implemented as rule objects under languages/<stack>/rule.ts).
+ */
+
+import type { AuditContext } from '../context.types.js';
+import type { AuditSeverity } from '../report.types.js';
 
 /** An outcome that also names its check: the name differs from one stack to another. */
 interface NamedRuleOutcome extends RuleOutcome {

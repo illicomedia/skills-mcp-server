@@ -4,25 +4,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { ProjectMarker } from '../../dist/audit/project-marker.js';
-import { REPO_ROOT } from '../helpers/paths.ts';
-import { sortedText } from '../helpers/sort.ts';
+import { clearMarkersCatalogCache, loadMarkersCatalog } from '../../../dist/audit/markers/load.js';
+import { ProjectMarker } from '../../../dist/audit/markers/project-marker.js';
+import { REPO_ROOT } from '../../helpers/paths.ts';
+import { sortedText } from '../../helpers/sort.ts';
 
 /**
- * The SHA3-512 of the audit's markers data: src/audit/project-markers.ts and every stack's
- * src/audit/languages/<stack>/markers.ts. A change to that data is deliberate: update this value in
- * the same commit, so the diff shows both.
+ * The SHA3-512 of markers/integrity.json. A change to any markers catalog is deliberate: run
+ * `node scripts/pin-markers-integrity.mjs`, then update this value in the same commit.
  */
-const PINNED_SHA3_512 =
-  // biome-ignore lint/security/noSecrets: a public digest of the markers data, not a secret.
-  'a5113811635d3b0e1bc603309222d3736e604450e70d3cd394c667c52905ff5e6318032e3b74bb78f7338b989b19d91154fa3a9fb069fe2362ce57e63a3737ea';
+const PINNED_INTEGRITY_SHA3_512 =
+  // biome-ignore lint/security/noSecrets: a public digest of the integrity manifest, not a secret.
+  'db83829c183faa8cf592a90dafa3267167f0b416b44ffe1628a53d490846f0acde7aeda9cd1ce9fed37d6453de9c827a537ce7ccf01397fbde9db2d0ff90b4cf';
 
 const AUDIT_DIST = path.join(REPO_ROOT, 'dist', 'audit');
 const AUDIT_SRC = path.join(REPO_ROOT, 'src', 'audit');
 
-/** Every markers module, by its path under audit/: the project-wide one, then each stack's. */
 const MODULE_PATHS = [
-  'project-markers.js',
+  'markers/project-markers.js',
   ...sortedText(
     fs
       .readdirSync(path.join(AUDIT_DIST, 'languages'), { withFileTypes: true })
@@ -31,6 +30,15 @@ const MODULE_PATHS = [
       .filter((rel) => fs.existsSync(path.join(AUDIT_DIST, rel))),
   ),
 ];
+
+const CATALOG_PATHS = sortedText([
+  'markers/project-markers.json',
+  ...fs
+    .readdirSync(path.join(AUDIT_SRC, 'languages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `languages/${entry.name}/markers.json`)
+    .filter((rel) => fs.existsSync(path.join(AUDIT_SRC, rel))),
+]);
 
 const MODULES: [string, Record<string, unknown>][] = await Promise.all(
   MODULE_PATHS.map(async (rel): Promise<[string, Record<string, unknown>]> => {
@@ -41,7 +49,6 @@ const MODULES: [string, Record<string, unknown>][] = await Promise.all(
   }),
 );
 
-/** Every marker, named after its export and key (PROJECT_MARKERS.agentsMd, NODE_MARKERS.tests). */
 function allMarkers(): [string, unknown][] {
   return MODULES.flatMap(([, exported]) =>
     Object.entries(exported)
@@ -54,14 +61,12 @@ function allMarkers(): [string, unknown][] {
   );
 }
 
-/** A marker's non-empty lists. */
 function markerLists(name: string, marker: ProjectMarker): [string, readonly string[]][] {
   return (['files', 'parentFiles', 'dirs'] as const)
     .filter((field) => marker[field].length > 0)
     .map((field): [string, readonly string[]] => [`${name}.${field}`, marker[field]]);
 }
 
-/** The lists inside an exported value, named by where they sit. */
 function listsIn(name: string, value: unknown): [string, readonly string[]][] {
   if (value instanceof ProjectMarker) {
     return markerLists(name, value);
@@ -75,31 +80,35 @@ function listsIn(name: string, value: unknown): [string, readonly string[]][] {
   return [];
 }
 
-/** Every list of the markers modules, named by where it sits; a marker gives its non-empty ones. */
 function allLists(): [string, readonly string[]][] {
   return MODULES.flatMap(([, exported]) =>
     Object.entries(exported).flatMap(([name, value]) => listsIn(name, value)),
   );
 }
 
-/** The audit's source files, by path under src/audit/, with their text. */
 function auditSources(): [string, string][] {
   return fs
     .readdirSync(AUDIT_SRC, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.ts'))
+    .filter((file) => file.endsWith('.ts') || file.endsWith('.json'))
     .map((file): [string, string] => [
       file.split(path.sep).join('/'),
       fs.readFileSync(path.join(AUDIT_SRC, file), 'utf8'),
     ]);
 }
 
-const isMarkersModule = (file: string): boolean =>
-  file === 'project-markers.ts' || /^languages\/[^/]+\/markers\.ts$/u.test(file);
+const isMarkersData = (file: string): boolean =>
+  file === 'markers/project-markers.json' ||
+  file === 'markers/schema.json' ||
+  file === 'markers/integrity.json' ||
+  /^languages\/[^/]+\/markers\.json$/u.test(file);
 
-describe('audit › project-markers', () => {
+const isMarkersLoader = (file: string): boolean =>
+  file.startsWith('markers/') || /^languages\/[^/]+\/markers\.ts$/u.test(file);
+
+describe('audit › markers › project-markers', () => {
   test('the project-wide module and every stack folder with markers are read', () => {
     assert.deepEqual(MODULE_PATHS, [
-      'project-markers.js',
+      'markers/project-markers.js',
       'languages/cpp/markers.js',
       'languages/go/markers.js',
       'languages/java/markers.js',
@@ -111,11 +120,45 @@ describe('audit › project-markers', () => {
       'languages/shared/markers.js',
       'languages/shell/markers.js',
     ]);
+    assert.deepEqual(CATALOG_PATHS, [
+      'languages/cpp/markers.json',
+      'languages/go/markers.json',
+      'languages/java/markers.json',
+      'languages/makefile/markers.json',
+      'languages/node/markers.json',
+      'languages/php/markers.json',
+      'languages/python/markers.json',
+      'languages/rust/markers.json',
+      'languages/shared/markers.json',
+      'languages/shell/markers.json',
+      'markers/project-markers.json',
+    ]);
   });
 
-  test('its SHA3-512 is the pinned one: every change to the rules is deliberate', () => {
-    const serialized = JSON.stringify(Object.fromEntries(MODULES));
-    assert.equal(crypto.createHash('sha3-512').update(serialized).digest('hex'), PINNED_SHA3_512);
+  test('markers/integrity.json SHA3-512 is pinned: every catalog change is deliberate', () => {
+    const integrity = fs.readFileSync(path.join(AUDIT_SRC, 'markers/integrity.json'));
+    assert.equal(
+      crypto.createHash('sha3-512').update(integrity).digest('hex'),
+      PINNED_INTEGRITY_SHA3_512,
+    );
+  });
+
+  test('every catalog digest matches markers/integrity.json and loads cleanly', () => {
+    clearMarkersCatalogCache();
+    const integrity = JSON.parse(
+      fs.readFileSync(path.join(AUDIT_SRC, 'markers/integrity.json'), 'utf8'),
+    ) as { algorithm: string; files: Record<string, string> };
+    assert.equal(integrity.algorithm, 'sha3-512');
+    assert.deepEqual(sortedText(Object.keys(integrity.files)), CATALOG_PATHS);
+    for (const rel of CATALOG_PATHS) {
+      const bytes = fs.readFileSync(path.join(AUDIT_SRC, rel));
+      assert.equal(
+        crypto.createHash('sha3-512').update(bytes).digest('hex'),
+        integrity.files[rel],
+        rel,
+      );
+      assert.ok(Object.keys(loadMarkersCatalog(rel).markers).length > 0, rel);
+    }
   });
 
   test('every list is sorted and holds no duplicate', () => {
@@ -135,9 +178,13 @@ describe('audit › project-markers', () => {
     const paths = allLists()
       .filter(
         ([name]) =>
-          name.endsWith('.files') || name.endsWith('.parentFiles') || name.endsWith('.dirs'),
+          name.endsWith('.files') ||
+          name.endsWith('.parentFiles') ||
+          name.endsWith('.dirs') ||
+          name.endsWith('.gitignoreSamples'),
       )
-      .flatMap(([, list]) => list);
+      .flatMap(([, list]) => list)
+      .filter((rel) => rel !== '.');
     assert.ok(paths.length > 0);
     const bad = paths.filter(
       (rel) =>
@@ -159,16 +206,19 @@ describe('audit › project-markers', () => {
     }
   });
 
-  test('markers are built in the markers modules only: the checks spell no path out', () => {
+  test('markers are built from JSON catalogs only: the checks spell no path out', () => {
     const elsewhere = auditSources()
-      .filter(([file, text]) => !isMarkersModule(file) && text.includes('new ProjectMarker('))
+      .filter(
+        ([file, text]) =>
+          !(isMarkersData(file) || isMarkersLoader(file)) && text.includes('new ProjectMarker('),
+      )
       .map(([file]) => file);
     assert.deepEqual(elsewhere, []);
   });
 
   test('every marker is used by an audit module: no dead rules', () => {
     const code = auditSources()
-      .filter(([file]) => !isMarkersModule(file))
+      .filter(([file]) => !(isMarkersData(file) || isMarkersLoader(file)))
       .map(([, text]) => text)
       .join('\n');
     const unused = allMarkers()

@@ -1,21 +1,56 @@
 #!/usr/bin/env node
 
 /**
- * Runs after `tsc`. Makes the build owner-writable (some mounted file systems hand out read-only
- * files, which breaks the next build) and the CLI entry executable. No-op on Windows, where
- * npm creates .cmd shims instead.
+ * Runs after `tsc`. Copies audit marker JSON catalogs into dist (tsc does not emit them), makes the
+ * build owner-writable (some mounted file systems hand out read-only files, which breaks the next
+ * build) and the CLI entry executable. No-op chmod on Windows, where npm creates .cmd shims instead.
  */
 
-import { chmodSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SRC = join(ROOT, 'src');
+const DIST = join(ROOT, 'dist');
 const OWNER_RWX = 0o700;
 const OWNER_RW = 0o600;
 /** rwxr-xr-x: the CLI entry. */
 const EXECUTABLE = 0o755;
+
+function listFiles(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      out.push(...listFiles(path));
+    } else {
+      out.push(path);
+    }
+  }
+  return out;
+}
+
+/** Ships non-TS assets next to compiled modules (audit marker JSON, license trust PEMs). */
+function copyRuntimeAssets() {
+  const patterns = [
+    { dir: join(SRC, 'audit'), match: (name) => name.endsWith('.json') },
+    { dir: join(SRC, 'skills'), match: (name) => name.endsWith('.json') },
+    {
+      dir: join(SRC, 'license'),
+      match: (name) => name.endsWith('.json') || name.endsWith('.pem') || name.endsWith('.md'),
+    },
+  ];
+  for (const { dir, match } of patterns) {
+    for (const file of listFiles(dir).filter((path) => match(path))) {
+      const rel = relative(SRC, file);
+      const dest = join(DIST, rel);
+      mkdirSync(dirname(dest), { recursive: true });
+      copyFileSync(file, dest);
+    }
+  }
+}
 
 function makeWritable(dir) {
   for (const name of readdirSync(dir)) {
@@ -32,6 +67,8 @@ function makeWritable(dir) {
     }
   }
 }
+
+copyRuntimeAssets();
 
 if (process.platform !== 'win32') {
   makeWritable(DIST);

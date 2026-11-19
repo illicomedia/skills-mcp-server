@@ -1,4 +1,12 @@
-import type { StackAuditRule } from '../types.js';
+import { hasDeclaredLocalQa } from '../evidence.js';
+import {
+  alwaysNamed,
+  lockfileNotApplicable,
+  lockfileOutcome,
+  namedOutcome,
+  outcome,
+} from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { JAVA_MARKERS } from './markers.js';
 
 export const javaRule: StackAuditRule = {
@@ -6,34 +14,36 @@ export const javaRule: StackAuditRule = {
   name: 'Java',
   match: (ctx) => ctx.stack.isJava,
 
-  getQaScript: () => ({
-    name: 'qa:starter / java quality gates declared',
-    passed: true,
-    details:
-      'Java project detected (Maven/Gradle). Canonical QA available via build tool test and check lifecycle.',
-  }),
+  getQaScript: (ctx) =>
+    namedOutcome(
+      'qa:starter / java quality gates declared',
+      JAVA_MARKERS.qaConfig.isFoundIn(ctx) || hasDeclaredLocalQa(ctx),
+      'Java quality gates declared (checkstyle, Makefile, or scripts/qa.sh).',
+      'No checkstyle.xml, Makefile, or scripts/qa.sh found for Java project.',
+    ),
 
-  getTypeCheck: () => ({
-    name: 'compile-time type safety (javac / JVM)',
-    passed: true,
-    details: 'Java compiler (javac) enforces compile-time type safety and interface contracts.',
-  }),
+  getTypeCheck: () =>
+    alwaysNamed(
+      'compile-time type safety (javac / JVM)',
+      'Java compiler (javac) enforces compile-time type safety and interface contracts.',
+    ),
 
-  getTestSuite: (ctx) => {
-    const hasTestSuite = JAVA_MARKERS.tests.isFoundIn(ctx);
-    return {
-      passed: hasTestSuite,
-      details:
-        'Java test framework declared via Maven/Gradle or src/test directory (tests not executed).',
-    };
-  },
+  getTestSuite: (ctx) =>
+    outcome(
+      JAVA_MARKERS.tests.isFoundIn(ctx),
+      'Java test sources detected under src/test or tests/ (tests not executed).',
+      'No src/test or tests/ directory found for Java project.',
+    ),
 
   getLockfile: (ctx) => {
-    const hasLockfile = JAVA_MARKERS.dependencyManifests.isFoundIn(ctx);
-    return {
-      passed: hasLockfile,
-      severity: 'warning',
-      details: 'Java dependency management manifest detected (pom.xml / gradle.lockfile).',
-    };
+    // Gradle has gradle.lockfile; Maven has no standard lockfile — do not invent one.
+    if (!JAVA_MARKERS.gradleProject.isFoundIn(ctx)) {
+      return lockfileNotApplicable();
+    }
+    return lockfileOutcome(
+      JAVA_MARKERS.lockfile.isFoundIn(ctx),
+      'gradle.lockfile present for reproducible dependency resolution.',
+      'No gradle.lockfile found for Gradle project.',
+    );
   },
 };

@@ -1,4 +1,6 @@
-import type { StackAuditRule } from '../types.js';
+import { hasDeclaredLocalQa } from '../evidence.js';
+import { lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { PYTHON_MARKERS } from './markers.js';
 
 export const pythonRule: StackAuditRule = {
@@ -6,46 +8,33 @@ export const pythonRule: StackAuditRule = {
   name: 'Python',
   match: (ctx) => ctx.stack.isPython,
 
-  getQaScript: (ctx) => {
-    const hasQaStandard = PYTHON_MARKERS.qaConfig.isFoundIn(ctx) || ctx.stack.hasMakefile;
-    return {
-      name: 'qa:starter / python quality gates declared',
-      passed: hasQaStandard,
-      details: hasQaStandard
-        ? 'Python project detected. QA configured via pyproject.toml / test runner.'
-        : 'No test runner or pyproject.toml found for Python project.',
-    };
-  },
+  getQaScript: (ctx) =>
+    namedOutcome(
+      'qa:starter / python quality gates declared',
+      PYTHON_MARKERS.qaConfig.isFoundIn(ctx) || hasDeclaredLocalQa(ctx),
+      'Python quality gates declared (ruff/flake8/tox/nox, Makefile, or scripts/qa.sh).',
+      'No ruff/flake8/tox/nox config, Makefile, or scripts/qa.sh found for Python project.',
+    ),
 
-  getTypeCheck: (ctx) => {
-    const hasTypeCheck = PYTHON_MARKERS.typeCheck.isFoundIn(ctx);
-    return {
-      name: 'static typing / type-check configured',
-      passed: hasTypeCheck,
-      details: hasTypeCheck
-        ? 'Python type checking or linter configuration detected.'
-        : 'No mypy.ini or type checking configuration detected.',
-    };
-  },
+  getTypeCheck: (ctx) =>
+    namedOutcome(
+      'static typing / type-check configured',
+      PYTHON_MARKERS.typeCheck.isFoundIn(ctx),
+      'Python type checking configuration detected (mypy / pyright).',
+      'No mypy.ini or pyrightconfig.json detected for Python type checking.',
+    ),
 
-  getTestSuite: (ctx) => {
-    const hasTestSuite = PYTHON_MARKERS.tests.isFoundIn(ctx);
-    return {
-      passed: hasTestSuite,
-      details: hasTestSuite
-        ? 'Python test runner configuration or tests/ directory detected (tests not executed).'
-        : 'No pytest.ini, tox.ini, or tests/ directory found for Python project.',
-    };
-  },
+  getTestSuite: (ctx) =>
+    outcome(
+      PYTHON_MARKERS.tests.isFoundIn(ctx),
+      'Python test runner configuration or tests/ directory detected (tests not executed).',
+      'No pytest.ini, tox.ini, conftest.py, or tests/ directory found for Python project.',
+    ),
 
-  getLockfile: (ctx) => {
-    const hasLockfile = PYTHON_MARKERS.lockfiles.isFoundIn(ctx);
-    return {
-      passed: hasLockfile,
-      severity: 'warning',
-      details: hasLockfile
-        ? 'Python dependency lockfile present for reproducible dependency resolution.'
-        : 'No Python dependency lockfile found (poetry.lock, uv.lock, Pipfile.lock).',
-    };
-  },
+  getLockfile: (ctx) =>
+    lockfileOutcome(
+      PYTHON_MARKERS.lockfiles.isFoundIn(ctx),
+      'Python dependency lockfile present for reproducible dependency resolution.',
+      'No Python dependency lockfile found (poetry.lock, uv.lock, Pipfile.lock).',
+    ),
 };

@@ -1,5 +1,7 @@
-import type { AuditContext } from '../../types.js';
-import type { StackAuditRule } from '../types.js';
+import type { AuditContext } from '../../context.types.js';
+import { hasDeclaredLocalQa } from '../evidence.js';
+import { lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
+import type { StackAuditRule } from '../rule.types.js';
 import { NODE_MARKERS, NODE_SCRIPTS } from './markers.js';
 
 interface PackageManifest {
@@ -7,7 +9,6 @@ interface PackageManifest {
   [field: string]: unknown;
 }
 
-/** True when package.json declares any of these scripts (a non-empty command). */
 function declaresScript(pkg: PackageManifest | null, names: readonly string[]): boolean {
   return names.some((name) => Boolean(pkg?.scripts?.[name]));
 }
@@ -30,52 +31,42 @@ export const nodeRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isNode,
 
   getQaScript: (ctx) => {
-    const pkg = parsePackageJson(ctx);
-    const hasQaStandard = declaresScript(pkg, NODE_SCRIPTS.qa);
-    return {
-      name: 'qa:starter or qa:standard script declared',
-      passed: hasQaStandard,
-      details: hasQaStandard
-        ? 'package.json declares qa:starter or qa:standard (script not executed).'
-        : 'No qa:starter / qa:standard script in package.json.',
-    };
+    const hasQa = declaresScript(parsePackageJson(ctx), NODE_SCRIPTS.qa) || hasDeclaredLocalQa(ctx);
+    return namedOutcome(
+      'qa:starter or qa:standard script declared',
+      hasQa,
+      'package.json qa scripts or a local QA runner (Makefile / scripts/qa.sh) declared.',
+      'No qa:starter / qa:standard script, Makefile, or scripts/qa.sh found.',
+    );
   },
 
   getTypeCheck: (ctx) => {
     const pkg = parsePackageJson(ctx);
     const hasTypeCheck =
       declaresScript(pkg, NODE_SCRIPTS.typeCheck) || NODE_MARKERS.typeCheckConfig.isFoundIn(ctx);
-    return {
-      name: 'type-check script declared',
-      passed: hasTypeCheck,
-      details: hasTypeCheck
-        ? 'package.json declares a type-check script (script not executed).'
-        : 'No type-check or tsc script in package.json.',
-    };
+    return namedOutcome(
+      'type-check script declared',
+      hasTypeCheck,
+      'package.json type-check script or tsconfig/jsconfig detected (script not executed).',
+      'No type-check script in package.json and no tsconfig.json / jsconfig.json.',
+    );
   },
 
   getTestSuite: (ctx) => {
     const pkg = parsePackageJson(ctx);
     const hasTestSuite =
       declaresScript(pkg, NODE_SCRIPTS.tests) || NODE_MARKERS.tests.isFoundIn(ctx);
-
-    return {
-      passed: hasTestSuite,
-      details: hasTestSuite
-        ? 'package.json declares test script or test runner configuration (tests not executed).'
-        : 'No test runner script or test config declared in package.json.',
-    };
+    return outcome(
+      hasTestSuite,
+      'package.json test script or test runner configuration detected (tests not executed).',
+      'No test runner script or test config declared in package.json.',
+    );
   },
 
-  getLockfile: (ctx) => {
-    const hasLockfile = NODE_MARKERS.lockfiles.isFoundIn(ctx);
-
-    return {
-      passed: hasLockfile,
-      severity: 'warning',
-      details: hasLockfile
-        ? 'Dependency lockfile present for reproducible dependency resolution.'
-        : 'Node package.json detected without committed lockfile (pnpm-lock.yaml, package-lock.json).',
-    };
-  },
+  getLockfile: (ctx) =>
+    lockfileOutcome(
+      NODE_MARKERS.lockfiles.isFoundIn(ctx),
+      'Dependency lockfile present for reproducible dependency resolution.',
+      'Node package.json detected without committed lockfile (pnpm-lock.yaml, package-lock.json, bun.lock).',
+    ),
 };
