@@ -97,12 +97,10 @@ function credentialStoreHit(candidate: string, homeDir: string): string | null {
     return null;
   }
   const normalized = normalizePathKey(candidate);
+  // A home at "/" (daemon users, containers run with an unmapped UID) still has stores: /.ssh.
   const home = normalizePathKey(homeDir);
-  if (home === '/') {
-    return null;
-  }
   for (const segment of CREDENTIAL_STORE_SEGMENTS) {
-    const storeKey = normalizePathKey(`${home}/${segment}`);
+    const storeKey = normalizePathKey(path.posix.join(home, segment));
     if (isUnder(normalized, storeKey)) {
       return path.join(homeDir, ...segment.split('/'));
     }

@@ -8,11 +8,20 @@ import {
 } from '../../dist/security/system-paths.js';
 
 describe('security › system-paths', () => {
-  test('credentialStoreHit: empty inputs and home at / are ignored', () => {
+  test('credentialStoreHit: empty inputs are ignored', () => {
     assert.equal(credentialStoreHit('', '/home/u'), null);
     assert.equal(credentialStoreHit('/home/u/.ssh', ''), null);
-    assert.equal(credentialStoreHit('/.ssh', '/'), null);
     assert.equal(isSensitiveUserPath('', '/home/u'), false);
+  });
+
+  test('credentialStoreHit: a home at / still guards its stores (daemon users, containers)', () => {
+    assert.equal(credentialStoreHit('/.ssh', '/'), path.join('/', '.ssh'));
+    assert.equal(credentialStoreHit('/.aws/credentials', '/'), path.join('/', '.aws'));
+    assert.equal(credentialStoreHit('/.config/gh', '/'), path.join('/', '.config', 'gh'));
+    assert.equal(isSensitiveUserPath('/.docker', '/'), true);
+    // Contrast: a project folder under that home is not a store.
+    assert.equal(credentialStoreHit('/srv/project', '/'), null);
+    assert.equal(credentialStoreHit('/.sshd-config', '/'), null);
   });
 
   test('credentialStoreHit: hits a store under home and reports the store path', () => {
