@@ -32,14 +32,14 @@ function listFiles(dir) {
   return out;
 }
 
-/** Ships non-TS assets next to compiled modules (audit marker JSON, license trust PEMs). */
+/** Ships non-TS assets next to compiled modules (audit and skill JSON, license keys and trust.json). */
 function copyRuntimeAssets() {
   const patterns = [
     { dir: join(SRC, 'audit'), match: (name) => name.endsWith('.json') },
     { dir: join(SRC, 'skills'), match: (name) => name.endsWith('.json') },
     {
       dir: join(SRC, 'license'),
-      match: (name) => name.endsWith('.json') || name.endsWith('.pem') || name.endsWith('.md'),
+      match: (name) => name.endsWith('.json') || name.endsWith('.pem'),
     },
   ];
   for (const { dir, match } of patterns) {

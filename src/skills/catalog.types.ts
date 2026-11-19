@@ -15,3 +15,13 @@ export interface SkillMetadata {
   description: string;
   rulesSummary: string[];
 }
+
+/** A skill's published files, read together from one folder (see loadSkillFiles). */
+export interface SkillFiles {
+  /** The folder both files were read from. */
+  folder: string;
+  /** SKILL.md: the rules. */
+  skill: string;
+  /** LICENSE: the terms the skill was published with. */
+  license: string;
+}

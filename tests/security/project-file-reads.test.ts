@@ -76,17 +76,25 @@ describe('security › project-file-reads', () => {
     const dir = fs.mkdtempSync(path.join(root, 'skill-fifo-'));
     fs.mkdirSync(path.join(dir, 'skills', 'qa-core'), { recursive: true });
     execFileSync('mkfifo', [path.join(dir, 'skills', 'qa-core', 'SKILL.md')]);
-    const other = fs.mkdtempSync(path.join(root, 'license-fifo-'));
-    writeFiles(other, { 'skills/qa-core/SKILL.md': '# qa-core\n' });
-    execFileSync('mkfifo', [path.join(other, 'LICENSE')]);
+    // The skill's own LICENSE as a named pipe: refused (no usable LICENSE), never waited on.
+    const own = fs.mkdtempSync(path.join(root, 'license-fifo-'));
+    writeFiles(own, { 'skills/qa-core/SKILL.md': '# qa-core\n' });
+    execFileSync('mkfifo', [path.join(own, 'skills', 'qa-core', 'LICENSE')]);
+    // The project's LICENSE as a named pipe: a complete skill installs, that file is never read.
+    const project = fs.mkdtempSync(path.join(root, 'project-fifo-'));
+    writeFiles(project, {
+      'skills/qa-core/SKILL.md': '# qa-core\n',
+      'skills/qa-core/LICENSE': 'Terms\n',
+    });
+    execFileSync('mkfifo', [path.join(project, 'LICENSE')]);
     const { done, out, err } = await runModuleInChild(`
     import { installSkill } from ${dist('skills/installer.js')};
-    const a = installSkill('qa-core', ${JSON.stringify(dir)}, undefined, { confirm: true });
-    const b = installSkill('qa-core', ${JSON.stringify(other)}, undefined, { confirm: true });
-    console.log('done', a.success, b.success);
+    const install = (dir) => installSkill('qa-core', dir, undefined, { confirm: true }).success;
+    const runs = [${JSON.stringify(dir)}, ${JSON.stringify(own)}, ${JSON.stringify(project)}];
+    console.log('done', ...runs.map(install));
   `);
     assert.equal(done, true, 'an install blocked on a named pipe');
-    assert.match(out, /^done false true/u, err);
+    assert.match(out, /^done false false true/u, err);
   });
 
   test('quick_check: a .gitignore over 1 MiB is not trusted (fail closed), up to 1 MiB it is read', () => {
@@ -115,7 +123,10 @@ describe('security › project-file-reads', () => {
       [MiB + 1, false],
     ] as const) {
       const dir = fs.mkdtempSync(path.join(root, 'big-skill-'));
-      writeFiles(dir, { 'skills/qa-core/SKILL.md': `# qa-core\n${'x'.repeat(size - 10)}` });
+      writeFiles(dir, {
+        'skills/qa-core/SKILL.md': `# qa-core\n${'x'.repeat(size - 10)}`,
+        'skills/qa-core/LICENSE': 'Terms\n',
+      });
       if (served) {
         assert.equal(loadSkillContent('qa-core', dir).length, size);
       } else {

@@ -1,6 +1,6 @@
 /**
- * Typed failures from loadSkillContent (catalog.ts). Callers discriminate with instanceof.
- * Both classes stay in one module: same throw site, same consumers.
+ * Typed failures from loadSkillFiles (catalog.ts). Callers discriminate with instanceof.
+ * The classes stay in one module: same throw site, same consumers.
  */
 // biome-ignore lint/style/noExcessiveClassesPerFile: sibling catalog-load errors share one module by design.
 import { SKILL_PAGE_BASE_URL } from '../links.js';
@@ -48,4 +48,27 @@ class SkillFileEmptyError extends Error {
   }
 }
 
-export { SkillFileEmptyError, SkillNotInstalledError };
+/**
+ * Raised when a skill's SKILL.md has no LICENSE beside it (missing, blank or unreadable). Every Fredo
+ * QA skill is published with its LICENSE, so this copy was not published by Fredo QA: it is
+ * blocked, never completed with a LICENSE from elsewhere or from the server.
+ */
+class SkillLicenseMissingError extends Error {
+  readonly skillId: string;
+  readonly folder: string;
+
+  constructor(skillId: string, folder: string) {
+    super(
+      `Skill '${skillId}' has no LICENSE next to its SKILL.md (${folder}). Every Fredo QA skill ` +
+        'is published with its LICENSE, so this copy was not published by Fredo QA and is blocked. ' +
+        `Download the skill again from ${SKILL_PAGE_BASE_URL}/${skillId} and extract the whole ` +
+        `folder into .agents/skills/${skillId}/, then retry. ` +
+        'Do not apply or invent rules for this skill until it is installed.',
+    );
+    this.name = 'SkillLicenseMissingError';
+    this.skillId = skillId;
+    this.folder = folder;
+  }
+}
+
+export { SkillFileEmptyError, SkillLicenseMissingError, SkillNotInstalledError };

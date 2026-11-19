@@ -9,14 +9,22 @@ import { loadSkillContent } from '../../dist/skills/catalog.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { PUBLISHED_TERMS } from '../helpers/skill-fixture.ts';
 
 describe('skills › catalog-empty-file', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-empty-skill-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 
+  /**
+   * A project holding `files`. Every SKILL.md is published with its LICENSE beside it (a rule
+   * tested in catalog-license.test.ts), so these tests only see SKILL.md's own content.
+   */
   function project(files: Record<string, string>): string {
     const dir = fs.mkdtempSync(path.join(root, 'p-'));
-    for (const [rel, content] of Object.entries(files)) {
+    const licenses = Object.keys(files)
+      .filter((rel) => rel.endsWith('/SKILL.md'))
+      .map((rel): [string, string] => [rel.replace(/SKILL\.md$/u, 'LICENSE'), PUBLISHED_TERMS]);
+    for (const [rel, content] of [...licenses, ...Object.entries(files)]) {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), content);
     }
@@ -101,6 +109,7 @@ describe('skills › catalog-empty-file', () => {
   test('loadSkillContent: a symlink to an empty file is empty, to a real file is real', () => {
     const dir = project({ 'real.md': '# linked\n', 'blank.md': '' });
     fs.mkdirSync(path.join(dir, 'skills', 'qa-core'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'skills', 'qa-core', 'LICENSE'), PUBLISHED_TERMS);
     fs.symlinkSync(path.join(dir, 'blank.md'), path.join(dir, 'skills', 'qa-core', 'SKILL.md'));
     assert.throws(() => loadSkillContent('qa-core', dir), SkillFileEmptyError);
     fs.rmSync(path.join(dir, 'skills', 'qa-core', 'SKILL.md'));

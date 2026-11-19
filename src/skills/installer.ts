@@ -2,11 +2,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
+import { installedLicense } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
 import { isSymbolicLink, ProjectRoot } from '../security/path-guard.js';
-import { findSkill, loadSkillContent, loadSkillLicense } from './catalog.js';
-import type { SkillMetadata, SkillTier } from './catalog.types.js';
+import { findSkill, loadSkillFiles } from './catalog.js';
+import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
 import type { InstallSkillOptions, InstallSkillResult } from './installer.types.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
@@ -108,14 +109,15 @@ function previewResult({
 }
 
 /**
- * Writes SKILL.md (a paid one under its provenance watermark) and LICENSE. A symlink in place of
- * the skill folder is removed as a link first, so the files never land where it points.
+ * Writes SKILL.md (a paid one under its provenance watermark) and the LICENSE it was published
+ * with (a paid one with its activation lines). A symlink in place of the skill folder is removed
+ * as a link first, so the files never land where it points.
  */
 function writeSkill(
   root: ProjectRoot,
   plan: InstallPlan,
   license: LicenseValidationResult,
-  sources: { skill: string; projectPath: string },
+  files: SkillFiles,
 ): void {
   const { meta, targetDir, skillFilePath, licenseFilePath } = plan;
   try {
@@ -128,10 +130,10 @@ function writeSkill(
   root.makeDir(targetDir);
   const skillContent =
     meta.tier === 'free'
-      ? sources.skill
-      : ProvenanceWatermark.forLicense(license, meta.id).applyTo(sources.skill);
+      ? files.skill
+      : ProvenanceWatermark.forLicense(license, meta.id).applyTo(files.skill);
   root.writeText(skillFilePath, skillContent);
-  root.writeText(licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
+  root.writeText(licenseFilePath, installedLicense(meta, license, files.license));
 }
 
 /**
@@ -174,13 +176,13 @@ function installSkill(
   };
   try {
     root.checkWriteTarget(targetDir);
-    // The skill source is resolved before any preview or write, so a missing skill never leaves
-    // an empty directory or a synthesized SKILL.md behind.
-    const skill = loadSkillContent(skillId, projectPath);
+    // Both published files are resolved before any preview or write, so a missing skill or a
+    // skill without its LICENSE never leaves an empty directory or a synthesized file behind.
+    const files = loadSkillFiles(skillId, projectPath);
     if (!options?.confirm) {
       return previewResult(plan);
     }
-    writeSkill(root, plan, license, { skill, projectPath });
+    writeSkill(root, plan, license, files);
   } catch (err) {
     return failure(skillId, err);
   }

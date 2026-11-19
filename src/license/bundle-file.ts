@@ -1,12 +1,12 @@
 /**
- * Read a file shipped next to a compiled license module (keys/*.pem, templates/*.md).
+ * Read a file shipped next to a compiled license module (keys/trust.json, keys/*.pem).
  * Rejects names that would escape the bundle directory. Disk I/O goes through path-guard.
  */
 
 import path from 'node:path';
 import { readTextBounded } from '../security/path-guard.js';
 
-/** Largest bundled license asset (PEM or Markdown template). */
+/** Largest bundled license asset (a PEM key or trust.json). */
 const MAX_BUNDLED_BYTES = 65_536; // 64 KiB
 
 /** Absolute path of `fileName` under `bundleDir`, or throw when it escapes the directory. */

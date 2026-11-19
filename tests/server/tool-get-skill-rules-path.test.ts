@@ -168,6 +168,7 @@ describe('server › tool-get-skill-rules-path', () => {
       const dir = fs.mkdtempSync(path.join(root, 'layout-'));
       fs.mkdirSync(path.join(dir, layout), { recursive: true });
       fs.writeFileSync(path.join(dir, layout, 'SKILL.md'), `# from ${layout}\n`);
+      fs.writeFileSync(path.join(dir, layout, 'LICENSE'), 'Published terms\n');
       assert.match(
         call({ skill_id: 'qa-core', project_path: dir }).text,
         new RegExp(`from ${layout}`, 'u'),

@@ -4,12 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { validateLicense } from '../../dist/license/license.js';
-import {
-  findSkill,
-  getAvailableSkills,
-  loadSkillContent,
-  loadSkillLicense,
-} from '../../dist/skills/catalog.js';
+import { findSkill, getAvailableSkills, loadSkillContent } from '../../dist/skills/catalog.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
@@ -17,7 +12,7 @@ import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 describe('skills › catalog', () => {
   const { project } = suiteProjects('fqa-catalog-');
 
-  test('Catalog: findSkill, loadSkillContent and loadSkillLicense error branches', () => {
+  test('Catalog: findSkill and loadSkillContent error branches', () => {
     assert.strictEqual(findSkill('non-existent-skill'), undefined);
 
     assert.throws(
@@ -26,10 +21,6 @@ describe('skills › catalog', () => {
     );
 
     const license = validateLicense(undefined, TEST_LICENSE_OPTIONS);
-    assert.throws(
-      () => loadSkillLicense('non-existent-skill', license),
-      /Unknown skill: non-existent-skill/u,
-    );
 
     // No SKILL.md on disk: fail explicitly instead of synthesizing rules
     const tmpEmptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-empty-'));

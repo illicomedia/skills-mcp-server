@@ -1,65 +1,76 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import test, { describe } from 'node:test';
-import { validateLicense } from '../../dist/license/license.js';
-import { getCommercialLicenseText, resolveSkillLicense } from '../../dist/license/templates.js';
+import { describe, test } from 'node:test';
+import type { LicenseValidationResult } from '../../dist/license/license.types.js';
+import { installedLicense } from '../../dist/license/templates.js';
 import { findSkill } from '../../dist/skills/catalog.js';
-import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import type { SkillMetadata } from '../../dist/skills/catalog.types.js';
+
+/** What separates a paid skill's published LICENSE from its activation lines. */
+const SEPARATOR = '\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n';
+
+/** Published terms with CRLF and blank lines at the end: written back byte for byte. */
+const PUBLISHED = 'Published terms of the skill\r\nkept as they are\n\n';
+
+function skill(id: string): SkillMetadata {
+  const meta = findSkill(id);
+  assert.ok(meta, id);
+  return meta;
+}
+
+function license(details: Partial<LicenseValidationResult> = {}): LicenseValidationResult {
+  return {
+    valid: true,
+    tier: 'enterprise',
+    keyType: 'signed',
+    isExpired: false,
+    fallbackMode: false,
+    message: '',
+    ...details,
+  };
+}
 
 describe('license › templates', () => {
-  test('License Templates: fallback when no license file exists on disk', () => {
-    const meta = findSkill('qa-core');
-    assert.ok(meta);
-    const license = validateLicense(undefined, TEST_LICENSE_OPTIONS);
-    const tmpEmptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-no-lic-'));
-    try {
-      const mitText = resolveSkillLicense(meta, license, tmpEmptyDir);
-      assert.match(mitText, /MIT License/u);
-
-      const proMeta = findSkill('qa-security');
-      assert.ok(proMeta);
-      const proLicense = validateLicense(
-        signedLicense({ tier: 'pro', licensee: 'Acme Corp' }),
-        TEST_LICENSE_OPTIONS,
-      );
-      const commText = resolveSkillLicense(proMeta, proLicense, tmpEmptyDir);
-      assert.match(commText, /Fredo QA Commercial Skills License/u);
-      assert.match(commText, /Licensee: Acme Corp/u);
-    } finally {
-      fs.rmSync(tmpEmptyDir, { recursive: true, force: true });
-    }
+  test('a free skill gets the LICENSE it was published with, byte for byte', () => {
+    assert.equal(installedLicense(skill('qa-core'), license(), PUBLISHED), PUBLISHED);
   });
 
-  test('license text: placeholders when the license carries no detail', () => {
-    const meta = findSkill('qa-security');
-    assert.ok(meta);
-    const text = getCommercialLicenseText(meta, {} as never);
-    assert.match(text, /Licensed Organization/u);
-    assert.match(text, /License: unknown/u);
-    assert.match(text, /Updates Until: unknown/u);
-    assert.ok(
-      resolveSkillLicense(meta, {} as never).length > 0,
-      'searches from the working directory',
+  test('a paid skill gets its published LICENSE, then the activation lines of this license', () => {
+    const text = installedLicense(
+      skill('qa-security'),
+      license({
+        customerName: 'Example Licensee Ltd',
+        licenseId: 'LIC-2026-000123',
+        updatesUntil: '2027-01-01T00:00:00Z',
+      }),
+      PUBLISHED,
+    );
+    assert.equal(
+      text,
+      `${PUBLISHED}${SEPARATOR}${[
+        'Licensee: Example Licensee Ltd',
+        'License Tier: PRO',
+        'License: LIC-2026-000123 (Ed25519 signature verified)',
+        'Updates Until: 2027-01-01T00:00:00Z',
+        'Authorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)',
+      ].join('\n')}`,
     );
   });
 
-  test("activation block: placeholders when the license carries no detail, after the skill's own terms", () => {
-    const meta = findSkill('qa-security');
-    assert.ok(meta);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-activation-'));
-    try {
-      const own = path.join(dir, 'skills', 'pro', 'qa-security');
-      fs.mkdirSync(own, { recursive: true });
-      fs.writeFileSync(path.join(own, 'LICENSE'), 'Skill terms\n');
-      const text = resolveSkillLicense(meta, {} as never, dir);
-      assert.match(text, /^Skill terms\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n/u);
-      assert.match(text, /Licensee: Licensed Organization\n/u);
-      assert.match(text, /License: unknown /u);
-      assert.match(text, /Updates Until: unknown\n/u);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+  test('activation lines name placeholders when the license carries no detail', () => {
+    const text = installedLicense(skill('qa-security'), license(), PUBLISHED);
+    assert.match(text, /^Licensee: Licensed Organization$/mu);
+    assert.match(text, /^License: unknown \(Ed25519 signature verified\)$/mu);
+    assert.match(text, /^Updates Until: unknown$/mu);
+  });
+
+  test('a licensee name is written as it is: replacement patterns rewrite nothing', () => {
+    for (const name of ["Acme $' Ltd", 'Acme $& Ltd', 'Acme $` Ltd', 'Ca$$h Ltd']) {
+      const text = installedLicense(
+        skill('qa-security'),
+        license({ customerName: name }),
+        PUBLISHED,
+      );
+      assert.equal(text.startsWith(`${PUBLISHED}${SEPARATOR}Licensee: ${name}\n`), true, name);
     }
   });
 });

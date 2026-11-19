@@ -9,7 +9,7 @@ import { errorMessage, installSkill } from '../../dist/skills/installer.js';
 import { makeProject, suiteProjects } from '../helpers/audit-fixture.ts';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, withTempDir } from '../helpers/mcp-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { PUBLISHED_TERMS, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('skills › installer', () => {
   const { root, project } = suiteProjects('fqa-installer-');
@@ -38,7 +38,8 @@ describe('skills › installer', () => {
         path.join(tmpDir, '.agents', 'skills', 'qa-go', 'LICENSE'),
         'utf-8',
       );
-      assert.ok(licenseContent.includes('MIT License'));
+      // The LICENSE the skill was published with, byte for byte: never a text of the server's own.
+      assert.equal(licenseContent, PUBLISHED_TERMS);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -108,8 +109,11 @@ describe('skills › installer', () => {
         path.join(tmpDir, '.agents', 'skills', 'qa-security', 'LICENSE'),
         'utf-8',
       );
-      assert.match(licenseContent, /Commercial Skills License/u);
-      assert.match(licenseContent, /acmecorp/u);
+      // The published LICENSE, then this license's activation lines.
+      assert.ok(
+        licenseContent.startsWith(`${PUBLISHED_TERMS}\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n`),
+      );
+      assert.match(licenseContent, /^Licensee: acmecorp$/mu);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -212,12 +216,14 @@ describe('skills › installer', () => {
 
   test('installSkill: a write failure is reported', () => {
     // A real skill source, and a file where the .agents folder must be created.
-    const dir = makeProject(root, ['skills/free/qa-core/SKILL.md', '.agents'], (name) =>
-      name.endsWith('SKILL.md') ? '# qa-core\n' : '',
+    const dir = makeProject(
+      root,
+      ['skills/free/qa-core/SKILL.md', 'skills/free/qa-core/LICENSE', '.agents'],
+      (name) => (name === '.agents' ? '' : `${path.basename(name)} of qa-core\n`),
     );
     const result = installSkill('qa-core', dir, undefined, { confirm: true });
     assert.equal(result.success, false);
     assert.match(result.message, /Failed to install skill 'qa-core'/u);
-    assert.doesNotMatch(result.message, /empty|not installed/u);
+    assert.doesNotMatch(result.message, /empty|not installed|no LICENSE/u);
   });
 });

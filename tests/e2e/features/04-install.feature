@@ -14,18 +14,19 @@ Feature: Installing a skill
     Then ".agents/skills/qa-core/SKILL.md" is the downloaded SKILL.md, byte for byte
     And ".agents/skills/qa-core/LICENSE" is the downloaded LICENSE, byte for byte
 
-  Scenario: INS-03 The project's own LICENSE never becomes a skill's LICENSE (B8)
+  Scenario: INS-03 A skill without its own LICENSE is refused, whatever LICENSE the project holds (B8)
     Given a project with its own LICENSE "Example Project terms"
     And the downloaded skill "qa-core" without its LICENSE
     When the client calls the tool "install_skill" for "qa-core" in the project, confirmed
-    Then ".agents/skills/qa-core/LICENSE" does not contain "Example Project terms"
-    And ".agents/skills/qa-core/LICENSE" starts with "MIT License"
+    Then the answer says "no LICENSE"
+    And the project has no ".agents" folder
 
-  Scenario: INS-04 A LICENSE under another tier's folder is not used (B9)
+  Scenario: INS-04 A LICENSE under another tier's folder does not complete a skill (B9)
     Given a project with the downloaded skill "qa-core" without its LICENSE
     And a file "skills/pro/LICENSE" with "Commercial terms of the pro tier"
     When the client calls the tool "install_skill" for "qa-core" in the project, confirmed
-    Then ".agents/skills/qa-core/LICENSE" does not contain "Commercial terms"
+    Then the answer says "no LICENSE"
+    And the project has no ".agents" folder
 
   Scenario: INS-05 A paid skill without a license is not installed
     Given a project with the downloaded skill "qa-security"
