@@ -70,11 +70,6 @@ class ProvenanceWatermark {
     return new ProvenanceWatermark(license.licenseId || COMMUNITY, skillId, day);
   }
 
-  /** The comment line itself. */
-  get line(): string {
-    return this.#line;
-  }
-
   /**
    * `text` under this mark. A mark the text already starts with is replaced, never stacked, so a
    * copy carries one mark: the current one (B10).

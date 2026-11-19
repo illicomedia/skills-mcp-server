@@ -129,7 +129,7 @@ function writeSkill(
   const skillContent =
     meta.tier === 'free'
       ? sources.skill
-      : `${ProvenanceWatermark.forLicense(license, meta.id).line}\n\n${sources.skill}`;
+      : ProvenanceWatermark.forLicense(license, meta.id).applyTo(sources.skill);
   root.writeText(skillFilePath, skillContent);
   root.writeText(licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
 }

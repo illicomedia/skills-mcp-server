@@ -180,6 +180,36 @@ describe('skills › installer', () => {
     assert.deepEqual(fs.readdirSync(outside), []);
   });
 
+  test('installSkill: a paid copy is installed under one mark, the current one, whatever its source carries', () => {
+    const stale =
+      // biome-ignore lint/security/noSecrets: a made-up canary token of a test mark, not a secret.
+      '<!-- Fredo QA Skills Provenance: License=LIC-2026-000001; Skill=qa-security; Token=0123456789abcdef; Copyright (c) Frédéric Charles Viallet -->';
+    const lookalike = '<!-- Fredo QA Skills Provenance: License=x; Skill=qa-security; Token=zz -->';
+    const license = validateLicense(
+      signedLicense({ tier: 'pro', license_id: 'LIC-2026-000002' }),
+      TEST_LICENSE_OPTIONS,
+    );
+    const cases: [string, string][] = [
+      // An installed copy copied back as the source: its mark is replaced, never stacked (B10).
+      [`${stale}\n\n# rules\n`, '# rules\n'],
+      // A line that only looks like a mark is the skill's own text and stays.
+      [`${lookalike}\n\n# rules\n`, `${lookalike}\n\n# rules\n`],
+    ];
+    for (const [source, body] of cases) {
+      const dir = makeProject(
+        root,
+        ['skills/pro/qa-security/SKILL.md', 'skills/pro/qa-security/LICENSE'],
+        (name) => (name.endsWith('SKILL.md') ? source : 'Published terms\n'),
+      );
+      assert.equal(installSkill('qa-security', dir, license, { confirm: true }).success, true);
+      const installed = path.join(dir, '.agents', 'skills', 'qa-security', 'SKILL.md');
+      const [first, blank, ...rest] = fs.readFileSync(installed, 'utf8').split('\n');
+      assert.match(first, /^<!-- Fredo QA Skills Provenance: License=LIC-2026-000002;/u);
+      assert.equal(blank, '');
+      assert.equal(rest.join('\n'), body);
+    }
+  });
+
   test('installSkill: a write failure is reported', () => {
     // A real skill source, and a file where the .agents folder must be created.
     const dir = makeProject(root, ['skills/free/qa-core/SKILL.md', '.agents'], (name) =>
