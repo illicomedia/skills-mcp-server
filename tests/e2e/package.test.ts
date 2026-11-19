@@ -9,7 +9,7 @@ import test, { describe } from 'node:test';
 import { smokeTestServer } from '../../scripts/release/smoke-client.mjs';
 import { sortedText } from '../helpers/sort.ts';
 
-describe('e2e › package-e2e', () => {
+describe('e2e › package', () => {
   /**
    * The artifact users download: packs the built package exactly as CI does, checks what ships,
    * installs it into an empty project and runs a full MCP session against the installed bin.

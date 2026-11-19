@@ -11,7 +11,7 @@ import { SkillNotInstalledError } from '../../dist/skills/skill-not-installed-er
 import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 
-describe('skills › skill-empty', () => {
+describe('skills › catalog-empty-file', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-empty-skill-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 

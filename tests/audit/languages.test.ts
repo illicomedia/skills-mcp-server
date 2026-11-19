@@ -10,7 +10,7 @@ import { runComplianceAudit } from '../../dist/audit/index.js';
 import { resolveLanguageRule } from '../../dist/audit/languages/index.js';
 import { makeProject, rule } from '../helpers/audit-fixture.ts';
 
-describe('audit › audit-rules', () => {
+describe('audit › languages', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-rules-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 

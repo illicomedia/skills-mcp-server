@@ -30,7 +30,7 @@ function installed(license: string): { skill: string; rules: string } {
   return out;
 }
 
-describe('license › provenance-ids', () => {
+describe('license › watermark', () => {
   test('the watermark and the rules answer carry the license id, no name or email', () => {
     const { skill, rules } = installed(signedLicense({ licensee: NAME, contact: EMAIL }));
     for (const text of [skill, rules]) {

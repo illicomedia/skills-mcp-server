@@ -9,7 +9,7 @@ import type { JsonRpcRequest } from '../../dist/types.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
-describe('skills › skill-rules', () => {
+describe('server › tool-get-skill-rules', () => {
   test('MCP Server: get_skill_rules returns watermark and content', () => {
     const server = new FredoQaMcpServer(signedLicense({ licensee: 'team' }), TEST_LICENSE_OPTIONS);
     const req: JsonRpcRequest = {

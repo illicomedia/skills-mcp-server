@@ -4,7 +4,7 @@ import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
 
-describe('server › list-skills', () => {
+describe('server › tool-list-skills', () => {
   test('MCP Server: list_skills under Free tier returns exactly 11 MIT skills', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // no key
     const text = callToolText(server, 'list_skills');

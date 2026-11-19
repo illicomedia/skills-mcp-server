@@ -10,7 +10,7 @@ import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.
 import { callToolText } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
-describe('skills › skill-rules-path', () => {
+describe('server › tool-get-skill-rules-path', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-rules-path-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 

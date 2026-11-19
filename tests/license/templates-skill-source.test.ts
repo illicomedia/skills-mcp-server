@@ -16,7 +16,7 @@ const free = findSkill('qa-core') as SkillMetadata;
 const paid = findSkill('qa-security') as SkillMetadata;
 const pro = () => validateLicense(signedLicense({ tier: 'pro' }), TEST_LICENSE_OPTIONS);
 
-describe('license › skill-license-source', () => {
+describe('license › templates-skill-source', () => {
   test("the project's own LICENSE never becomes a skill's LICENSE", () => {
     withTempDir('fqa-skill-lic-', (dir) => {
       fs.writeFileSync(path.join(dir, 'LICENSE'), PROJECT_LICENSE);

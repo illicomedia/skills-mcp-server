@@ -6,7 +6,7 @@ import { SERVER_VERSION } from '../../dist/version.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
 
-describe('server › get-version', () => {
+describe('server › tool-get-version', () => {
   const info = (): Record<string, unknown> =>
     JSON.parse(callToolText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS), 'get_version'));
 

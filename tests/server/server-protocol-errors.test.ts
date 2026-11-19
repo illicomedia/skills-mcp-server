@@ -3,7 +3,7 @@ import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';
 
-describe('server › protocol-negative', () => {
+describe('server › server-protocol-errors', () => {
   test('MCP Protocol Negative: Unknown JSON-RPC method returns code -32601', () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {

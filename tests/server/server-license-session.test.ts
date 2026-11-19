@@ -9,7 +9,7 @@ import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.
 import { callToolText } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
-describe('license › session-license', () => {
+describe('server › server-license-session', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-session-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 

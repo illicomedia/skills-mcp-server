@@ -30,7 +30,7 @@ function rules(key: string | undefined, dir: string, skillId: string): string {
   return (res.result as { content: { text: string }[] }).content[0].text;
 }
 
-describe('skills › skill-rules-watermark', () => {
+describe('server › tool-get-skill-rules-watermark', () => {
   test('an installed paid copy is served with one watermark: the current license', () => {
     withTempDir('fqa-rules-mark-', (dir) => {
       write(dir, {

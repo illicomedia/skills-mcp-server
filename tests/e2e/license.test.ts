@@ -11,7 +11,7 @@ import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.
 import { callToolText as callTool } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
-describe('e2e › license-e2e', () => {
+describe('e2e › license', () => {
   const CLI = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 
   interface Workspace {
