@@ -15,3 +15,6 @@ todo/
 # Private: kept in the maintainers' internal repository
 docs/engineering/decisions.md
 docs/design/
+
+# Claude Code worktrees: one per branch under work, kept inside the project
+.claude/worktrees/
