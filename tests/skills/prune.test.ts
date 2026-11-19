@@ -125,4 +125,15 @@ describe('skills › prune', () => {
     const dir = project('.agents/skills/notes.txt', '.agents/skills/old/SKILL.md');
     assert.deepEqual(pruneSkills(dir).archivedSkills, ['old']);
   });
+
+  test('pruneSkills: a skill is either archived or retained, never both, in preview and once confirmed', () => {
+    withTempDir('fqa-prune-split-', (dir) => {
+      goProjectWithSkills(dir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust' });
+      for (const confirm of [false, true]) {
+        const result = pruneSkills(dir, { confirm });
+        assert.deepEqual(result.archivedSkills, ['qa-rust'], `confirm: ${confirm}`);
+        assert.deepEqual(result.retainedSkills, ['qa-go'], `confirm: ${confirm}`);
+      }
+    });
+  });
 });
