@@ -22,39 +22,87 @@ function ciRecommendation(ctx: AuditContext): string {
   return 'Add a CI workflow configuration (e.g. .github/workflows/ci.yml) or local QA runner (scripts/qa.sh) for automated PR validation.';
 }
 
+/** The check an advice answers: its name, one of several names, or a test on the check. */
+type CheckMatch = string | readonly string[] | ((check: AuditCheckResult) => boolean);
+
+/** The advice: a text, or how to word it for this project (null: nothing to advise). */
+type AdviceText = string | ((ctx: AuditContext, check: AuditCheckResult) => string | null);
+
+/** One piece of advice: the failed check it answers, and how it is worded. */
+class Advice {
+  readonly #answers: (check: AuditCheckResult) => boolean;
+  readonly #text: AdviceText;
+
+  constructor(match: CheckMatch, text: AdviceText) {
+    this.#answers = Advice.#matcher(match);
+    this.#text = text;
+  }
+
+  /** The advice for this audit, or null when its check passed, did not run, or needs none here. */
+  textFor(ctx: AuditContext, results: readonly AuditCheckResult[]): string | null {
+    // The first check this advice answers, when it ran and failed.
+    const check = results.find(this.#answers);
+    if (!check || check.passed) {
+      return null;
+    }
+    return typeof this.#text === 'string' ? this.#text : this.#text(ctx, check);
+  }
+
+  static #matcher(match: CheckMatch): (check: AuditCheckResult) => boolean {
+    if (typeof match === 'function') {
+      return match;
+    }
+    const names: readonly string[] = typeof match === 'string' ? [match] : match;
+    return (check) => names.includes(check.name);
+  }
+}
+
+/** What to do about each failed check, in report order. */
+const ADVICE: readonly Advice[] = [
+  new Advice(
+    'AGENTS.md present',
+    'Create an AGENTS.md in project root enforcing Fredo QA Skills rules for AI assistants.',
+  ),
+  new Advice(
+    '.qa-exceptions.yaml present',
+    'Review and renew or remove expired exceptions in .qa-exceptions.yaml.',
+  ),
+  new Advice(
+    'LICENSE file present',
+    'Add a LICENSE or COPYING file in project root declaring usage and distribution terms.',
+  ),
+  new Advice(['security.txt present', 'SECURITY.md present'], (ctx) =>
+    ctx.stack.isWebProject
+      ? 'Generate public/.well-known/security.txt with RFC 9116 Contact and Expires directives.'
+      : 'Add a SECURITY.md file at repository root with responsible vulnerability disclosure instructions.',
+  ),
+  new Advice('private key and secret hygiene in .gitignore', (_ctx, check) =>
+    check.severity === 'blocker'
+      ? 'Remove unignored private key or certificate files from the workspace root immediately.'
+      : 'Add pattern rules to .gitignore ignoring private key and credential files (*.pem, *.key, *.p12).',
+  ),
+  new Advice(
+    (check) => check.category === 'quality' && check.name.includes('qa:'),
+    (ctx) =>
+      ctx.stack.isNode
+        ? 'Add "qa:starter" and "qa:standard" scripts to package.json for local and CI parity.'
+        : null,
+  ),
+  new Advice(
+    'automated test suite declared',
+    'Declare an automated test runner script in package manifest or provide a tests/ directory.',
+  ),
+  new Advice('dependency lockfile present', (ctx) =>
+    ctx.stack.hasManifest
+      ? 'Commit a dependency lockfile (e.g. pnpm-lock.yaml, Cargo.lock, go.sum) for reproducible dependency resolution.'
+      : null,
+  ),
+  new Advice('CI workflow definition present', ciRecommendation),
+];
+
 /** What to do about each failed check, in report order. A passed or absent check adds nothing. */
 export function buildRecommendations(ctx: AuditContext, results: AuditCheckResult[]): string[] {
-  // The first check that `matches`, when it ran and failed.
-  const failed = (matches: (r: AuditCheckResult) => boolean): AuditCheckResult | undefined => {
-    const check = results.find(matches);
-    return check && !check.passed ? check : undefined;
-  };
-  const named = (name: string) => failed((r) => r.name === name);
-  const keys = named('private key and secret hygiene in .gitignore');
-  const advice = [
-    named('AGENTS.md present') &&
-      'Create an AGENTS.md in project root enforcing Fredo QA Skills rules for AI assistants.',
-    named('.qa-exceptions.yaml present') &&
-      'Review and renew or remove expired exceptions in .qa-exceptions.yaml.',
-    named('LICENSE file present') &&
-      'Add a LICENSE or COPYING file in project root declaring usage and distribution terms.',
-    failed((r) => r.name === 'security.txt present' || r.name === 'SECURITY.md present') &&
-      (ctx.stack.isWebProject
-        ? 'Generate public/.well-known/security.txt with RFC 9116 Contact and Expires directives.'
-        : 'Add a SECURITY.md file at repository root with responsible vulnerability disclosure instructions.'),
-    keys &&
-      (keys.severity === 'blocker'
-        ? 'Remove unignored private key or certificate files from the workspace root immediately.'
-        : 'Add pattern rules to .gitignore ignoring private key and credential files (*.pem, *.key, *.p12).'),
-    failed((r) => r.category === 'quality' && r.name.includes('qa:')) &&
-      ctx.stack.isNode &&
-      'Add "qa:starter" and "qa:standard" scripts to package.json for local and CI parity.',
-    named('automated test suite declared') &&
-      'Declare an automated test runner script in package manifest or provide a tests/ directory.',
-    named('dependency lockfile present') &&
-      ctx.stack.hasManifest &&
-      'Commit a dependency lockfile (e.g. pnpm-lock.yaml, Cargo.lock, go.sum) for reproducible dependency resolution.',
-    named('CI workflow definition present') && ciRecommendation(ctx),
-  ];
-  return advice.filter((text): text is string => typeof text === 'string');
+  return ADVICE.map((advice) => advice.textFor(ctx, results)).filter(
+    (text): text is string => text !== null,
+  );
 }

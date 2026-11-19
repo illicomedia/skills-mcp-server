@@ -8,6 +8,7 @@ import {
   readProjectText,
 } from '../security/path-guard.js';
 import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
+import { MARKERS, SOURCE_DIRS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
 import type { AuditContext, GitForge, StackDetection } from './types.js';
 
@@ -125,58 +126,49 @@ function projectFiles(root: string): ProjectFiles {
 }
 
 /** Stack detection across the 8 Fredo QA language skills, from each stack's marker files. */
-function detectLanguages({ fileExists, hasDir }: ProjectFiles, root: string): Languages {
-  const isRust = fileExists('Cargo.toml');
-  const isGo = fileExists('go.mod');
-  const isNode = fileExists('package.json');
-  const isPython = ['pyproject.toml', 'requirements.txt', 'setup.py', 'Pipfile'].some(fileExists);
-  const isJava = ['pom.xml', 'build.gradle', 'build.gradle.kts', 'mvnw', 'gradlew'].some(
-    fileExists,
-  );
-  const isCpp = ['CMakeLists.txt', 'compile_commands.json', 'meson.build', 'configure.ac'].some(
-    fileExists,
-  );
-  const isPhp =
-    fileExists('composer.json') ||
-    ['.', 'public/api', 'api', 'src'].some((dir) =>
-      hasFilesEndingWith(path.join(root, dir), '.php'),
-    );
-  const hasShellScripts =
-    hasFilesEndingWith(root, '.sh') || hasFilesEndingWith(path.join(root, 'scripts'), '.sh');
+function detectLanguages(files: ProjectFiles, root: string): Languages {
+  const hasSources = ({ dirs, extension }: { dirs: readonly string[]; extension: string }) =>
+    dirs.some((dir) => hasFilesEndingWith(path.join(root, dir), extension));
+  const isRust = MARKERS.rustManifest.isFoundIn(files);
+  const isGo = MARKERS.goManifest.isFoundIn(files);
+  const isNode = MARKERS.nodeManifest.isFoundIn(files);
+  const isPython = MARKERS.pythonProject.isFoundIn(files);
+  const isJava = MARKERS.javaProject.isFoundIn(files);
+  const isCpp = MARKERS.cppProject.isFoundIn(files);
+  const isPhp = MARKERS.composerManifest.isFoundIn(files) || hasSources(SOURCE_DIRS.php);
   const isBash =
     !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-    (hasShellScripts || fileExists('.shellcheckrc') || hasDir('tests/bats'));
+    (hasSources(SOURCE_DIRS.shell) || MARKERS.shellTooling.isFoundIn(files));
   return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
 }
 
 /** What the project has beyond its languages: QA runners, agent files, web origin, manifests. */
 function detectTraits(
-  { fileExists, hasDir, parentFileExists, readFile }: ProjectFiles,
+  files: ProjectFiles,
   languages: Languages,
 ): Omit<StackDetection, keyof Languages> {
+  const { fileExists, hasDir, readFile } = files;
   const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
   const makefile = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
   const hasLocalQaRunner =
-    ['scripts/qa.sh', 'scripts/qa', 'justfile', 'Taskfile.yml', 'Taskfile.yaml', 'Taskfile'].some(
-      fileExists,
-    ) ||
-    hasDir('.githooks') ||
-    ['.git/hooks/pre-push', '.git/hooks/pre-commit'].some(fileExists) ||
-    MAKEFILE_QA_TARGET.test(makefile);
+    MARKERS.localQaRunners.isFoundIn(files) || MAKEFILE_QA_TARGET.test(makefile);
   // Aligns with qa-core / qa-well-known: security.txt applies to HTTP origins, not CLI/libs/MCP.
   const isWebProject = detectWebProject(fileExists, hasDir);
   return {
-    hasMakefile: ['Makefile', 'justfile', 'scripts/qa.sh'].some(fileExists),
+    hasMakefile: MARKERS.buildRunners.isFoundIn(files),
     hasLocalQaRunner,
-    hasAgentArtifacts:
-      ['.agents', '.claude', '.cursor', '.windsurf'].some(hasDir) ||
-      fileExists('AGENTS.md') ||
-      parentFileExists('AGENTS.md'),
+    hasAgentArtifacts: MARKERS.agentArtifacts.isFoundIn(files),
     isOfflineCliProject: !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner),
     isWebProject,
-    hasEnvFiles: ['.env', '.env.local', '.env.prod', '.env.example'].some(fileExists),
+    hasEnvFiles: MARKERS.envFiles.isFoundIn(files),
     hasManifest:
-      isNode || isRust || isGo || isPython || isJava || isCpp || fileExists('composer.json'),
+      isNode ||
+      isRust ||
+      isGo ||
+      isPython ||
+      isJava ||
+      isCpp ||
+      MARKERS.composerManifest.isFoundIn(files),
   };
 }
 

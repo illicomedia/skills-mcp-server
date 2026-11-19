@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test, { describe } from 'node:test';
+import { runComplianceAudit } from '../../dist/audit/index.js';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
 
 describe('audit › audit-hygiene', () => {
@@ -132,5 +136,28 @@ describe('audit › audit-hygiene', () => {
       severity: 'blocker',
     });
     assert.match(keyCheck?.details || '', /certs\/server\.key/u);
+  });
+
+  test('Audit: a package inside a repository takes the LICENSE, lockfile and AGENTS.md of its root', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-monorepo-'));
+    try {
+      fs.mkdirSync(path.join(repo, '.git'));
+      for (const file of ['LICENSE', 'pnpm-lock.yaml', 'AGENTS.md']) {
+        fs.writeFileSync(path.join(repo, file), 'x\n');
+      }
+      const app = path.join(repo, 'packages', 'app');
+      fs.mkdirSync(app, { recursive: true });
+      fs.writeFileSync(path.join(app, 'package.json'), '{"scripts":{"test":"node --test"}}');
+      const report = runComplianceAudit(app, { confirm: true });
+      for (const name of [
+        'LICENSE file present',
+        'dependency lockfile present',
+        'AGENTS.md present',
+      ]) {
+        expectCheck(report, name, { passed: true });
+      }
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

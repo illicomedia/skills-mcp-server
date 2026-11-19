@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { LanguageAuditRule, StackAuditRule } from './types.js';
 
 export const makefileRule: StackAuditRule = {
@@ -20,11 +21,7 @@ export const makefileRule: StackAuditRule = {
   getTestSuite: (ctx) => {
     const makefileContent = ctx.readFile('Makefile') || '';
     const hasTestTarget = ctx.fileExists('Makefile') && makefileContent.includes('test:');
-    const hasTestSuite =
-      ctx.hasDir('tests') ||
-      ctx.hasDir('test') ||
-      ctx.fileExists('scripts/test.sh') ||
-      hasTestTarget;
+    const hasTestSuite = MARKERS.scriptedTests.isFoundIn(ctx) || hasTestTarget;
 
     return {
       passed: hasTestSuite,
@@ -58,8 +55,7 @@ export const defaultRule: LanguageAuditRule = {
   }),
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.hasDir('tests') || ctx.hasDir('test') || ctx.fileExists('scripts/test.sh');
+    const hasTestSuite = MARKERS.scriptedTests.isFoundIn(ctx);
     return {
       passed: hasTestSuite,
       details: hasTestSuite

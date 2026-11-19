@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const javaRule: StackAuditRule = {
@@ -19,11 +20,7 @@ export const javaRule: StackAuditRule = {
   }),
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.fileExists('pom.xml') ||
-      ctx.fileExists('build.gradle') ||
-      ctx.hasDir('src/test') ||
-      ctx.hasDir('tests');
+    const hasTestSuite = MARKERS.javaTests.isFoundIn(ctx);
     return {
       passed: hasTestSuite,
       details:
@@ -32,10 +29,7 @@ export const javaRule: StackAuditRule = {
   },
 
   getLockfile: (ctx) => {
-    const hasLockfile =
-      ctx.fileExists('pom.xml') ||
-      ctx.fileExists('gradle.lockfile') ||
-      ctx.fileExists('build.gradle');
+    const hasLockfile = MARKERS.javaDependencyManifests.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',

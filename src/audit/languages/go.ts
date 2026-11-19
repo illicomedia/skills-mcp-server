@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const goRule: StackAuditRule = {
@@ -23,7 +24,7 @@ export const goRule: StackAuditRule = {
   }),
 
   getLockfile: (ctx) => {
-    const hasLockfile = ctx.fileExists('go.sum');
+    const hasLockfile = MARKERS.goLockfile.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',

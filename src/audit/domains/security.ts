@@ -1,35 +1,14 @@
+import { PROJECT_LICENSE_FILE } from '../../license/license.js';
 import { gitignoreRules, isIgnored } from '../gitignore.js';
+import { KEY_FILES, MARKERS } from '../project-markers.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
 /** How many unignored key files a finding names, at most. */
 const KEY_FILES_SHOWN = 3;
 
-const LICENSE_FILE = '.qa-license.json';
-
-/** Sample key file names: a .gitignore "has rules for private keys" when it ignores one of them. */
-const KEY_FILE_SAMPLES: readonly string[] = [
-  'server.pem',
-  'server.key',
-  'certificate.p12',
-  'certificate.pkcs12',
-  'certificate.pfx',
-  'id_rsa',
-  'id_ed25519',
-  'id_ecdsa',
-  'id_dsa',
-];
-
 function checkVulnerabilityPolicy(ctx: AuditContext): AuditCheckResult {
-  const hasSecTxt =
-    ctx.fileExists('public/.well-known/security.txt') ||
-    ctx.fileExists('dist/.well-known/security.txt') ||
-    ctx.fileExists('.well-known/security.txt') ||
-    ctx.fileExists('website/public/.well-known/security.txt') ||
-    ctx.fileExists('website/dist/.well-known/security.txt') ||
-    ctx.fileExists('apps/web/public/.well-known/security.txt') ||
-    ctx.fileExists('client/public/.well-known/security.txt');
-
-  const hasSecurityMd = ctx.fileExists('SECURITY.md') || ctx.fileExists('.github/SECURITY.md');
+  const hasSecTxt = MARKERS.securityTxt.isFoundIn(ctx);
+  const hasSecurityMd = MARKERS.securityMd.isFoundIn(ctx);
 
   const secCheckName =
     ctx.stack.isWebProject || hasSecTxt ? 'security.txt present' : 'SECURITY.md present';
@@ -90,19 +69,12 @@ function checkGitignoreEnv(ctx: AuditContext): AuditCheckResult {
 
 function checkPrivateKeyHygiene(ctx: AuditContext): AuditCheckResult {
   const rules = gitignoreRules(ctx);
-  const ignoresKeys = KEY_FILE_SAMPLES.some((name) => isIgnored(rules, name));
+  const ignoresKeys = KEY_FILES.gitignoreSamples.some((name) => isIgnored(rules, name));
 
   // Scan up to 2 directory levels for raw private keys / certificates
   const isKeyFile = (_rel: string, fileName: string): boolean =>
-    fileName.endsWith('.pem') ||
-    fileName.endsWith('.key') ||
-    fileName.endsWith('.p12') ||
-    fileName.endsWith('.pkcs12') ||
-    fileName.endsWith('.pfx') ||
-    fileName === 'id_rsa' ||
-    fileName === 'id_ed25519' ||
-    fileName === 'id_ecdsa' ||
-    fileName === 'id_dsa';
+    KEY_FILES.extensions.some((extension) => fileName.endsWith(extension)) ||
+    KEY_FILES.sshKeyNames.some((name) => name === fileName);
 
   const detectedKeyFiles = ctx.findFiles(2, isKeyFile);
   // Each key file found must itself be ignored: a rule for another kind of key does not cover it.
@@ -148,10 +120,10 @@ function checkPrivateKeyHygiene(ctx: AuditContext): AuditCheckResult {
  * Only projects that hold the file get this check.
  */
 function checkLicenseFileIgnored(ctx: AuditContext): AuditCheckResult[] {
-  if (!ctx.fileExists(LICENSE_FILE)) {
+  if (!ctx.fileExists(PROJECT_LICENSE_FILE)) {
     return [];
   }
-  const ignoresLicenseFile = isIgnored(gitignoreRules(ctx), LICENSE_FILE);
+  const ignoresLicenseFile = isIgnored(gitignoreRules(ctx), PROJECT_LICENSE_FILE);
   return [
     {
       category: 'security',
@@ -159,8 +131,8 @@ function checkLicenseFileIgnored(ctx: AuditContext): AuditCheckResult[] {
       passed: ignoresLicenseFile,
       severity: 'warning',
       details: ignoresLicenseFile
-        ? `.gitignore ignores ${LICENSE_FILE} (git tracking itself is not checked).`
-        : `${LICENSE_FILE} is not ignored by .gitignore: committing it shares your signed license with everyone who can read the repository. Add ${LICENSE_FILE} to .gitignore, or keep the license in ~/.config/fredo-qa/license.json.`,
+        ? `.gitignore ignores ${PROJECT_LICENSE_FILE} (git tracking itself is not checked).`
+        : `${PROJECT_LICENSE_FILE} is not ignored by .gitignore: committing it shares your signed license with everyone who can read the repository. Add ${PROJECT_LICENSE_FILE} to .gitignore, or keep the license in ~/.config/fredo-qa/license.json.`,
     },
   ];
 }

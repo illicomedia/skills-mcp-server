@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const pythonRule: StackAuditRule = {
@@ -6,8 +7,7 @@ export const pythonRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isPython,
 
   getQaScript: (ctx) => {
-    const hasQaStandard =
-      ctx.fileExists('pyproject.toml') || ctx.fileExists('tox.ini') || ctx.stack.hasMakefile;
+    const hasQaStandard = MARKERS.pythonQaConfig.isFoundIn(ctx) || ctx.stack.hasMakefile;
     return {
       name: 'qa:starter / python quality gates declared',
       passed: hasQaStandard,
@@ -18,7 +18,7 @@ export const pythonRule: StackAuditRule = {
   },
 
   getTypeCheck: (ctx) => {
-    const hasTypeCheck = ctx.fileExists('mypy.ini') || ctx.fileExists('pyproject.toml');
+    const hasTypeCheck = MARKERS.pythonTypeCheck.isFoundIn(ctx);
     return {
       name: 'static typing / type-check configured',
       passed: hasTypeCheck,
@@ -29,12 +29,7 @@ export const pythonRule: StackAuditRule = {
   },
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.fileExists('pytest.ini') ||
-      ctx.fileExists('tox.ini') ||
-      ctx.fileExists('setup.cfg') ||
-      ctx.hasDir('tests') ||
-      ctx.hasDir('test');
+    const hasTestSuite = MARKERS.pythonTests.isFoundIn(ctx);
     return {
       passed: hasTestSuite,
       details: hasTestSuite
@@ -44,12 +39,7 @@ export const pythonRule: StackAuditRule = {
   },
 
   getLockfile: (ctx) => {
-    const hasLockfile =
-      ctx.fileExists('poetry.lock') ||
-      ctx.fileExists('Pipfile.lock') ||
-      ctx.fileExists('uv.lock') ||
-      ctx.fileExists('pdm.lock') ||
-      ctx.fileExists('requirements.lock');
+    const hasLockfile = MARKERS.pythonLockfiles.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',

@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const shellRule: StackAuditRule = {
@@ -6,7 +7,7 @@ export const shellRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isBash,
 
   getQaScript: (ctx) => {
-    const hasQaStandard = ctx.stack.hasMakefile || ctx.fileExists('scripts/qa.sh');
+    const hasQaStandard = ctx.stack.hasMakefile || MARKERS.shellQaRunner.isFoundIn(ctx);
     return {
       name: 'qa:starter / shell quality gates declared',
       passed: hasQaStandard,
@@ -17,7 +18,7 @@ export const shellRule: StackAuditRule = {
   },
 
   getTypeCheck: (ctx) => {
-    const hasTypeCheck = ctx.fileExists('.shellcheckrc') || ctx.stack.hasMakefile;
+    const hasTypeCheck = MARKERS.shellLint.isFoundIn(ctx) || ctx.stack.hasMakefile;
     return {
       name: 'static analysis configured (ShellCheck / shfmt)',
       passed: hasTypeCheck,
@@ -28,11 +29,7 @@ export const shellRule: StackAuditRule = {
   },
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.hasDir('tests') ||
-      ctx.hasDir('test') ||
-      ctx.fileExists('scripts/test.sh') ||
-      ctx.stack.hasMakefile;
+    const hasTestSuite = MARKERS.scriptedTests.isFoundIn(ctx) || ctx.stack.hasMakefile;
     return {
       passed: hasTestSuite,
       details: 'Shell test runner or tests/ directory detected (tests not executed).',

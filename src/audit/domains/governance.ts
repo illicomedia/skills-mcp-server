@@ -1,7 +1,8 @@
+import { MARKERS } from '../project-markers.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
 function checkAgentsMd(ctx: AuditContext): AuditCheckResult {
-  const hasAgentsMd = ctx.fileExists('AGENTS.md') || ctx.parentFileExists('AGENTS.md');
+  const hasAgentsMd = MARKERS.agentsMd.isFoundIn(ctx);
   if (hasAgentsMd) {
     return {
       category: 'governance',
@@ -74,18 +75,7 @@ function checkQaExceptions(ctx: AuditContext): AuditCheckResult {
 }
 
 function checkLicense(ctx: AuditContext): AuditCheckResult {
-  const hasLicense =
-    ctx.fileExists('LICENSE') ||
-    ctx.fileExists('LICENSE.md') ||
-    ctx.fileExists('LICENSE.txt') ||
-    ctx.fileExists('LICENCE') ||
-    ctx.fileExists('LICENCE.md') ||
-    ctx.fileExists('COPYING') ||
-    ctx.fileExists('COPYING.md') ||
-    ctx.fileExists('COPYING.txt') ||
-    ctx.parentFileExists('LICENSE') ||
-    ctx.parentFileExists('LICENSE.md') ||
-    ctx.parentFileExists('COPYING');
+  const hasLicense = MARKERS.licenseFiles.isFoundIn(ctx);
 
   return {
     category: 'governance',

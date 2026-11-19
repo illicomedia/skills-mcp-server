@@ -163,4 +163,15 @@ describe('audit › audit-report', () => {
     assert.ok(report.totalChecks > 0);
     assert.ok(Array.isArray(report.results));
   });
+
+  test('Audit: a PHP project without composer.json gets no lockfile advice (nothing to lock)', () => {
+    const report = auditOf({ 'AGENTS.md': '# Agents\n', 'index.php': '<?php echo 1;\n' });
+    assert.deepEqual(report.stack.languages, ['php']);
+    assert.equal(report.stack.hasManifest, false);
+    const lockfile = report.results.find((r) => r.name === 'dependency lockfile present');
+    assert.equal(lockfile?.passed, false);
+    assert.ok(
+      !report.recommendations.some((text) => text.startsWith('Commit a dependency lockfile')),
+    );
+  });
 });

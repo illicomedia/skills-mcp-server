@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const cppRule: StackAuditRule = {
@@ -6,7 +7,7 @@ export const cppRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isCpp,
 
   getQaScript: (ctx) => {
-    const hasQaStandard = ctx.stack.hasMakefile || ctx.fileExists('CMakeLists.txt');
+    const hasQaStandard = ctx.stack.hasMakefile || MARKERS.cppBuildSystem.isFoundIn(ctx);
     return {
       name: 'qa:starter / c-cpp quality gates declared',
       passed: hasQaStandard,
@@ -23,11 +24,7 @@ export const cppRule: StackAuditRule = {
   }),
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.fileExists('CTestTestfile.cmake') ||
-      ctx.hasDir('tests') ||
-      ctx.hasDir('test') ||
-      ctx.stack.hasMakefile;
+    const hasTestSuite = MARKERS.cppTests.isFoundIn(ctx) || ctx.stack.hasMakefile;
     return {
       passed: hasTestSuite,
       details: 'C/C++ test suite configuration or tests/ directory detected (tests not executed).',
@@ -35,11 +32,9 @@ export const cppRule: StackAuditRule = {
   },
 
   getLockfile: (ctx) => {
+    // Without a Conan manifest there is nothing to pin.
     const hasLockfile =
-      ctx.fileExists('conan.lock') ||
-      ctx.fileExists('vcpkg.json') ||
-      ctx.fileExists('CPM.cmake') ||
-      !ctx.fileExists('conanfile.txt');
+      MARKERS.cppDependencyPins.isFoundIn(ctx) || !MARKERS.cppConanManifest.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',

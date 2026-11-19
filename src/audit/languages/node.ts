@@ -1,9 +1,15 @@
+import { MARKERS, NODE_SCRIPTS } from '../project-markers.js';
 import type { AuditContext } from '../types.js';
 import type { StackAuditRule } from './types.js';
 
 interface PackageManifest {
   scripts?: Record<string, string>;
   [field: string]: unknown;
+}
+
+/** True when package.json declares any of these scripts (a non-empty command). */
+function declaresScript(pkg: PackageManifest | null, names: readonly string[]): boolean {
+  return names.some((name) => Boolean(pkg?.scripts?.[name]));
 }
 
 function parsePackageJson(ctx: AuditContext): PackageManifest | null {
@@ -25,9 +31,7 @@ export const nodeRule: StackAuditRule = {
 
   getQaScript: (ctx) => {
     const pkg = parsePackageJson(ctx);
-    const hasQaStandard = Boolean(
-      pkg?.scripts?.['qa:standard'] || pkg?.scripts?.['qa:starter'] || pkg?.scripts?.test,
-    );
+    const hasQaStandard = declaresScript(pkg, NODE_SCRIPTS.qa);
     return {
       name: 'qa:starter or qa:standard script declared',
       passed: hasQaStandard,
@@ -39,12 +43,8 @@ export const nodeRule: StackAuditRule = {
 
   getTypeCheck: (ctx) => {
     const pkg = parsePackageJson(ctx);
-    const hasTypeCheck = Boolean(
-      pkg?.scripts?.['type-check'] ||
-        pkg?.scripts?.tsc ||
-        pkg?.scripts?.check ||
-        ctx.fileExists('tsconfig.json'),
-    );
+    const hasTypeCheck =
+      declaresScript(pkg, NODE_SCRIPTS.typeCheck) || MARKERS.nodeTypeCheckConfig.isFoundIn(ctx);
     return {
       name: 'type-check script declared',
       passed: hasTypeCheck,
@@ -56,23 +56,8 @@ export const nodeRule: StackAuditRule = {
 
   getTestSuite: (ctx) => {
     const pkg = parsePackageJson(ctx);
-    const hasTestScript = Boolean(
-      pkg?.scripts?.test ||
-        pkg?.scripts?.['test:unit'] ||
-        pkg?.scripts?.['test:all'] ||
-        pkg?.scripts?.['test:e2e'] ||
-        pkg?.scripts?.['test:run'],
-    );
-    const hasTestConfigFile =
-      ctx.fileExists('vitest.config.ts') ||
-      ctx.fileExists('vitest.config.js') ||
-      ctx.fileExists('vitest.config.mjs') ||
-      ctx.fileExists('jest.config.js') ||
-      ctx.fileExists('jest.config.ts') ||
-      ctx.fileExists('playwright.config.ts');
-
     const hasTestSuite =
-      hasTestScript || hasTestConfigFile || ctx.hasDir('tests') || ctx.hasDir('test');
+      declaresScript(pkg, NODE_SCRIPTS.tests) || MARKERS.nodeTests.isFoundIn(ctx);
 
     return {
       passed: hasTestSuite,
@@ -83,13 +68,7 @@ export const nodeRule: StackAuditRule = {
   },
 
   getLockfile: (ctx) => {
-    const hasLockfile =
-      ctx.fileExists('pnpm-lock.yaml') ||
-      ctx.fileExists('package-lock.json') ||
-      ctx.fileExists('yarn.lock') ||
-      ctx.fileExists('bun.lockb') ||
-      ctx.parentFileExists('pnpm-lock.yaml') ||
-      ctx.parentFileExists('package-lock.json');
+    const hasLockfile = MARKERS.nodeLockfiles.isFoundIn(ctx);
 
     return {
       passed: hasLockfile,

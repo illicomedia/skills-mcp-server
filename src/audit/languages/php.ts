@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const phpRule: StackAuditRule = {
@@ -6,7 +7,7 @@ export const phpRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isPhp,
 
   getQaScript: (ctx) => {
-    const hasQaStandard = ctx.fileExists('composer.json') || ctx.stack.hasMakefile;
+    const hasQaStandard = MARKERS.composerManifest.isFoundIn(ctx) || ctx.stack.hasMakefile;
     return {
       name: 'qa:starter / php quality gates declared',
       passed: hasQaStandard,
@@ -17,10 +18,7 @@ export const phpRule: StackAuditRule = {
   },
 
   getTypeCheck: (ctx) => {
-    const hasTypeCheck =
-      ctx.fileExists('phpstan.neon') ||
-      ctx.fileExists('phpstan.neon.dist') ||
-      ctx.fileExists('psalm.xml');
+    const hasTypeCheck = MARKERS.phpStaticAnalysis.isFoundIn(ctx);
     return {
       name: 'static analysis configured (PHPStan / Psalm)',
       passed: hasTypeCheck,
@@ -31,11 +29,7 @@ export const phpRule: StackAuditRule = {
   },
 
   getTestSuite: (ctx) => {
-    const hasTestSuite =
-      ctx.fileExists('phpunit.xml') ||
-      ctx.fileExists('phpunit.xml.dist') ||
-      ctx.fileExists('pest.php') ||
-      ctx.hasDir('tests');
+    const hasTestSuite = MARKERS.phpTests.isFoundIn(ctx);
     return {
       passed: hasTestSuite,
       details: hasTestSuite
@@ -45,7 +39,7 @@ export const phpRule: StackAuditRule = {
   },
 
   getLockfile: (ctx) => {
-    const hasLockfile = ctx.fileExists('composer.lock');
+    const hasLockfile = MARKERS.phpLockfile.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',

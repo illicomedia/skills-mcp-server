@@ -1,3 +1,4 @@
+import { MARKERS } from '../project-markers.js';
 import type { StackAuditRule } from './types.js';
 
 export const rustRule: StackAuditRule = {
@@ -24,7 +25,7 @@ export const rustRule: StackAuditRule = {
   }),
 
   getLockfile: (ctx) => {
-    const hasLockfile = ctx.fileExists('Cargo.lock');
+    const hasLockfile = MARKERS.rustLockfile.isFoundIn(ctx);
     return {
       passed: hasLockfile,
       severity: 'warning',
