@@ -2,10 +2,11 @@ import process from 'node:process';
 import { validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { PRICING_URL } from '../links.js';
-import { validateSafeProjectPath } from '../security/path-guard.js';
+import { ProjectRoot } from '../security/path-guard.js';
 import type { SkillTier } from './catalog.types.js';
 import { type InstallSkillResult, installSkill } from './installer.js';
 import { detectProjectSkills } from './stack-detection.js';
+import type { SyncWorkspaceOptions, SyncWorkspaceResult } from './sync.types.js';
 
 /** Where each requested skill ended up. */
 interface SyncOutcome {
@@ -86,43 +87,32 @@ function syncSummary(
   return sections.join('');
 }
 
-export interface SyncWorkspaceOptions {
-  confirm?: boolean;
-}
-
-export interface SyncWorkspaceResult {
-  projectPath: string;
-  activeTier: SkillTier;
-  installed: InstallSkillResult[];
-  skippedUnauthorized: InstallSkillResult[];
-  /** Skills that could not be installed for another reason (e.g. no SKILL.md available). */
-  failed: InstallSkillResult[];
-  detectedSkills: string[];
-  summaryMessage: string;
-}
-
 /**
  * Synchronizes workspace skills: either auto-detects or installs an explicit list.
  * Respects license tiers and reports auth requirements clearly.
  * Requires explicit confirm: true to perform disk writes (safe preview by default).
  */
-export function syncWorkspaceSkills(
+function syncWorkspaceSkills(
   projectPath: string = process.cwd(),
   requestedSkills?: string[],
   licenseOverride?: LicenseValidationResult,
   options?: SyncWorkspaceOptions,
 ): SyncWorkspaceResult {
-  const root = validateSafeProjectPath(projectPath, 'sync_workspace_skills');
-  const license = licenseOverride || validateLicense(undefined, { projectRoot: root });
+  const root = new ProjectRoot(projectPath, 'sync_workspace_skills');
+  const license = licenseOverride || validateLicense(undefined, { projectRoot: root.path });
   const confirmed = Boolean(options?.confirm);
   const skillsToInstall =
-    requestedSkills && requestedSkills.length > 0 ? requestedSkills : detectProjectSkills(root);
-  const outcome = installAll(skillsToInstall, root, license, confirmed);
+    requestedSkills && requestedSkills.length > 0
+      ? requestedSkills
+      : detectProjectSkills(root.path);
+  const outcome = installAll(skillsToInstall, root.path, license, confirmed);
   return {
-    projectPath: root,
+    projectPath: root.path,
     activeTier: license.tier,
     ...outcome,
     detectedSkills: skillsToInstall,
-    summaryMessage: syncSummary(root, license.tier, outcome, confirmed),
+    summaryMessage: syncSummary(root.path, license.tier, outcome, confirmed),
   };
 }
+
+export { syncWorkspaceSkills };

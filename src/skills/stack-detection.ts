@@ -1,6 +1,12 @@
 import path from 'node:path';
 import process from 'node:process';
-import { exists, listDir, readProjectText } from '../security/path-guard.js';
+import { PHP_SOURCES } from '../audit/languages/php/markers.js';
+import { loadStackMarkers } from '../audit/markers/load.js';
+import type { ProjectProbes } from '../audit/markers/project-marker.js';
+import { detectWebProject } from '../audit/stack-signals.js';
+import { exists, isDirectory, listDir, readProjectText } from '../security/path-guard.js';
+import type { PathGroup } from './stack-indicators.js';
+import { CORE_SKILL_IDS, STACK_SKILLS } from './stack-indicators.js';
 
 /** Whether a dependency block of package.json names an MCP SDK package. */
 function declaresMcpSdk(block: unknown): boolean {
@@ -10,41 +16,6 @@ function declaresMcpSdk(block: unknown): boolean {
     Object.keys(block).some((name) => name.startsWith('@modelcontextprotocol/'))
   );
 }
-
-/** Any of these paths in a project selects these skills. */
-const FILE_INDICATORS: ReadonlyArray<{ files: string[]; skills: string[] }> = [
-  { files: ['package.json', 'tsconfig.json'], skills: ['qa-javascript-typescript'] },
-  { files: ['pyproject.toml', 'requirements.txt', 'setup.py', 'Pipfile'], skills: ['qa-python'] },
-  { files: ['Cargo.toml'], skills: ['qa-rust'] },
-  { files: ['go.mod'], skills: ['qa-go'] },
-  { files: ['pom.xml', 'build.gradle', 'build.gradle.kts'], skills: ['qa-java'] },
-  { files: ['CMakeLists.txt', 'Makefile', 'compile_commands.json'], skills: ['qa-c-cpp'] },
-  { files: ['composer.json'], skills: ['qa-php'] },
-  {
-    files: ['.github/workflows', 'Dockerfile', 'docker-compose.yml', 'infra/docker'],
-    skills: ['qa-devops', 'qa-security'],
-  },
-  // server.json is the MCP Registry listing artifact; mcp.json / mcp_config.json are client configs.
-  {
-    files: ['packages/mcp-server', 'server.json', 'mcp.json', 'mcp_config.json'],
-    skills: ['qa-mcp'],
-  },
-  {
-    files: ['website/public/.well-known', 'public/.well-known', '.well-known'],
-    skills: ['qa-well-known'],
-  },
-  {
-    files: ['website', 'src/pages', 'src/app', 'public'],
-    skills: ['qa-seo-website', 'qa-accessibility', 'qa-performance', 'qa-gdpr-rgpd', 'qa-cnil'],
-  },
-  {
-    files: ['package.json', 'Cargo.toml', 'go.mod'],
-    skills: ['qa-cra-software-supply-chain'],
-  },
-  { files: ['dns', 'infra/dns', 'mail', 'bind', 'named.conf'], skills: ['qa-emails-dns'] },
-];
-
-const PHP_DIRECTORIES = ['.', 'public/api', 'website/public/api', 'tests/php', 'api', 'src'];
 
 /** Reads a directory for detection: an unreadable one simply holds nothing. */
 function namesIn(directory: string): string[] {
@@ -77,29 +48,67 @@ function packageJsonIndicatesMcp(packageJsonPath: string): boolean {
   }
 }
 
-/**
- * Detects relevant skills by inspecting workspace files and indicators
- */
-export function detectProjectSkills(projectPath: string = process.cwd()): string[] {
-  const detected = new Set<string>(['qa-core', 'dev-flow']);
+function projectProbes(projectPath: string): ProjectProbes {
+  return {
+    fileExists: (rel) => exists(path.join(projectPath, rel)),
+    hasDir: (rel) => isDirectory(path.join(projectPath, rel)),
+  };
+}
+
+function pathGroupPresent(projectPath: string, group: PathGroup): boolean {
+  const inProject = (rel: string) => path.join(projectPath, rel);
+  return (
+    group.files.some((file) => exists(inProject(file))) ||
+    group.dirs.some((dir) => exists(inProject(dir)))
+  );
+}
+
+function hasPhpSources(projectPath: string): boolean {
+  return PHP_SOURCES.dirs.some((dir) =>
+    namesIn(path.join(projectPath, dir)).some((name) => name.endsWith(PHP_SOURCES.extension)),
+  );
+}
+
+function addSkills(target: Set<string>, skills: readonly string[]): void {
+  for (const skill of skills) {
+    target.add(skill);
+  }
+}
+
+/** Skill IDs suggested by workspace files (always includes CORE_SKILL_IDS). */
+function detectProjectSkills(projectPath: string = process.cwd()): string[] {
+  const detected = new Set<string>(CORE_SKILL_IDS);
+  const probes = projectProbes(projectPath);
   const inProject = (rel: string) => path.join(projectPath, rel);
 
-  for (const { files, skills } of FILE_INDICATORS) {
-    if (files.some((file) => exists(inProject(file)))) {
-      for (const skill of skills) {
-        detected.add(skill);
-      }
+  for (const [stackId, route] of Object.entries(STACK_SKILLS.languages)) {
+    const marker = loadStackMarkers(stackId)[route.marker];
+    if (marker?.isFoundIn(probes)) {
+      addSkills(detected, route.skills);
     }
   }
+
+  if (detectWebProject(probes.fileExists, probes.hasDir)) {
+    addSkills(detected, STACK_SKILLS.auditSignals.web);
+  }
+
+  for (const group of Object.values(STACK_SKILLS.pathGroups)) {
+    if (pathGroupPresent(projectPath, group)) {
+      addSkills(detected, group.skills);
+    }
+  }
+
   if (packageJsonIndicatesMcp(inProject('package.json'))) {
-    detected.add('qa-mcp');
+    detected.add(STACK_SKILLS.procedural.mcp);
   }
-  if (PHP_DIRECTORIES.some((dir) => namesIn(inProject(dir)).some((f) => f.endsWith('.php')))) {
-    detected.add('qa-php');
+  if (hasPhpSources(projectPath)) {
+    detected.add(STACK_SKILLS.procedural.php);
   }
-  if (namesIn(projectPath).some((f) => f.endsWith('.sh') || f === 'scripts')) {
-    detected.add('qa-bash');
+  if (namesIn(projectPath).some((name) => name.endsWith('.sh') || name === 'scripts')) {
+    detected.add(STACK_SKILLS.procedural.bash);
   }
 
   return Array.from(detected);
 }
+
+export { detectProjectSkills };

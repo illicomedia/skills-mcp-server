@@ -4,13 +4,18 @@ import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import test, { describe, mock } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import { pruneSkills } from '../../dist/skills/prune.js';
+import { errorMessage, pruneSkills } from '../../dist/skills/prune.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, goProjectWithSkills, withTempDir } from '../helpers/mcp-fixture.ts';
 
 describe('skills › prune', () => {
   const { project } = suiteProjects('fqa-prune-');
+
+  test('errorMessage: Error.message and String(non-Error)', () => {
+    assert.equal(errorMessage(new Error('boom')), 'boom');
+    assert.equal(errorMessage(42), '42');
+  });
 
   test('MCP Server: prune_skills without confirm returns preview and moves 0 files', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
@@ -20,6 +25,8 @@ describe('skills › prune', () => {
       const text = callToolText(server, 'prune_skills', { project_path: tmpDir });
       assert.match(text, /\[DRY-RUN PREVIEW\]/u);
       assert.match(text, /Non-Destructive Archiving/u);
+      assert.match(text, /Not detected in project files/u);
+      assert.equal(text.includes('this.#'), false);
       assert.match(text, /qa-rust/u);
       assert.match(text, /qa-go/u);
       // Verified 0 files moved
@@ -60,6 +67,23 @@ describe('skills › prune', () => {
       });
       assert.match(text, /Workspace Skills Up to Date/u);
       assert.ok(fs.existsSync(path.join(tmpDir, '.agents', 'skills', 'qa-rust', 'SKILL.md')));
+    });
+  });
+
+  test('pruneSkills: keep_skills ignores non-strings; preview with nothing retained', () => {
+    withTempDir('fqa-prune-keep-edge-', (tmpDir) => {
+      goProjectWithSkills(tmpDir, { 'qa-rust': '# qa-rust' });
+      const preview = pruneSkills(tmpDir, {
+        keepSkills: ['  ', 1, null, 'qa-rust'] as never,
+      });
+      assert.ok(preview.retainedSkills.includes('qa-rust'));
+
+      // Only unneeded skills installed: preview lists none to retain.
+      const onlyRust = pruneSkills(tmpDir);
+      assert.equal(onlyRust.previewOnly, true);
+      assert.deepEqual(onlyRust.retainedSkills, []);
+      assert.match(onlyRust.summaryMessage, /Unneeded Skills to Archive/u);
+      assert.doesNotMatch(onlyRust.summaryMessage, /Active Skills to Retain/u);
     });
   });
 
@@ -126,6 +150,12 @@ describe('skills › prune', () => {
     assert.deepEqual(pruneSkills(dir).archivedSkills, ['old']);
   });
 
+  test('pruneSkills: a known skill folder without SKILL.md still counts', () => {
+    const dir = project('.agents/skills/qa-go/');
+    const preview = pruneSkills(dir);
+    assert.ok(preview.archivedSkills.includes('qa-go') || preview.retainedSkills.includes('qa-go'));
+  });
+
   test('pruneSkills: a skill is either archived or retained, never both, in preview and once confirmed', () => {
     withTempDir('fqa-prune-split-', (dir) => {
       goProjectWithSkills(dir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust' });
@@ -134,6 +164,16 @@ describe('skills › prune', () => {
         assert.deepEqual(result.archivedSkills, ['qa-rust'], `confirm: ${confirm}`);
         assert.deepEqual(result.retainedSkills, ['qa-go'], `confirm: ${confirm}`);
       }
+    });
+  });
+
+  test('pruneSkills: confirmed archive with nothing retained still reports success', () => {
+    withTempDir('fqa-prune-no-retain-', (tmpDir) => {
+      goProjectWithSkills(tmpDir, { 'qa-rust': '# qa-rust' });
+      const result = pruneSkills(tmpDir, { confirm: true });
+      assert.deepEqual(result.retainedSkills, []);
+      assert.ok(result.archivedSkills.includes('qa-rust'));
+      assert.doesNotMatch(result.summaryMessage, /Active Retained Skills/u);
     });
   });
 });

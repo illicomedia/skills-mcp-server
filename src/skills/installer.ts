@@ -4,10 +4,10 @@ import { validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { generateCanaryWatermark, provenanceId } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
-import { isSymbolicLink } from '../security/path-guard.js';
-import { ProjectRoot } from '../security/project-root.js';
+import { isSymbolicLink, ProjectRoot } from '../security/path-guard.js';
 import { findSkill, loadSkillContent, loadSkillLicense } from './catalog.js';
 import type { SkillMetadata, SkillTier } from './catalog.types.js';
+import type { InstallSkillOptions, InstallSkillResult } from './installer.types.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
 interface PaidTier {
@@ -32,12 +32,17 @@ const PAID_TIERS: Partial<Record<SkillTier, PaidTier>> = {
   },
 };
 
+/** Format an unknown throw for install failures (exported for unit tests of both branches). */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function failure(skillId: string, error: unknown): InstallSkillResult {
   return {
     success: false,
     skillId,
     installedFiles: [],
-    message: `Failed to install skill '${skillId}': ${(error as Error).message}`,
+    message: `Failed to install skill '${skillId}': ${errorMessage(error)}`,
   };
 }
 
@@ -129,31 +134,12 @@ function writeSkill(
   root.writeText(licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
 }
 
-export interface InstallSkillResult {
-  success: boolean;
-  skillId: string;
-  skillName?: string;
-  tier?: SkillTier;
-  installedFiles: string[];
-  targetDirectory?: string;
-  message: string;
-  requiresAuth?: boolean;
-  requiredTier?: SkillTier;
-  promptRecommendation?: string;
-  previewOnly?: boolean;
-  requiresConfirmation?: boolean;
-}
-
-export interface InstallSkillOptions {
-  confirm?: boolean;
-}
-
 /**
  * Installs a specific skill into the workspace .agents/skills/<id>/ folder.
  * Enforces authentication and active entitlement for Pro and Enterprise skills.
  * Requires explicit confirm: true to perform disk writes (safe preview by default).
  */
-export function installSkill(
+function installSkill(
   skillId: string,
   projectPath: string = process.cwd(),
   licenseOverride?: LicenseValidationResult,
@@ -209,3 +195,7 @@ export function installSkill(
     promptRecommendation: `Apply the quality gates in .agents/skills/${skillId}/SKILL.md to this codebase and verify compliance.`,
   };
 }
+
+export type { InstallSkillResult } from './installer.types.js';
+/** @public Test helper for failure-message branches. */
+export { errorMessage, installSkill };

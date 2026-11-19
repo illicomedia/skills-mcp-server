@@ -7,29 +7,29 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isBlockedSystemPath } from './system-paths.js';
+import { credentialStoreHit, isBlockedSystemPath } from './system-paths.js';
 
-// ---------------------------------------------------------------------------------------------
-// Private helpers of the path checks, reads and writes below.
+/** A directory entry from listDirEntries (node:fs Dirent). */
+type DirEntry = fs.Dirent;
 
-/** Credential stores under the home directory: never a project, nor anything inside them. */
-const CREDENTIAL_STORES: readonly string[] = [
-  '.ssh',
-  '.aws',
-  '.gnupg',
-  '.azure',
-  '.kube',
-  '.docker',
-  '.config/gcloud',
-  '.config/gh',
-  '.password-store',
-  '.oci',
-  'Library/Keychains',
-];
+/** Largest project file the server reads (.gitignore, package.json, SKILL.md, LICENSE, ...). */
+const MAX_PROJECT_FILE_BYTES = 1_048_576; // 1 MiB
 
-function getSensitiveUserDirs(): string[] {
-  const home = os.homedir();
-  return CREDENTIAL_STORES.map((store) => path.join(home, ...store.split('/')));
+/** Relative path of `target` from `root` (both resolved). */
+function relativeToRoot(root: string, target: string): string {
+  return path.relative(path.resolve(root), path.resolve(target));
+}
+
+/** True when `target` is outside `root` (or an absolute relative escape). */
+function escapesRoot(root: string, target: string): boolean {
+  const rel = relativeToRoot(root, target);
+  return rel.startsWith('..') || path.isAbsolute(rel);
+}
+
+/** True when `target` is a proper descendant of `root` (not the root itself). */
+function isStrictlyInside(root: string, target: string): boolean {
+  const rel = relativeToRoot(root, target);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
 /** Refuses anything but a regular file: a device never ends, a named pipe blocks. */
@@ -39,37 +39,29 @@ function ensureRegularFile(stats: fs.Stats): void {
   }
 }
 
-/** Largest project file the server reads (.gitignore, package.json, SKILL.md, LICENSE, ...). */
-const MAX_PROJECT_FILE_BYTES = 1_048_576; // 1 MiB
-
 /**
  * For operations on a directory entry itself (remove, move, unlink): the entry must sit inside
  * root, and the folders above it must not lead outside through a symlink. The entry may itself be
  * a symlink: removing or moving a link never touches what it points to.
  */
 function validateEntryInside(root: string, entry: string): void {
-  const rel = path.relative(path.resolve(root), path.resolve(entry));
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+  if (!isStrictlyInside(root, entry)) {
     throw new Error(`Security restriction: '${entry}' is not inside project root '${root}'.`);
   }
   validateSafeWriteTarget(root, path.dirname(entry));
 }
 
-// ---------------------------------------------------------------------------------------------
-// Path checks: what the server may read as a project, and where it may write.
-
 /**
  * Validates and canonicalizes a project path, rejecting sensitive system directories,
  * credential stores, and non-directories.
  */
-export function validateSafeProjectPath(projectPath: string, operationName: string): string {
+function validateSafeProjectPath(projectPath: string, operationName: string): string {
   if (!projectPath || typeof projectPath !== 'string') {
     throw new Error(`[${operationName}] project_path must be a non-empty string.`);
   }
 
   const resolved = path.resolve(projectPath);
 
-  // 1. Must exist and be a directory
   if (!fs.existsSync(resolved)) {
     throw new Error(`[${operationName}] Target directory does not exist: '${resolved}'.`);
   }
@@ -78,29 +70,21 @@ export function validateSafeProjectPath(projectPath: string, operationName: stri
     throw new Error(`[${operationName}] Target path is not a directory: '${resolved}'.`);
   }
 
-  // 2. Resolve canonical realpath to prevent symlink traversal to sensitive areas
   const real = fs.realpathSync(resolved);
-
-  // 3. Block system roots and core system folders (check both resolved path and symlink target)
   const normalized = path.normalize(resolved);
+  const home = os.homedir();
+
   if (isBlockedSystemPath(normalized) || isBlockedSystemPath(real)) {
     throw new Error(
       `[${operationName}] Security restriction: cannot target system directory '${normalized}'.`,
     );
   }
 
-  // 4. Block sensitive credential stores (~/.ssh, ~/.aws, etc.)
-  for (const sensitiveDir of getSensitiveUserDirs()) {
-    if (
-      normalized === sensitiveDir ||
-      normalized.startsWith(`${sensitiveDir}${path.sep}`) ||
-      real === sensitiveDir ||
-      real.startsWith(`${sensitiveDir}${path.sep}`)
-    ) {
-      throw new Error(
-        `[${operationName}] Security restriction: cannot target credential directory '${sensitiveDir}'.`,
-      );
-    }
+  const credentialHit = credentialStoreHit(normalized, home) ?? credentialStoreHit(real, home);
+  if (credentialHit) {
+    throw new Error(
+      `[${operationName}] Security restriction: cannot target credential directory '${credentialHit}'.`,
+    );
   }
 
   return real;
@@ -109,64 +93,55 @@ export function validateSafeProjectPath(projectPath: string, operationName: stri
 /**
  * Validates that a target write directory stays safely inside the project root and is not escaped via symlinks.
  */
-export function validateSafeWriteTarget(projectRoot: string, targetPath: string): void {
+function validateSafeWriteTarget(projectRoot: string, targetPath: string): void {
   const resolvedRoot = path.resolve(projectRoot);
   const resolvedTarget = path.resolve(targetPath);
 
-  const rel = path.relative(resolvedRoot, resolvedTarget);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  if (escapesRoot(resolvedRoot, resolvedTarget)) {
     throw new Error(
       `Security restriction: write target '${resolvedTarget}' escapes project root '${resolvedRoot}'.`,
     );
   }
 
-  // Prevent symlink hijacking of parent folders
   let current = resolvedTarget;
   while (current.length >= resolvedRoot.length) {
     if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) {
       const real = fs.realpathSync(current);
-      const realRel = path.relative(resolvedRoot, real);
-      if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
+      if (escapesRoot(resolvedRoot, real)) {
         throw new Error(
           `Security restriction: symlink '${current}' points outside project root to '${real}'.`,
         );
       }
     }
-    const parent = path.dirname(current);
-    if (parent === current) {
+    // Stop at the project root: never walk into its parents (dirname('/') === '/' otherwise).
+    if (current === resolvedRoot) {
       break;
     }
-    current = parent;
+    current = path.dirname(current);
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Reads. The server reads the audited project, its own package files and the user's license
-// folder; these helpers return safe defaults instead of throwing where callers expect a probe.
-
-export type DirEntry = fs.Dirent;
-
-export function exists(target: string): boolean {
+function exists(target: string): boolean {
   return fs.existsSync(target);
 }
 
-export function isDirectory(target: string): boolean {
+function isDirectory(target: string): boolean {
   return fs.existsSync(target) && fs.statSync(target).isDirectory();
 }
 
-export function isSymbolicLink(target: string): boolean {
+function isSymbolicLink(target: string): boolean {
   return fs.lstatSync(target).isSymbolicLink();
 }
 
-export function realPath(target: string): string {
+function realPath(target: string): string {
   return fs.realpathSync(target);
 }
 
-export function fileSize(target: string): number {
+function fileSize(target: string): number {
   return fs.statSync(target).size;
 }
 
-export function readText(file: string): string {
+function readText(file: string): string {
   return fs.readFileSync(file, 'utf8');
 }
 
@@ -175,7 +150,7 @@ export function readText(file: string): string {
  * /dev/zero never ends, a named pipe blocks the open), and reading stops one byte past
  * `maxBytes` whatever size the file claims (files under /proc report size 0).
  */
-export function readBytesBounded(file: string, maxBytes: number): Buffer {
+function readBytesBounded(file: string, maxBytes: number): Buffer {
   // Checked before opening, so a device is never opened at all; and checked again on the open
   // descriptor, because the path may be swapped for a pipe in between. O_NONBLOCK keeps that
   // open from blocking (it is 0 where the platform has no such flag; regular files ignore it).
@@ -203,7 +178,7 @@ export function readBytesBounded(file: string, maxBytes: number): Buffer {
 }
 
 /** Same bounds as `readBytesBounded`, decoded as UTF-8. */
-export function readTextBounded(file: string, maxBytes: number): string {
+function readTextBounded(file: string, maxBytes: number): string {
   return readBytesBounded(file, maxBytes).toString('utf8');
 }
 
@@ -211,52 +186,117 @@ export function readTextBounded(file: string, maxBytes: number): string {
  * Reads a file of the audited project, which may be hostile: a regular file only (never a pipe
  * or a device) and at most 1 MiB. Callers treat a failure as "no usable file".
  */
-export function readProjectText(file: string): string {
+function readProjectText(file: string): string {
   return readTextBounded(file, MAX_PROJECT_FILE_BYTES);
 }
 
-export function listDir(directory: string): string[] {
+function listDir(directory: string): string[] {
   return fs.readdirSync(directory);
 }
 
-export function listDirEntries(directory: string): DirEntry[] {
+function listDirEntries(directory: string): DirEntry[] {
   return fs.readdirSync(directory, { withFileTypes: true });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Writes. Each one checks its target with validateSafeWriteTarget first: a write outside the
-// project root, or through a symlink leading outside it, throws before anything is touched.
-
-export function makeDirInside(root: string, directory: string): void {
+function makeDirInside(root: string, directory: string): void {
   validateSafeWriteTarget(root, directory);
   fs.mkdirSync(directory, { recursive: true });
 }
 
-export function writeTextInside(root: string, file: string, text: string): void {
+function writeTextInside(root: string, file: string, text: string): void {
   validateSafeWriteTarget(root, file);
   fs.writeFileSync(file, text, 'utf8');
 }
 
 /** Removes an entry (a symlink is removed as a link; rmSync never follows links). */
-export function removeInside(root: string, target: string): void {
+function removeInside(root: string, target: string): void {
   validateEntryInside(root, target);
   fs.rmSync(target, { recursive: true, force: true });
 }
 
 /** Removes a symbolic link itself (never what it points to). */
-export function unlinkInside(root: string, link: string): void {
+function unlinkInside(root: string, link: string): void {
   validateEntryInside(root, link);
   fs.unlinkSync(link);
 }
 
 /** Moves a directory entry (a symlink moves as a link); both locations must be inside root. */
-export function renameInside(root: string, from: string, to: string): void {
+function renameInside(root: string, from: string, to: string): void {
   validateEntryInside(root, from);
   validateEntryInside(root, to);
   fs.renameSync(from, to);
 }
 
-export function copyDirInside(root: string, from: string, to: string): void {
+function copyDirInside(root: string, from: string, to: string): void {
   validateEntryInside(root, to);
   fs.cpSync(from, to, { recursive: true });
 }
+
+/**
+ * A project folder the server may write to. Built only from a path that passed
+ * `validateSafeProjectPath`, so holding one is proof of that check; every write stays inside it,
+ * symlinks included. The only public write API (helpers above stay module-private).
+ */
+class ProjectRoot {
+  /** The project's canonical path (symlinks resolved). */
+  readonly path: string;
+
+  /** Checks `projectPath` for `operation` (named in the error); throws when it is not safe. */
+  constructor(projectPath: string, operation: string) {
+    this.path = validateSafeProjectPath(projectPath, operation);
+  }
+
+  /** The absolute path of `parts` under the project. */
+  join(...parts: string[]): string {
+    return path.join(this.path, ...parts);
+  }
+
+  /** Throws unless `target` stays inside the project, through no symlink that leaves it. */
+  checkWriteTarget(target: string): void {
+    validateSafeWriteTarget(this.path, target);
+  }
+
+  makeDir(directory: string): void {
+    makeDirInside(this.path, directory);
+  }
+
+  writeText(file: string, text: string): void {
+    writeTextInside(this.path, file, text);
+  }
+
+  /** Removes an entry (a symlink as a link: what it points to is never touched). */
+  remove(target: string): void {
+    removeInside(this.path, target);
+  }
+
+  /** Removes a symbolic link itself, never what it points to. */
+  unlink(link: string): void {
+    unlinkInside(this.path, link);
+  }
+
+  /** Moves an entry within the project (a symlink moves as a link). */
+  rename(from: string, to: string): void {
+    renameInside(this.path, from, to);
+  }
+
+  copyDir(from: string, to: string): void {
+    copyDirInside(this.path, from, to);
+  }
+}
+
+export type { DirEntry };
+export {
+  exists,
+  fileSize,
+  isDirectory,
+  isSymbolicLink,
+  listDir,
+  listDirEntries,
+  ProjectRoot,
+  readBytesBounded,
+  readProjectText,
+  readText,
+  readTextBounded,
+  realPath,
+  validateSafeProjectPath,
+};

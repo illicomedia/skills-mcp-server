@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { after, before, describe, test } from 'node:test';
 import { validateSafeProjectPath } from '../../dist/security/path-guard.js';
+import { CREDENTIAL_STORE_SEGMENTS } from '../../dist/security/system-paths.js';
 
 describe('security › path-guard-credentials', () => {
   // A home of our own: os.homedir() reads HOME (USERPROFILE on Windows) at each call.
@@ -20,19 +21,7 @@ describe('security › path-guard-credentials', () => {
     fs.rmSync(fakeHome, { recursive: true, force: true });
   });
 
-  const STORES = [
-    '.ssh',
-    '.aws',
-    '.gnupg',
-    '.azure',
-    '.kube',
-    '.docker',
-    '.config/gcloud',
-    '.config/gh',
-    '.password-store',
-    '.oci',
-    'Library/Keychains',
-  ];
+  const STORES = CREDENTIAL_STORE_SEGMENTS;
 
   function dir(rel: string): string {
     const full = path.join(fakeHome, rel);

@@ -67,6 +67,24 @@ describe('skills › stack-detection', () => {
     }
   });
 
+  test('detectProjectSkills: web project via audit website markers', () => {
+    const web = project('next.config.js');
+    fs.writeFileSync(path.join(web, 'next.config.js'), 'export default {};');
+    const detected = detectProjectSkills(web);
+    assert.ok(detected.includes('qa-seo-website'));
+    assert.ok(detected.includes('qa-accessibility'));
+    assert.ok(detected.includes('qa-performance'));
+    assert.ok(detected.includes('qa-gdpr-rgpd'));
+    assert.ok(detected.includes('qa-cnil'));
+  });
+
+  test('detectProjectSkills: PHP sources without composer.json', () => {
+    const phpOnly = project('api/');
+    fs.mkdirSync(path.join(phpOnly, 'api'), { recursive: true });
+    fs.writeFileSync(path.join(phpOnly, 'api', 'index.php'), '<?php');
+    assert.ok(detectProjectSkills(phpOnly).includes('qa-php'));
+  });
+
   test('detectProjectSkills: MCP via mcpName, server.json, and SDK deps — not a bare substring', () => {
     const byName = project('package.json');
     fs.writeFileSync(

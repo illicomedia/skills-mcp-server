@@ -1,4 +1,4 @@
-import type { SkillMetadata } from '../types.js';
+import type { SkillMetadata } from './catalog.types.js';
 
 /** Every skill this build knows, by tier: metadata only (the package ships no SKILL.md). */
 export const SKILLS_CATALOG: SkillMetadata[] = [

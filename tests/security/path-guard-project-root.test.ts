@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import test, { describe } from 'node:test';
-import { ProjectRoot } from '../../dist/security/project-root.js';
+import { ProjectRoot } from '../../dist/security/path-guard.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 
-describe('security › project-root', () => {
+describe('security › path-guard-project-root', () => {
   const { root, project } = suiteProjects('fqa-project-root-');
 
   test('only a validated project folder becomes a ProjectRoot, under its canonical path', () => {

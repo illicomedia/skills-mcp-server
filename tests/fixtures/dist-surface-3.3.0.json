@@ -67,32 +67,29 @@
     "HELP_URL"
   ],
   "security/path-guard.js": [
-    "copyDirInside",
+    "ProjectRoot",
     "exists",
     "fileSize",
     "isDirectory",
     "isSymbolicLink",
     "listDir",
     "listDirEntries",
-    "makeDirInside",
     "readBytesBounded",
     "readProjectText",
     "readText",
     "readTextBounded",
     "realPath",
-    "removeInside",
-    "renameInside",
-    "unlinkInside",
-    "validateSafeProjectPath",
-    "validateSafeWriteTarget",
-    "writeTextInside"
+    "validateSafeProjectPath"
   ],
   "security/runtime-guard.js": [
     "SUPPORTED_NODE_RANGE",
     "unsupportedRuntimeReason"
   ],
   "security/system-paths.js": [
-    "isBlockedSystemPath"
+    "CREDENTIAL_STORE_SEGMENTS",
+    "credentialStoreHit",
+    "isBlockedSystemPath",
+    "isSensitiveUserPath"
   ],
   "server/executor.js": [
     "ToolExecutor"
@@ -116,8 +113,8 @@
     "MAX_REQUEST_BYTES"
   ],
   "server/tools/index.js": [
-    "HANDLERS",
     "HANDLER_LIST",
+    "HANDLERS",
     "MCP_TOOLS",
     "findToolDefinition",
     "findToolHandler"
@@ -129,8 +126,6 @@
     "SKILLS_CATALOG"
   ],
   "skills/catalog.js": [
-    "SkillFileEmptyError",
-    "SkillNotInstalledError",
     "findSkill",
     "getAvailableSkills",
     "loadSkillContent",
@@ -144,6 +139,12 @@
   ],
   "skills/stack-detection.js": [
     "detectProjectSkills"
+  ],
+  "skills/stack-indicators.js": [
+    "CORE_SKILL_IDS",
+    "STACK_SKILLS",
+    "loadStackSkillsFrom",
+    "parseStackSkills"
   ],
   "skills/sync.js": [
     "syncWorkspaceSkills"

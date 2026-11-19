@@ -4,10 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { after, describe, test } from 'node:test';
-import {
-  validateSafeProjectPath,
-  validateSafeWriteTarget,
-} from '../../dist/security/path-guard.js';
+import { ProjectRoot, validateSafeProjectPath } from '../../dist/security/path-guard.js';
 import { isBlockedSystemPath } from '../../dist/security/system-paths.js';
 
 describe('security › path-guard-system', () => {
@@ -236,10 +233,16 @@ describe('security › path-guard-system', () => {
       fs.rmSync(fakeHome, { recursive: true, force: true });
     }
 
-    // Path escaping in write target
-    assert.throws(
-      () => validateSafeWriteTarget('/tmp/project', '/tmp/other/secret'),
-      /escapes project root/u,
-    );
+    // Path escaping in write target (via ProjectRoot, the public write API)
+    const writeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-write-'));
+    try {
+      const dir = new ProjectRoot(writeRoot, 'op');
+      assert.throws(
+        () => dir.checkWriteTarget(path.join(os.tmpdir(), 'other', 'secret')),
+        /escapes project root/u,
+      );
+    } finally {
+      fs.rmSync(writeRoot, { recursive: true, force: true });
+    }
   });
 });

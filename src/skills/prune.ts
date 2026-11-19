@@ -5,12 +5,19 @@ import {
   isDirectory,
   isSymbolicLink,
   listDir,
+  ProjectRoot,
   realPath,
   validateSafeProjectPath,
 } from '../security/path-guard.js';
-import { ProjectRoot } from '../security/project-root.js';
 import { findSkill } from './catalog.js';
+import type { PruneSkillsOptions, PruneSkillsResult } from './prune.types.js';
 import { detectProjectSkills } from './stack-detection.js';
+import { CORE_SKILL_IDS } from './stack-indicators.js';
+
+/** Format an unknown throw (exported for unit tests of both branches). */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /** A folder, or a link to a safe folder, that holds a skill. An unreadable entry is not a skill. */
 function isInstalledSkill(skillsDir: string, name: string): boolean {
@@ -35,8 +42,9 @@ const ARCHIVE_DIR = ['.agents', '.archive'] as const;
 /** The skills a project keeps: those of its stacks, the core ones, and the ones asked for. */
 function neededSkills(root: string, keepSkills: unknown): Set<string> {
   const needed = new Set(detectProjectSkills(root));
-  needed.add('qa-core');
-  needed.add('dev-flow');
+  for (const id of CORE_SKILL_IDS) {
+    needed.add(id);
+  }
   if (Array.isArray(keepSkills)) {
     for (const id of keepSkills) {
       if (typeof id === 'string' && id.trim()) {
@@ -92,8 +100,8 @@ class PrunePlan {
         retainedSkills: this.#retained,
         summaryMessage:
           '# [CLEAN] Workspace Skills Up to Date\n\n' +
-          `All ${this.#installed.length} this.#installed skill(s) in \`${this.#skillsDir}\` match this repository's active stacks.\n` +
-          'No this.#unneeded skills this.#detected for archiving.',
+          `All ${this.#installed.length} installed skill(s) in \`${this.#skillsDir}\` match this repository's active stacks.\n` +
+          'No unneeded skills detected for archiving.',
       });
     }
     if (!confirm) {
@@ -111,7 +119,7 @@ class PrunePlan {
       return this.#result({
         success: false,
         retainedSkills: this.#installed,
-        summaryMessage: `Failed to create archive directory \`${this.#archiveDir}\`: ${(err as Error).message}`,
+        summaryMessage: `Failed to create archive directory \`${this.#archiveDir}\`: ${errorMessage(err)}`,
       });
     }
     const { archived, failed } = this.#archiveAll();
@@ -131,7 +139,7 @@ class PrunePlan {
 
   #previewMessage(): string {
     const unneededList = this.#unneeded
-      .map((s) => `  - 📦 **\`${s}\`** (Not this.#detected in project files)`)
+      .map((s) => `  - 📦 **\`${s}\`** (Not detected in project files)`)
       .join('\n');
     const retainedList = this.#retained.map((s) => `  - ✓ **\`${s}\`** (Active stack)`).join('\n');
     let message = '# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n';
@@ -146,7 +154,7 @@ class PrunePlan {
       message += `### Active Skills to Retain (${this.#retained.length}):\n${retainedList}\n\n`;
     }
     message += '### Next Steps for AI Agent:\n';
-    message += `1. Ask developer for approval: "I identified ${this.#unneeded.length} this.#unneeded skill(s) in this project (${this.#unneeded.join(', ')}). Would you like me to archive them to .agents/.archive/?"\n`;
+    message += `1. Ask developer for approval: "I identified ${this.#unneeded.length} unneeded skill(s) in this project (${this.#unneeded.join(', ')}). Would you like me to archive them to .agents/.archive/?"\n`;
     message += '2. Re-run `prune_skills` with `confirm: true` only after developer approves.\n';
     return message;
   }
@@ -202,30 +210,13 @@ class PrunePlan {
   }
 }
 
-export interface PruneSkillsOptions {
-  confirm?: boolean;
-  keepSkills?: string[];
-}
-
-export interface PruneSkillsResult {
-  projectPath: string;
-  success: boolean;
-  previewOnly: boolean;
-  requiresConfirmation: boolean;
-  detectedSkills: string[];
-  archivedSkills: string[];
-  retainedSkills: string[];
-  archiveDirectory: string;
-  summaryMessage: string;
-}
-
 /**
  * Safely prunes unneeded QA skills from .agents/skills/ by archiving them to .agents/.archive/
  * based on detected project tech stacks and optional explicit whitelist.
  * Non-destructive: moves files rather than permanently deleting them.
  * Requires explicit confirm: true to perform moves (safe preview by default).
  */
-export function pruneSkills(
+function pruneSkills(
   projectPath: string = process.cwd(),
   options?: PruneSkillsOptions,
 ): PruneSkillsResult {
@@ -245,8 +236,11 @@ export function pruneSkills(
     return pruneResult(root.path, archiveDir, {
       success: false,
       detectedSkills: Array.from(needed),
-      summaryMessage: `Failed to read .agents/skills/: ${(err as Error).message}`,
+      summaryMessage: `Failed to read .agents/skills/: ${errorMessage(err)}`,
     });
   }
   return new PrunePlan(root, installed, needed).carryOut(Boolean(options?.confirm));
 }
+
+/** @public Test helper for failure-message branches. */
+export { errorMessage, pruneSkills };
