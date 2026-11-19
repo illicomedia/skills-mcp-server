@@ -3,14 +3,8 @@ import process from 'node:process';
 import { validateLicense } from '../license/license.js';
 import { generateCanaryWatermark, provenanceId } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
-import {
-  isSymbolicLink,
-  makeDirInside,
-  unlinkInside,
-  validateSafeProjectPath,
-  validateSafeWriteTarget,
-  writeTextInside,
-} from '../security/path-guard.js';
+import { isSymbolicLink } from '../security/path-guard.js';
+import { ProjectRoot } from '../security/project-root.js';
 import type { LicenseValidationResult, SkillMetadata, SkillTier } from '../types.js';
 import { findSkill, loadSkillContent, loadSkillLicense } from './catalog.js';
 
@@ -112,7 +106,7 @@ function previewResult({
  * the skill folder is removed as a link first, so the files never land where it points.
  */
 function writeSkill(
-  root: string,
+  root: ProjectRoot,
   plan: InstallPlan,
   license: LicenseValidationResult,
   sources: { skill: string; projectPath: string },
@@ -120,18 +114,18 @@ function writeSkill(
   const { meta, targetDir, skillFilePath, licenseFilePath } = plan;
   try {
     if (isSymbolicLink(targetDir)) {
-      unlinkInside(root, targetDir);
+      root.unlink(targetDir);
     }
   } catch {
     // Not an existing file or symlink
   }
-  makeDirInside(root, targetDir);
+  root.makeDir(targetDir);
   const skillContent =
     meta.tier === 'free'
       ? sources.skill
       : `${generateCanaryWatermark(provenanceId(license), meta.id)}\n\n${sources.skill}`;
-  writeTextInside(root, skillFilePath, skillContent);
-  writeTextInside(root, licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
+  root.writeText(skillFilePath, skillContent);
+  root.writeText(licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
 }
 
 export interface InstallSkillResult {
@@ -164,9 +158,9 @@ export function installSkill(
   licenseOverride?: LicenseValidationResult,
   options?: InstallSkillOptions,
 ): InstallSkillResult {
-  let root: string;
+  let root: ProjectRoot;
   try {
-    root = validateSafeProjectPath(projectPath, 'install_skill');
+    root = new ProjectRoot(projectPath, 'install_skill');
   } catch (err) {
     return failure(skillId, err);
   }
@@ -179,12 +173,12 @@ export function installSkill(
       message: `Unknown skill '${skillId}'. Use 'list_skills' to view all available skills in the catalog.`,
     };
   }
-  const license = licenseOverride || validateLicense(undefined, { projectRoot: root });
+  const license = licenseOverride || validateLicense(undefined, { projectRoot: root.path });
   const refusal = entitlementRefusal(meta, license);
   if (refusal) {
     return refusal;
   }
-  const targetDir = path.join(root, '.agents', 'skills', skillId);
+  const targetDir = root.join('.agents', 'skills', skillId);
   const plan: InstallPlan = {
     meta,
     targetDir,
@@ -192,7 +186,7 @@ export function installSkill(
     licenseFilePath: path.join(targetDir, 'LICENSE'),
   };
   try {
-    validateSafeWriteTarget(root, targetDir);
+    root.checkWriteTarget(targetDir);
     // The skill source is resolved before any preview or write, so a missing skill never leaves
     // an empty directory or a synthesized SKILL.md behind.
     const skill = loadSkillContent(skillId, projectPath);
