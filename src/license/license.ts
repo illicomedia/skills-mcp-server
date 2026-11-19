@@ -200,4 +200,4 @@ function validateLicense(source?: string, options: LicenseOptions = {}): License
 }
 
 export type { LicenseKeyType, LicenseOptions, LicenseValidationResult } from './license.types.js';
-export { canonicalJson, PROJECT_LICENSE_FILE, USER_LICENSE_PATH, validateLicense };
+export { canonicalJson, PROJECT_LICENSE_FILE, validateLicense };

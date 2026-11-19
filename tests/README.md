@@ -45,8 +45,8 @@ neither holds test files.
   (knip sees `@public`) rather than weakening production encapsulation.
 - **MCP tool** — drive the tool through the server (`tests/server/tool-…`), including preview vs
   `confirm: true` and path/auth refusals.
-- **Policy / CI** — repository-wide invariants (only `path-guard` imports `node:fs`, dist-surface
-  exports, workflow security, test layout).
+- **Policy / CI** — repository-wide invariants (only `path-guard` imports `node:fs`, data files
+  at LF, workflow security, test layout).
 - **E2E** — pack/install the real artifact and speak MCP over stdio (`tests/e2e/`). Release smoke
   (`pnpm run release:smoke`) is separate and also runs in `pnpm run check`.
 
@@ -57,9 +57,8 @@ neither holds test files.
 2. **Ship what you test.** Import `dist/`, never `src/`. `pretest` / `pretest:coverage` build first.
 3. **Fail closed in tests.** Hostile inputs (pipes, oversized files, symlink escapes) belong in
    security and module suites; do not soften guards to make a test pass.
-4. **Pin deliberate data changes.** Marker integrity digests and dist-surface export lists are
-   updated in the same commit as the catalog or public API change (`node scripts/pin-markers-integrity.mjs`
-   when markers change).
+4. **Pin deliberate data changes.** Marker integrity digests are updated in the same commit as
+   the catalog change (`node scripts/pin-markers-integrity.mjs` when markers change).
 5. **One public write API.** Disk writes go through `ProjectRoot` from `path-guard`; do not
    re-export private `*Inside` helpers for tests—call `ProjectRoot` instead.
 6. **Keep helpers honest.** Throwaway projects use `tests/helpers/` (e.g. `suiteProjects`); put

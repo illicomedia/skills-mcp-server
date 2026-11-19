@@ -19,8 +19,6 @@ const INVALID_REQUEST = -32_600;
 const METHOD_NOT_FOUND = -32_601;
 /** JSON-RPC 2.0: invalid method parameters. */
 const INVALID_PARAMS = -32_602;
-/** JSON-RPC 2.0: internal JSON-RPC error (reserved; tool failures use isError instead). */
-const INTERNAL_ERROR = -32_603;
 
 /**
  * Version negotiation of `initialize`: a supported version asked for by the client is
@@ -100,10 +98,8 @@ function initializeResult(
 }
 
 export type { JsonRpcId, JsonRpcRequest, JsonRpcResponse } from './protocol.types.js';
-/** @public Dist-surface codes (not referenced inside src/; clients and the surface pin use them). */
 export {
   errorResponse,
-  INTERNAL_ERROR,
   INVALID_PARAMS,
   INVALID_REQUEST,
   initializeResult,
@@ -111,7 +107,6 @@ export {
   LATEST_PROTOCOL_VERSION,
   METHOD_NOT_FOUND,
   negotiateProtocolVersion,
-  PARSE_ERROR,
   parseErrorLine,
   SUPPORTED_PROTOCOL_VERSIONS,
   textResult,
