@@ -1,5 +1,31 @@
 import { resolveAllMatchingRules } from '../languages/index.js';
+import type { LanguageAuditRule } from '../languages/types.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
+
+/** What a language rule's check returns: whether it passed, and why. */
+interface CheckOutcome {
+  passed: boolean;
+  details: string;
+}
+
+/** A check result of the quality domain: every one of them blocks. */
+function qualityCheck(name: string, { passed, details }: CheckOutcome): AuditCheckResult {
+  return { category: 'quality', name, passed, severity: 'blocker', details };
+}
+
+/**
+ * In a polyglot project, the first other stack whose `check` passes, with its result: the
+ * project's tests or QA gates may be declared by a secondary stack.
+ */
+function secondaryPass<T extends CheckOutcome>(
+  rules: readonly LanguageAuditRule[],
+  check: (rule: LanguageAuditRule) => T,
+): { rule: LanguageAuditRule; result: T } | undefined {
+  return rules
+    .slice(1)
+    .map((rule) => ({ rule, result: check(rule) }))
+    .find(({ result }) => result.passed);
+}
 
 export function auditQuality(ctx: AuditContext): AuditCheckResult[] {
   const matchedRules = resolveAllMatchingRules(ctx);
@@ -9,57 +35,29 @@ export function auditQuality(ctx: AuditContext): AuditCheckResult[] {
   const typeCheck = primaryRule.getTypeCheck(ctx);
   let testSuite = primaryRule.getTestSuite(ctx);
 
-  // In polyglot projects: if primary lacks tests or QA gates, check secondary stacks
-  if (!testSuite.passed && matchedRules.length > 1) {
-    for (const secondary of matchedRules.slice(1)) {
-      const secondaryTest = secondary.getTestSuite(ctx);
-      if (secondaryTest.passed) {
-        testSuite = {
-          passed: true,
-          details: `${secondary.name} test framework declared (${secondaryTest.details}) alongside ${primaryRule.name}.`,
-        };
-        break;
-      }
-    }
+  const otherTests = testSuite.passed
+    ? undefined
+    : secondaryPass(matchedRules, (rule) => rule.getTestSuite(ctx));
+  if (otherTests) {
+    testSuite = {
+      passed: true,
+      details: `${otherTests.rule.name} test framework declared (${otherTests.result.details}) alongside ${primaryRule.name}.`,
+    };
+  }
+  const otherQa = qaScript.passed
+    ? undefined
+    : secondaryPass(matchedRules, (rule) => rule.getQaScript(ctx));
+  if (otherQa) {
+    qaScript = {
+      name: otherQa.result.name,
+      passed: true,
+      details: `${otherQa.rule.name} quality gates declared (${otherQa.result.details}) alongside ${primaryRule.name}.`,
+    };
   }
 
-  if (!qaScript.passed && matchedRules.length > 1) {
-    for (const secondary of matchedRules.slice(1)) {
-      const secondaryQa = secondary.getQaScript(ctx);
-      if (secondaryQa.passed) {
-        qaScript = {
-          name: secondaryQa.name,
-          passed: true,
-          details: `${secondary.name} quality gates declared (${secondaryQa.details}) alongside ${primaryRule.name}.`,
-        };
-        break;
-      }
-    }
-  }
-
-  const checkQa: AuditCheckResult = {
-    category: 'quality',
-    name: qaScript.name,
-    passed: qaScript.passed,
-    severity: 'blocker',
-    details: qaScript.details,
-  };
-
-  const checkType: AuditCheckResult = {
-    category: 'quality',
-    name: typeCheck.name,
-    passed: typeCheck.passed,
-    severity: 'blocker',
-    details: typeCheck.details,
-  };
-
-  const checkTest: AuditCheckResult = {
-    category: 'quality',
-    name: 'automated test suite declared',
-    passed: testSuite.passed,
-    severity: 'blocker',
-    details: testSuite.details,
-  };
-
-  return [checkQa, checkType, checkTest];
+  return [
+    qualityCheck(qaScript.name, qaScript),
+    qualityCheck(typeCheck.name, typeCheck),
+    qualityCheck('automated test suite declared', testSuite),
+  ];
 }

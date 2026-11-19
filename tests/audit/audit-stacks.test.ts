@@ -151,4 +151,30 @@ describe('audit › audit-stacks', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  test('Audit Robustness: polyglot project credits secondary stack QA gates', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA\n',
+      'package.json': '{}',
+      // biome-ignore lint/security/noSecrets: a minimal pyproject.toml, not a secret.
+      'pyproject.toml': '[project]\nname = "app"\n',
+    });
+    const qa = report.results.find((r) => r.category === 'quality' && r.name.includes('qa:'));
+    assert.equal(qa?.passed, true);
+    assert.equal(qa?.name, 'qa:starter / python quality gates declared');
+    assert.match(qa?.details ?? '', /^Python quality gates declared \(.+\) alongside Node\.js/u);
+  });
+
+  test('Audit Robustness: a polyglot project gets no credit from a secondary stack that also fails', () => {
+    const report = auditOf({
+      'AGENTS.md': '# QA\n',
+      'package.json': '{}',
+      'requirements.txt': 'requests\n',
+    });
+    const quality = report.results.filter((r) => r.category === 'quality');
+    const qa = quality.find((r) => r.name.includes('qa:'));
+    const tests = quality.find((r) => r.name === 'automated test suite declared');
+    assert.equal(qa?.passed, false);
+    assert.equal(tests?.passed, false);
+  });
 });
