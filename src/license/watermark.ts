@@ -1,52 +1,98 @@
 /**
- * The provenance watermark of an installed paid skill (and of get_skill_rules answers): an HTML
- * comment naming the license id, never a person (GDPR action G2).
+ * The provenance watermark: one HTML comment line above a paid skill's installed copy and above
+ * every get_skill_rules answer. It names the license id (never a person: GDPR action G2), the skill
+ * and a canary token.
+ *
+ * The token is a canary, not a signature: its HMAC key ships in this package, so anyone can forge or
+ * strip a mark (attack-vector checklist L5) until an issuer-signed mark replaces it (roadmap R7).
  */
 
 import crypto from 'node:crypto';
 import type { LicenseValidationResult } from './license.types.js';
 
-const HMAC_SALT = 'fredo-qa-skills-provenance-v1';
+/** Key of the canary token's HMAC: public by design (see the module header). */
+const CANARY_KEY = 'fredo-qa-skills-provenance-v1';
 
-/** "YYYY-MM-DD", the day part of an ISO-8601 instant. */
+/** Hex characters of the HMAC kept in a mark. */
+const TOKEN_LENGTH = 16;
+
+/** "YYYY-MM-DD": the UTC day part of an ISO-8601 instant. */
 const ISO_DATE_LENGTH = 10;
 
-/** Hex characters of the HMAC kept in a watermark. */
-const WATERMARK_TOKEN_LENGTH = 16;
+/** What a mark names when there is no license id (the free tier). */
+const COMMUNITY = 'community';
 
-/** The exact line `generateCanaryWatermark` writes. */
-const WATERMARK_LINE =
+/** A character a license id may not carry into the comment: each one becomes '_'. */
+const UNSAFE_ID_CHAR = /[^A-Za-z0-9_/-]/gu;
+
+/** A catalog skill id: the only kind a mark may name. */
+const SKILL_ID = /^[a-z0-9-]+$/u;
+
+/** The exact line a mark renders; a round-trip test keeps it in step with the constructor. */
+const MARK_LINE =
   /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/u;
 
-/**
- * The id written into provenance marks: the license id. Never a name or an email (GDPR action
- * G2): the marked files are committed and sent to AI providers.
- */
-export function provenanceId(license: LicenseValidationResult): string {
-  return license.licenseId || 'community';
-}
+/** Between a mark and the text under it. */
+const SEPARATOR = '\n\n';
 
 /**
- * A skill's text without the watermark line install_skill wrote above it (that exact line and its
- * blank line, nothing else), so a served copy carries one watermark: the current one (B10).
+ * The provenance mark of one skill under one license on one UTC day: an immutable value, built by
+ * `forLicense` and written above a text by `applyTo`. Only letters, digits, '-', '_' and '/' of the
+ * license id reach the comment, so no id can close it or add a line.
  */
-export function withoutWatermark(text: string): string {
-  const end = text.indexOf('\n\n');
-  const first = end === -1 ? '' : text.slice(0, end);
-  return WATERMARK_LINE.test(first) ? text.slice(end + 2) : text;
+class ProvenanceWatermark {
+  /** The comment line, rendered once. */
+  readonly #line: string;
+
+  private constructor(provenance: string, skillId: string, day: string) {
+    if (!SKILL_ID.test(skillId)) {
+      throw new Error(`Watermark refused: ${JSON.stringify(skillId)} is not a catalog skill id.`);
+    }
+    const id = provenance.replace(UNSAFE_ID_CHAR, '_');
+    const token = crypto
+      .createHmac('sha256', CANARY_KEY)
+      .update(`${id}:${skillId}:${day}`)
+      .digest('hex')
+      .slice(0, TOKEN_LENGTH);
+    this.#line = `<!-- Fredo QA Skills Provenance: License=${id}; Skill=${skillId}; Token=${token}; Copyright (c) Frédéric Charles Viallet -->`;
+  }
+
+  /**
+   * The mark of `skillId` under `license`, dated by the UTC day of `now`. It names the license id,
+   * or "community" without one.
+   */
+  static forLicense(
+    license: LicenseValidationResult,
+    skillId: string,
+    now: Date = new Date(),
+  ): ProvenanceWatermark {
+    const day = now.toISOString().slice(0, ISO_DATE_LENGTH);
+    return new ProvenanceWatermark(license.licenseId || COMMUNITY, skillId, day);
+  }
+
+  /** The comment line itself. */
+  get line(): string {
+    return this.#line;
+  }
+
+  /**
+   * `text` under this mark. A mark the text already starts with is replaced, never stacked, so a
+   * copy carries one mark: the current one (B10).
+   */
+  applyTo(text: string): string {
+    return `${this.#line}${SEPARATOR}${ProvenanceWatermark.#withoutMark(text)}`;
+  }
+
+  /**
+   * `text` without the mark on its first line: that exact line and its blank line, nothing else. A
+   * line that only looks like a mark, or a mark further down, is the skill's own text.
+   */
+  static #withoutMark(text: string): string {
+    const end = text.indexOf(SEPARATOR);
+    return end !== -1 && MARK_LINE.test(text.slice(0, end))
+      ? text.slice(end + SEPARATOR.length)
+      : text;
+  }
 }
 
-/**
- * A comment-based canary watermark for provenance tracking of distributed skills. Only letters,
- * digits, '-', '_' and '/' are written, so no value can close the HTML comment or add a line.
- */
-export function generateCanaryWatermark(provenance: string, skillId: string): string {
-  const id = provenance.replace(/[^A-Za-z0-9_/-]/gu, '_');
-  const hash = crypto
-    .createHmac('sha256', HMAC_SALT)
-    .update(`${id}:${skillId}:${new Date().toISOString().slice(0, ISO_DATE_LENGTH)}`)
-    .digest('hex')
-    .slice(0, WATERMARK_TOKEN_LENGTH);
-
-  return `<!-- Fredo QA Skills Provenance: License=${id}; Skill=${skillId}; Token=${hash}; Copyright (c) Frédéric Charles Viallet -->`;
-}
+export { ProvenanceWatermark };

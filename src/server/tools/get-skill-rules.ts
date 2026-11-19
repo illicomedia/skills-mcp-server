@@ -1,8 +1,4 @@
-import {
-  generateCanaryWatermark,
-  provenanceId,
-  withoutWatermark,
-} from '../../license/watermark.js';
+import { ProvenanceWatermark } from '../../license/watermark.js';
 import { PRICING_URL } from '../../links.js';
 import { validateSafeProjectPath } from '../../security/path-guard.js';
 import { findSkill, getAvailableSkills, loadSkillContent } from '../../skills/catalog.js';
@@ -50,9 +46,7 @@ function run({ args, license }: Parameters<ToolHandler['run']>[0]): string {
       ? validateSafeProjectPath(args.project_path as string, 'get_skill_rules')
       : undefined,
   );
-  const watermark = generateCanaryWatermark(provenanceId(license), skillId);
-
-  return `${watermark}\n\n${withoutWatermark(content)}`;
+  return ProvenanceWatermark.forLicense(license, skillId).applyTo(content);
 }
 
 const getSkillRules: ToolHandler = { definition, run };

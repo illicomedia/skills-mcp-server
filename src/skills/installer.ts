@@ -2,7 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
-import { generateCanaryWatermark, provenanceId } from '../license/watermark.js';
+import { ProvenanceWatermark } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
 import { isSymbolicLink, ProjectRoot } from '../security/path-guard.js';
 import { findSkill, loadSkillContent, loadSkillLicense } from './catalog.js';
@@ -129,7 +129,7 @@ function writeSkill(
   const skillContent =
     meta.tier === 'free'
       ? sources.skill
-      : `${generateCanaryWatermark(provenanceId(license), meta.id)}\n\n${sources.skill}`;
+      : `${ProvenanceWatermark.forLicense(license, meta.id).line}\n\n${sources.skill}`;
   root.writeText(skillFilePath, skillContent);
   root.writeText(licenseFilePath, loadSkillLicense(meta.id, license, sources.projectPath));
 }
