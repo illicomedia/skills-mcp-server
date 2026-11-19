@@ -1,8 +1,9 @@
 import process from 'node:process';
 import { validateLicense } from '../license/license.js';
+import type { LicenseValidationResult } from '../license/license.types.js';
 import { PRICING_URL } from '../links.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
-import type { LicenseValidationResult, SkillTier } from '../types.js';
+import type { SkillTier } from './catalog.types.js';
 import { type InstallSkillResult, installSkill } from './installer.js';
 import { detectProjectSkills } from './stack-detection.js';
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { LICENSE_SCHEMA_VERSION, validateLicense } from '../../dist/license/license.js';
+import { LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
+import { validateLicense } from '../../dist/license/license.js';
 import { licenseBody, signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 
 describe('license › license-leak', () => {

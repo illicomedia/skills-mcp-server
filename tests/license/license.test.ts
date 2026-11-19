@@ -4,13 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
+import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
 import { TRUSTED_LICENSE_KEYS } from '../../dist/license/keys.js';
-import {
-  canonicalJson,
-  LICENSE_SCHEMA_URL,
-  LICENSE_SCHEMA_VERSION,
-  validateLicense,
-} from '../../dist/license/license.js';
+import { canonicalJson, validateLicense } from '../../dist/license/license.js';
 import {
   licenseBody,
   signedLicense,
@@ -161,16 +157,25 @@ describe('license › license', () => {
     );
   });
 
-  test('License: release builds embed only public keys and no test keys', () => {
+  test('License: release builds ship only public keys as PEM files, never in source', () => {
+    assert.ok(Object.keys(TRUSTED_LICENSE_KEYS).length > 0);
     for (const pem of Object.values(TRUSTED_LICENSE_KEYS)) {
       assert.equal(crypto.createPublicKey(pem).asymmetricKeyType, 'ed25519');
       assert.doesNotMatch(pem, /PRIVATE/u);
+      // Key material must not be compiled into JS — only loaded from keys/*.pem.
+      const body = pem.replace(/-----[^-]+-----|\s/gu, '');
+      assert.ok(body.length > 0);
+      const loader = fs.readFileSync(
+        new URL('../../dist/license/keys.js', import.meta.url),
+        'utf8',
+      );
+      assert.equal(loader.includes(body), false);
     }
-    const source = fs.readFileSync(
+    const license = fs.readFileSync(
       new URL('../../dist/license/license.js', import.meta.url),
       'utf8',
     );
-    assert.doesNotMatch(source, /fqa_test_|fqa_live_/u);
+    assert.doesNotMatch(license, /fqa_test_|fqa_live_/u);
   });
 
   test('License format v1: schema_version is required and future versions ask for a newer server', () => {

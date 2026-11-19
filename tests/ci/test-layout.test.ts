@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { MCP_TOOLS } from '../../dist/server/tools.js';
+import { MCP_TOOLS } from '../../dist/server/tools/index.js';
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { sortedText } from '../helpers/sort.ts';
 

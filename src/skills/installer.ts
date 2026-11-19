@@ -1,12 +1,13 @@
 import path from 'node:path';
 import process from 'node:process';
 import { validateLicense } from '../license/license.js';
+import type { LicenseValidationResult } from '../license/license.types.js';
 import { generateCanaryWatermark, provenanceId } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
 import { isSymbolicLink } from '../security/path-guard.js';
 import { ProjectRoot } from '../security/project-root.js';
-import type { LicenseValidationResult, SkillMetadata, SkillTier } from '../types.js';
 import { findSkill, loadSkillContent, loadSkillLicense } from './catalog.js';
+import type { SkillMetadata, SkillTier } from './catalog.types.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
 interface PaidTier {

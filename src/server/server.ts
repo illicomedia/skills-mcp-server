@@ -1,59 +1,43 @@
 import process from 'node:process';
 import type { LicenseOptions } from '../license/license.js';
-import type { JsonRpcRequest, JsonRpcResponse } from '../types.js';
-import { SERVER_VERSION } from '../version.js';
 import { ToolExecutor } from './executor.js';
 import { LineFramer } from './framing.js';
-import { negotiateProtocolVersion } from './protocol.js';
-import { findToolDefinition, MCP_TOOLS, validateToolParams } from './tools.js';
+import {
+  errorResponse,
+  INVALID_PARAMS,
+  INVALID_REQUEST,
+  initializeResult,
+  isJsonRpcRequest,
+  type JsonRpcId,
+  type JsonRpcRequest,
+  type JsonRpcResponse,
+  METHOD_NOT_FOUND,
+  parseErrorLine,
+  textResult,
+} from './protocol.js';
+import { findToolDefinition, MCP_TOOLS } from './tools/index.js';
+import { validateToolParams } from './tools/validate.js';
 
-/** JSON-RPC 2.0 error codes the server answers with. */
-const PARSE_ERROR = -32_700;
-const METHOD_NOT_FOUND = -32_601;
-const INVALID_PARAMS = -32_602;
-
-type RequestId = JsonRpcRequest['id'];
-
-const parseError = (message: string): string =>
-  JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: PARSE_ERROR, message } });
+/** 1 MiB: a DoS guard per JSON-RPC frame. */
+const MAX_REQUEST_BYTES = 1_048_576;
 
 /** The answer to a request line larger than MAX_REQUEST_BYTES (the line itself is dropped). */
 function oversizeError(): string {
-  return parseError(
+  return parseErrorLine(
     `Parse error: request line exceeds maximum allowed size of ${MAX_REQUEST_BYTES} bytes.`,
   );
 }
 
-function errorResponse(id: RequestId, code: number, message: string): JsonRpcResponse {
-  return { jsonrpc: '2.0', id, error: { code, message } };
+/** Best-effort id from a parsed value that failed `isJsonRpcRequest`. */
+function idFromUnknown(value: unknown): JsonRpcId | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const { id } = value as { id?: unknown };
+  return typeof id === 'string' || typeof id === 'number' ? id : null;
 }
 
-/** A tools/call result: one text block, flagged when the tool failed. */
-function textResult(id: RequestId, text: string, isError = false): JsonRpcResponse {
-  const content = [{ type: 'text', text }];
-  return { jsonrpc: '2.0', id, result: isError ? { content, isError } : { content } };
-}
-
-function initializeResult(id: RequestId, params: JsonRpcRequest['params']): JsonRpcResponse {
-  return {
-    jsonrpc: '2.0',
-    id,
-    result: {
-      protocolVersion: negotiateProtocolVersion(params?.protocolVersion),
-      capabilities: { tools: {} },
-      serverInfo: {
-        name: '@illicomedia/skills-mcp-server',
-        version: SERVER_VERSION,
-        description: 'Official Fredo QA Skills Model Context Protocol Server',
-      },
-    },
-  };
-}
-
-/** 1 MiB: a DoS guard per JSON-RPC frame. */
-export const MAX_REQUEST_BYTES = 1_048_576;
-
-export class FredoQaMcpServer {
+class FredoQaMcpServer {
   private licenseKey?: string;
   private readonly licenseOptions: LicenseOptions;
 
@@ -113,16 +97,22 @@ export class FredoQaMcpServer {
       return null;
     }
     try {
-      const request = JSON.parse(trimmed) as JsonRpcRequest;
-      const response = this.handleRequest(request);
-      return request.id === undefined ? null : JSON.stringify(response);
-    } catch (err) {
-      return parseError(`Parse error: ${(err as Error).message}`);
+      const parsed: unknown = JSON.parse(trimmed);
+      if (!isJsonRpcRequest(parsed)) {
+        return JSON.stringify(
+          errorResponse(idFromUnknown(parsed), INVALID_REQUEST, 'Invalid Request'),
+        );
+      }
+      const response = this.handleRequest(parsed);
+      return parsed.id === undefined ? null : JSON.stringify(response);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return parseErrorLine(`Parse error: ${message}`);
     }
   }
 
   /** tools/call: an unknown tool or invalid arguments are protocol errors; a failing tool is not. */
-  private callTool(id: RequestId, params: JsonRpcRequest['params']): JsonRpcResponse {
+  private callTool(id: JsonRpcId | undefined, params: JsonRpcRequest['params']): JsonRpcResponse {
     const toolName = params?.name as string;
     const toolArgs = (params?.arguments || {}) as Record<string, unknown>;
     const toolDef = findToolDefinition(toolName);
@@ -145,11 +135,10 @@ export class FredoQaMcpServer {
       });
       return textResult(id, text);
     } catch (error) {
-      return textResult(
-        id,
-        `Error executing tool '${toolName}': ${(error as Error).message}`,
-        true,
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      return textResult(id, `Error executing tool '${toolName}': ${message}`, true);
     }
   }
 }
+
+export { FredoQaMcpServer, MAX_REQUEST_BYTES };

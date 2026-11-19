@@ -4,7 +4,7 @@
  */
 
 import crypto from 'node:crypto';
-import type { LicenseValidationResult } from '../types.js';
+import type { LicenseValidationResult } from './license.types.js';
 
 const HMAC_SALT = 'fredo-qa-skills-provenance-v1';
 

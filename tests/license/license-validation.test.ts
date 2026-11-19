@@ -133,24 +133,27 @@ describe('license › license-validation', () => {
         /ISO-8601 UTC timestamp/u,
       );
 
-      // Invalid binding
-      const invalidBindingJson = JSON.stringify({
-        schema_version: 1,
-        license_id: '1',
-        licensee: 'a',
-        contact: 'b',
-        tier: 'pro',
-        seats: 1,
-        issued_at: '2026-01-01T00:00:00Z',
-        updates_until: '2026-01-01T00:00:00Z',
-        binding: { kind: 'hardware-dongle' },
-        key_id: 'k',
-        signature: 's',
-      });
-      assert.match(
-        validateLicense(invalidBindingJson, TEST_LICENSE_OPTIONS).message,
-        /binding kind must be 'none'/u,
-      );
+      // Invalid binding (wrong kind, null, array)
+      for (const binding of [{ kind: 'hardware-dongle' }, null, []]) {
+        const invalidBindingJson = JSON.stringify({
+          schema_version: 1,
+          license_id: '1',
+          licensee: 'a',
+          contact: 'b',
+          tier: 'pro',
+          seats: 1,
+          issued_at: '2026-01-01T00:00:00Z',
+          updates_until: '2026-01-01T00:00:00Z',
+          binding,
+          key_id: 'k',
+          signature: 's',
+        });
+        assert.match(
+          validateLicense(invalidBindingJson, TEST_LICENSE_OPTIONS).message,
+          /binding kind must be 'none'/u,
+          String(binding),
+        );
+      }
 
       // Invalid signature base64
       const invalidSigJson = JSON.stringify({

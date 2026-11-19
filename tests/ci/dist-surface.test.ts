@@ -15,8 +15,8 @@ const SURFACE = JSON.parse(
 
 describe('ci › dist-surface', () => {
   test('the recorded surface lists every required public export', () => {
-    assert.equal(Object.keys(SURFACE).length, 33);
-    assert.equal(Object.values(SURFACE).flat().length, 80);
+    assert.equal(Object.keys(SURFACE).length, 34);
+    assert.equal(Object.values(SURFACE).flat().length, 84);
   });
 
   for (const [file, names] of Object.entries(SURFACE)) {

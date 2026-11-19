@@ -1,8 +1,9 @@
 import path from 'node:path';
 import process from 'node:process';
+import type { LicenseValidationResult } from '../license/license.types.js';
 import { resolveSkillLicense } from '../license/templates.js';
 import { exists, readProjectText } from '../security/path-guard.js';
-import type { LicenseValidationResult, SkillMetadata, SkillTier } from '../types.js';
+import type { SkillMetadata, SkillTier } from './catalog.types.js';
 import { SKILLS_CATALOG } from './catalog-data.js';
 import { SkillFileEmptyError } from './skill-file-empty-error.js';
 import { SkillNotInstalledError } from './skill-not-installed-error.js';

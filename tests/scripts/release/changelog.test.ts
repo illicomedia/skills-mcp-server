@@ -38,12 +38,16 @@ describe('scripts › release › changelog', () => {
     assert.throws(() => stampChangelog('# Changelog\n', '1.5.0', 'd'), /no notes/u);
   });
 
-  test('stampReleaseDate: replaces SERVER_RELEASE_DATE with the target ISO date', () => {
-    const source = `export const SERVER_RELEASE_DATE = '2026-10-23T00:00:00Z';`;
+  test('stampReleaseDate: replaces trust.json releaseDate with the target ISO date', () => {
+    const source = '{\n  "releaseDate": "2026-10-23T00:00:00Z",\n  "keys": {}\n}\n';
     assert.strictEqual(
       stampReleaseDate(source, '2026-11-04'),
-      `export const SERVER_RELEASE_DATE = '2026-11-04T00:00:00Z';`,
+      '{\n  "releaseDate": "2026-11-04T00:00:00Z",\n  "keys": {}\n}\n',
     );
+  });
+
+  test('stampReleaseDate: refuses a file without releaseDate', () => {
+    assert.throws(() => stampReleaseDate('{"keys":{}}', '2026-11-04'), /releaseDate/u);
   });
 
   test('stampChangelog: a release candidate copies the notes and leaves them for the final version', () => {

@@ -1,29 +1,42 @@
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { exists, readProjectText } from '../security/path-guard.js';
-import type { LicenseValidationResult, SkillMetadata } from '../types.js';
+import type { SkillMetadata } from '../skills/catalog.types.js';
+import { readBundledText } from './bundle-file.js';
+import type { LicenseValidationResult } from './license.types.js';
 
-const DEFAULT_MIT_LICENSE = `MIT License
+const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'templates');
 
-Copyright (c) 2026 Frédéric Charles Viallet
+const ACTIVATION_PLACEHOLDER = '{{ACTIVATION}}';
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+/** Reject empty bundled templates (exported for unit tests of failure paths). */
+function assertNonEmptyTemplate(text: string, fileName: string): string {
+  const trimmed = text.trimEnd();
+  if (trimmed.length === 0) {
+    throw new Error(`license template is empty: ${fileName}`);
+  }
+  return `${trimmed}\n`;
+}
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+/** Bundled license prose next to this module (copied into dist by postbuild). */
+function readTemplate(fileName: string): string {
+  return assertNonEmptyTemplate(readBundledText(TEMPLATES_DIR, fileName), fileName);
+}
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`;
+const DEFAULT_MIT_LICENSE = readTemplate('default-mit.md');
+const COMMERCIAL_TEMPLATE = readTemplate('commercial.md');
+
+/** Shared licensee / tier / id lines for commercial activation and generated terms. */
+function activationFields(meta: SkillMetadata, license: LicenseValidationResult): string {
+  return [
+    `Licensee: ${license.customerName || 'Licensed Organization'}`,
+    `License Tier: ${meta.tier.toUpperCase()}`,
+    `License: ${license.licenseId || 'unknown'} (Ed25519 signature verified)`,
+    `Updates Until: ${license.updatesUntil || 'unknown'}`,
+    'Authorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)',
+  ].join('\n');
+}
 
 /** A LICENSE file's text, trimmed, or null when it is missing, empty or unreadable. */
 function licenseFileText(file: string): string | null {
@@ -45,34 +58,22 @@ function withActivation(
   meta: SkillMetadata,
   license: LicenseValidationResult,
 ): string {
-  return `${content}\n\n---\nCOMMERCIAL LICENSE ACTIVATION\nLicensee: ${license.customerName || 'Licensed Organization'}\nLicense Tier: ${meta.tier.toUpperCase()}\nLicense: ${license.licenseId || 'unknown'} (Ed25519 signature verified)\nUpdates Until: ${license.updatesUntil || 'unknown'}\nAuthorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)`;
+  return `${content}\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n${activationFields(meta, license)}`;
+}
+
+/** Reject commercial templates that omit the activation slot (exported for unit tests). */
+function requireActivationPlaceholder(template: string): void {
+  if (!template.includes(ACTIVATION_PLACEHOLDER)) {
+    throw new Error('commercial.md must contain {{ACTIVATION}}');
+  }
 }
 
 export function getCommercialLicenseText(
   meta: SkillMetadata,
   license: LicenseValidationResult,
 ): string {
-  return `Fredo QA Commercial Skills License
-SPDX identifier: LicenseRef-Fredo-QA-Commercial
-
-Copyright (c) 2026 Frédéric Charles Viallet. All rights reserved.
-
-Licensee: ${license.customerName || 'Licensed Organization'}
-License Tier: ${meta.tier.toUpperCase()}
-License: ${license.licenseId || 'unknown'} (Ed25519 signature verified)
-Updates Until: ${license.updatesUntil || 'unknown'}
-Authorized by: Frédéric Charles Viallet (www.illicomedia.com/qa-skills/)
-
-This skill is paid, proprietary material licensed to the licensee named above for its own
-development work, including work for its clients, by the people working for it on its projects,
-with no limit on their number. Without separate written
-permission, the licensee must not copy it (other than installation and backup copies),
-distribute, publish, share, sell, rent or sublicense it, create derivative works of it for use
-outside this license, share the license file, or remove copyright and provenance notices.
-Results the licensee produces with the skill belong to the licensee. Termination for breach
-ends the license, and non-payment ends the subscription. Provided "as is" to the extent
-permitted by law; governed by French law. Full terms: the LICENSE file of the skill and
-https://www.illicomedia.com/qa-skills/. The terms of sale accepted with the order prevail.`;
+  requireActivationPlaceholder(COMMERCIAL_TEMPLATE);
+  return COMMERCIAL_TEMPLATE.replace(ACTIVATION_PLACEHOLDER, activationFields(meta, license));
 }
 
 /**
@@ -101,3 +102,6 @@ export function resolveSkillLicense(
 
   return meta.tier === 'free' ? DEFAULT_MIT_LICENSE : getCommercialLicenseText(meta, license);
 }
+
+/** @public Test helpers for empty / incomplete template failure paths. */
+export { assertNonEmptyTemplate, requireActivationPlaceholder };

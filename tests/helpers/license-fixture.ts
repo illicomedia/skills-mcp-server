@@ -1,10 +1,6 @@
 import crypto from 'node:crypto';
-import {
-  canonicalJson,
-  LICENSE_SCHEMA_URL,
-  LICENSE_SCHEMA_VERSION,
-  type LicenseOptions,
-} from '../../dist/license/license.js';
+import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
+import { canonicalJson, type LicenseOptions } from '../../dist/license/license.js';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 

@@ -80,10 +80,17 @@ function stampReleaseFiles(ctx, released, stamped) {
   const files = ['package.json', 'CHANGELOG.md'];
   ctx.writeFile(ctx.join(ctx.pkgDir, 'package.json'), `${JSON.stringify(released, null, 2)}\n`);
   ctx.writeFile(ctx.join(ctx.pkgDir, 'CHANGELOG.md'), stamped);
-  const keysPath = ctx.join(ctx.pkgDir, 'src', 'license', 'keys.ts');
-  if (ctx.listDir(ctx.join(ctx.pkgDir, 'src', 'license')).includes('keys.ts')) {
-    files.push('src/license/keys.ts');
-    ctx.writeFile(keysPath, stampReleaseDate(ctx.readFile(keysPath), ctx.today()));
+  const trustRel = 'src/license/keys/trust.json';
+  const trustDir = ctx.join(ctx.pkgDir, 'src', 'license', 'keys');
+  if (
+    ctx.listDir(ctx.join(ctx.pkgDir, 'src', 'license')).includes('keys') &&
+    ctx.listDir(trustDir).includes('trust.json')
+  ) {
+    files.push(trustRel);
+    ctx.writeFile(
+      ctx.join(ctx.pkgDir, 'src', 'license', 'keys', 'trust.json'),
+      stampReleaseDate(ctx.readFile(ctx.join(ctx.pkgDir, trustRel)), ctx.today()),
+    );
   }
   const listing = readListing(ctx);
   if (listing) {

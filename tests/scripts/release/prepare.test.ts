@@ -161,17 +161,20 @@ describe('scripts › release › prepare', () => {
     assert.ok(calls.includes('git add package.json CHANGELOG.md server.json'));
   });
 
-  test('prepare: updates SERVER_RELEASE_DATE in src/license/keys.ts when present', async () => {
+  test('prepare: updates releaseDate in src/license/keys/trust.json when present', async () => {
     const world = fakeWorld();
-    const keysPath = path.join(PKG_DIR, 'src', 'license', 'keys.ts');
-    world.dirs.set(path.join(PKG_DIR, 'src', 'license'), ['keys.ts']);
-    world.files.set(keysPath, "export const SERVER_RELEASE_DATE = '2026-10-23T00:00:00Z';");
+    const trustPath = path.join(PKG_DIR, 'src', 'license', 'keys', 'trust.json');
+    world.dirs.set(path.join(PKG_DIR, 'src', 'license'), ['keys']);
+    world.dirs.set(path.join(PKG_DIR, 'src', 'license', 'keys'), ['trust.json']);
+    world.files.set(trustPath, '{\n  "releaseDate": "2026-10-23T00:00:00Z",\n  "keys": {}\n}\n');
     await prepare(world.ctx, PKG, { bump: 'minor', yes: true });
     assert.strictEqual(
-      world.files.get(keysPath),
-      "export const SERVER_RELEASE_DATE = '2026-11-03T00:00:00Z';",
+      world.files.get(trustPath),
+      '{\n  "releaseDate": "2026-11-03T00:00:00Z",\n  "keys": {}\n}\n',
     );
-    assert.ok(world.calls.includes('git add package.json CHANGELOG.md src/license/keys.ts'));
+    assert.ok(
+      world.calls.includes('git add package.json CHANGELOG.md src/license/keys/trust.json'),
+    );
   });
 
   test('prepare: a broken listing stops the release and restores it', async () => {

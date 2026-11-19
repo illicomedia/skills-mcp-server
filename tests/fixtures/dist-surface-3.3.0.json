@@ -46,14 +46,9 @@
     "TRUSTED_LICENSE_KEYS"
   ],
   "license/license.js": [
-    "LICENSE_SCHEMA_URL",
-    "LICENSE_SCHEMA_VERSION",
-    "PRICING_URL",
     "PROJECT_LICENSE_FILE",
     "USER_LICENSE_PATH",
     "canonicalJson",
-    "generateCanaryWatermark",
-    "provenanceId",
     "validateLicense"
   ],
   "license/lock.js": [
@@ -106,17 +101,28 @@
     "LineFramer"
   ],
   "server/protocol.js": [
+    "INTERNAL_ERROR",
+    "INVALID_PARAMS",
+    "INVALID_REQUEST",
     "LATEST_PROTOCOL_VERSION",
+    "METHOD_NOT_FOUND",
+    "PARSE_ERROR",
     "SUPPORTED_PROTOCOL_VERSIONS",
+    "isJsonRpcRequest",
     "negotiateProtocolVersion"
   ],
   "server/server.js": [
     "FredoQaMcpServer",
     "MAX_REQUEST_BYTES"
   ],
-  "server/tools.js": [
+  "server/tools/index.js": [
+    "HANDLERS",
+    "HANDLER_LIST",
     "MCP_TOOLS",
     "findToolDefinition",
+    "findToolHandler"
+  ],
+  "server/tools/validate.js": [
     "validateToolParams"
   ],
   "skills/catalog-data.js": [

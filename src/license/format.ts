@@ -3,6 +3,8 @@
  * before its signature is verified (license.ts).
  */
 
+import type { LicenseDocument } from './format.types.js';
+
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
@@ -25,6 +27,11 @@ const ALLOWED_FIELDS = new Set<string>([
   'schema_version',
   '$schema',
 ]);
+
+/** License file format version understood by this build (see LICENSE_SCHEMA_URL). */
+const LICENSE_SCHEMA_VERSION = 1;
+
+const LICENSE_SCHEMA_URL = 'https://www.illicomedia.com/schemas/qa-license-v1.schema.json';
 
 /** The license text as a JSON object, or why it is not one. */
 function parseJsonObject(text: string): Record<string, unknown> | string {
@@ -80,37 +87,45 @@ function valueProblem(record: Record<string, unknown>): string | null {
   if (badTime) {
     return `license field '${badTime}' must be an ISO-8601 UTC timestamp`;
   }
-  const binding = record.binding as Record<string, unknown> | undefined;
-  return !binding || typeof binding !== 'object' || binding.kind !== 'none'
-    ? "license binding kind must be 'none' in this build"
-    : null;
+  const { binding } = record;
+  if (!binding || typeof binding !== 'object' || Array.isArray(binding)) {
+    return "license binding kind must be 'none' in this build";
+  }
+  return (binding as { kind?: unknown }).kind === 'none'
+    ? null
+    : "license binding kind must be 'none' in this build";
 }
 
-/** License file format version understood by this build (see LICENSE_SCHEMA_URL). */
-export const LICENSE_SCHEMA_VERSION = 1;
-
-export const LICENSE_SCHEMA_URL = 'https://www.illicomedia.com/schemas/qa-license-v1.schema.json';
-
-export interface LicenseDocument {
-  $schema?: string;
-  schema_version: number;
-  license_id: string;
-  licensee: string;
-  contact: string;
-  tier: 'pro' | 'enterprise';
-  seats: number;
-  issued_at: string;
-  updates_until: string;
-  binding: { kind: string };
-  key_id: string;
-  signature: string;
+/** Build a typed document after format and value checks have passed. */
+function toDocument(record: Record<string, unknown>): LicenseDocument {
+  const binding = record.binding as { kind: string };
+  const doc: LicenseDocument = {
+    schema_version: record.schema_version as number,
+    license_id: record.license_id as string,
+    licensee: record.licensee as string,
+    contact: record.contact as string,
+    tier: record.tier as 'pro' | 'enterprise',
+    seats: record.seats as number,
+    issued_at: record.issued_at as string,
+    updates_until: record.updates_until as string,
+    binding: { kind: binding.kind },
+    key_id: record.key_id as string,
+    signature: record.signature as string,
+  };
+  if (typeof record.$schema === 'string') {
+    doc.$schema = record.$schema;
+  }
+  return doc;
 }
 
 /** The license document, or the first problem found, checked in a fixed order. */
-export function parseLicense(text: string): LicenseDocument | string {
+function parseLicense(text: string): LicenseDocument | string {
   const record = parseJsonObject(text);
   if (typeof record === 'string') {
     return record;
   }
-  return formatProblem(record) ?? valueProblem(record) ?? (record as unknown as LicenseDocument);
+  const problem = formatProblem(record) ?? valueProblem(record);
+  return problem ?? toDocument(record);
 }
+
+export { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION, parseLicense };

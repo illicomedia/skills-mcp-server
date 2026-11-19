@@ -4,6 +4,27 @@ import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';
 
 describe('server › server-protocol-errors', () => {
+  test('MCP Protocol Negative: missing method returns code -32600', () => {
+    const server = new FredoQaMcpServer();
+    const res = JSON.parse(String(server.handleLine('{"jsonrpc":"2.0","id":100,"params":{}}'))) as {
+      id: number;
+      error: { code: number; message: string };
+    };
+    assert.strictEqual(res.id, 100);
+    assert.strictEqual(res.error.code, -32_600);
+    assert.match(res.error.message, /Invalid Request/iu);
+  });
+
+  test('MCP Protocol Negative: wrong jsonrpc version returns code -32600', () => {
+    const server = new FredoQaMcpServer();
+    const res = JSON.parse(
+      String(server.handleLine('{"jsonrpc":"1.0","id":100,"method":"ping"}')),
+    ) as { id: number; error: { code: number; message: string } };
+    assert.strictEqual(res.id, 100);
+    assert.strictEqual(res.error.code, -32_600);
+    assert.match(res.error.message, /Invalid Request/iu);
+  });
+
   test('MCP Protocol Negative: Unknown JSON-RPC method returns code -32601', () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
