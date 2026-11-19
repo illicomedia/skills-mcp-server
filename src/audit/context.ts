@@ -50,15 +50,6 @@ function readDirAt(dir: string): string[] {
   }
 }
 
-/** Whether a folder holds a file with this suffix (false when it is missing or unreadable). */
-function hasFilesEndingWith(dir: string, suffix: string): boolean {
-  try {
-    return exists(dir) && listDir(dir).some((name) => name.endsWith(suffix));
-  } catch {
-    return false;
-  }
-}
-
 /** The nearest `rel` from `root` upward; the search stops at the repository root (`.git`). */
 function findUp(root: string, rel: string): string | null {
   let dir: string | null = root;
@@ -123,9 +114,10 @@ function projectFiles(root: string): ProjectFiles {
 }
 
 /** Stack detection across the 8 Fredo QA language skills, from each stack's marker files. */
-function detectLanguages(files: ProjectFiles, root: string): LanguageFlags {
+function detectLanguages(files: ProjectFiles): LanguageFlags {
+  // Source files in one of these folders (an unreadable folder holds none).
   const hasSources = ({ dirs, extension }: { dirs: readonly string[]; extension: string }) =>
-    dirs.some((dir) => hasFilesEndingWith(path.join(root, dir), extension));
+    dirs.some((dir) => files.readDir(dir).some((name) => name.endsWith(extension)));
   const isRust = RUST_MARKERS.manifest.isFoundIn(files);
   const isGo = GO_MARKERS.manifest.isFoundIn(files);
   const isNode = NODE_MARKERS.manifest.isFoundIn(files);
@@ -143,7 +135,7 @@ function detectLanguages(files: ProjectFiles, root: string): LanguageFlags {
 function detectTraits(files: ProjectFiles, languages: LanguageFlags): StackTraits {
   const { fileExists, hasDir, readFile } = files;
   const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
-  const makefile = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
+  const makefile = readFile('Makefile') ?? '';
   const hasLocalQaRunner =
     PROJECT_MARKERS.localQaRunners.isFoundIn(files) || MAKEFILE_QA_TARGET.test(makefile);
   // Aligns with qa-core / qa-well-known: security.txt applies to HTTP origins, not CLI/libs/MCP.
@@ -175,7 +167,7 @@ function gitForge({ findUp: nearest }: ProjectFiles): GitForge {
 export function createAuditContext(projectPath: string): AuditContext {
   const resolvedPath = path.resolve(projectPath);
   const files = projectFiles(resolvedPath);
-  const languages = detectLanguages(files, resolvedPath);
+  const languages = detectLanguages(files);
   return {
     projectPath,
     resolvedPath,
