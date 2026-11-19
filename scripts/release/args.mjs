@@ -122,9 +122,8 @@ function releaseBump(values, name) {
   if (name !== 'prepare' && name !== 'ship') {
     return {};
   }
-  return values.preid === undefined
-    ? { bump: values.bump ?? null }
-    : { bump: values.bump ?? null, preid: values.preid };
+  const bump = values.bump ?? null;
+  return values.preid === undefined ? { bump } : { bump, preid: values.preid };
 }
 
 /** A deprecation's message (required), or nothing for another action. */

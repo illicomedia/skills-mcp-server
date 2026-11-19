@@ -160,6 +160,10 @@ describe('scripts › release › args', () => {
       () => parseReleaseArgs(['--promote', '1.5.0', '--bump', 'patch']),
       /--bump only applies/u,
     );
+    assert.throws(() => parseReleaseArgs(['-z']), /Unknown option: -z/u);
+    assert.throws(() => parseReleaseArgs(['--dry-run=true']), /takes no value/u);
+    assert.throws(() => parseReleaseArgs(['--bump']), /--bump expects/u);
+    assert.throws(() => parseReleaseArgs(['status']), /Unknown option: status/u);
   });
 
   test('Release args: --preid only with a patch, minor or major bump, in lowercase letters', () => {
