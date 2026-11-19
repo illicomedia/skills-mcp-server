@@ -1,0 +1,5 @@
+# Data files the server reads at run time and pins by SHA3-512 (audit markers, skill routing,
+# license keys and templates): LF on every platform, or a Windows checkout breaks every digest.
+src/**/*.json text eol=lf
+src/**/*.md text eol=lf
+src/**/*.pem text eol=lf
