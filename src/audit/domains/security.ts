@@ -1,14 +1,14 @@
 import { PROJECT_LICENSE_FILE } from '../../license/license.js';
 import { gitignoreRules, isIgnored } from '../gitignore.js';
-import { KEY_FILES, MARKERS } from '../project-markers.js';
+import { KEY_FILES, PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
 /** How many unignored key files a finding names, at most. */
 const KEY_FILES_SHOWN = 3;
 
 function checkVulnerabilityPolicy(ctx: AuditContext): AuditCheckResult {
-  const hasSecTxt = MARKERS.securityTxt.isFoundIn(ctx);
-  const hasSecurityMd = MARKERS.securityMd.isFoundIn(ctx);
+  const hasSecTxt = PROJECT_MARKERS.securityTxt.isFoundIn(ctx);
+  const hasSecurityMd = PROJECT_MARKERS.securityMd.isFoundIn(ctx);
 
   const secCheckName =
     ctx.stack.isWebProject || hasSecTxt ? 'security.txt present' : 'SECURITY.md present';

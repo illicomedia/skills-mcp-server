@@ -8,7 +8,16 @@ import {
   readProjectText,
 } from '../security/path-guard.js';
 import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
-import { MARKERS, SOURCE_DIRS } from './project-markers.js';
+import { CPP_MARKERS } from './languages/cpp/markers.js';
+import { GO_MARKERS } from './languages/go/markers.js';
+import { JAVA_MARKERS } from './languages/java/markers.js';
+import { MAKEFILE_MARKERS } from './languages/makefile/markers.js';
+import { NODE_MARKERS } from './languages/node/markers.js';
+import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
+import { PYTHON_MARKERS } from './languages/python/markers.js';
+import { RUST_MARKERS } from './languages/rust/markers.js';
+import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
+import { PROJECT_MARKERS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
 import type { AuditContext, GitForge, LanguageFlags, ProjectFiles, StackTraits } from './types.js';
 
@@ -117,16 +126,16 @@ function projectFiles(root: string): ProjectFiles {
 function detectLanguages(files: ProjectFiles, root: string): LanguageFlags {
   const hasSources = ({ dirs, extension }: { dirs: readonly string[]; extension: string }) =>
     dirs.some((dir) => hasFilesEndingWith(path.join(root, dir), extension));
-  const isRust = MARKERS.rustManifest.isFoundIn(files);
-  const isGo = MARKERS.goManifest.isFoundIn(files);
-  const isNode = MARKERS.nodeManifest.isFoundIn(files);
-  const isPython = MARKERS.pythonProject.isFoundIn(files);
-  const isJava = MARKERS.javaProject.isFoundIn(files);
-  const isCpp = MARKERS.cppProject.isFoundIn(files);
-  const isPhp = MARKERS.composerManifest.isFoundIn(files) || hasSources(SOURCE_DIRS.php);
+  const isRust = RUST_MARKERS.manifest.isFoundIn(files);
+  const isGo = GO_MARKERS.manifest.isFoundIn(files);
+  const isNode = NODE_MARKERS.manifest.isFoundIn(files);
+  const isPython = PYTHON_MARKERS.project.isFoundIn(files);
+  const isJava = JAVA_MARKERS.project.isFoundIn(files);
+  const isCpp = CPP_MARKERS.project.isFoundIn(files);
+  const isPhp = PHP_MARKERS.manifest.isFoundIn(files) || hasSources(PHP_SOURCES);
   const isBash =
     !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-    (hasSources(SOURCE_DIRS.shell) || MARKERS.shellTooling.isFoundIn(files));
+    (hasSources(SHELL_SOURCES) || SHELL_MARKERS.tooling.isFoundIn(files));
   return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
 }
 
@@ -136,16 +145,16 @@ function detectTraits(files: ProjectFiles, languages: LanguageFlags): StackTrait
   const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
   const makefile = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
   const hasLocalQaRunner =
-    MARKERS.localQaRunners.isFoundIn(files) || MAKEFILE_QA_TARGET.test(makefile);
+    PROJECT_MARKERS.localQaRunners.isFoundIn(files) || MAKEFILE_QA_TARGET.test(makefile);
   // Aligns with qa-core / qa-well-known: security.txt applies to HTTP origins, not CLI/libs/MCP.
   const isWebProject = detectWebProject(fileExists, hasDir);
   return {
-    hasMakefile: MARKERS.buildRunners.isFoundIn(files),
+    hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(files),
     hasLocalQaRunner,
-    hasAgentArtifacts: MARKERS.agentArtifacts.isFoundIn(files),
+    hasAgentArtifacts: PROJECT_MARKERS.agentArtifacts.isFoundIn(files),
     isOfflineCliProject: !isWebProject && (isRust || isGo || isCpp || isBash || hasLocalQaRunner),
     isWebProject,
-    hasEnvFiles: MARKERS.envFiles.isFoundIn(files),
+    hasEnvFiles: PROJECT_MARKERS.envFiles.isFoundIn(files),
     hasManifest:
       isNode ||
       isRust ||
@@ -153,7 +162,7 @@ function detectTraits(files: ProjectFiles, languages: LanguageFlags): StackTrait
       isPython ||
       isJava ||
       isCpp ||
-      MARKERS.composerManifest.isFoundIn(files),
+      PHP_MARKERS.manifest.isFoundIn(files),
   };
 }
 

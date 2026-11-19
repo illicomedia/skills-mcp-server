@@ -19,8 +19,8 @@ export type ProjectProbes = Pick<AuditContext, 'fileExists' | 'hasDir'> &
 
 /**
  * Files and folders whose presence marks something in a project: a test suite, a lockfile, a
- * license. The audit's markers are data (project-markers.ts); each one tells whether a project
- * holds it.
+ * license. The audit's markers are data (project-markers.ts, and each stack's
+ * languages/<stack>/markers.ts); each one tells whether a project holds it.
  */
 export class ProjectMarker {
   readonly files: readonly string[];

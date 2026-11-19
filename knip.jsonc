@@ -3,7 +3,13 @@
   // Entry points besides package.json "bin": the scripts package.json runs, and every test file.
   // Tests import the built dist/, which knip cannot map back to src/: an export used only by tests
   // is marked @public in its JSDoc.
-  "entry": ["scripts/*.mjs", "tests/**/*.test.ts"],
+  "entry": [
+    "scripts/*.mjs",
+    "tests/**/*.test.ts",
+    // 3.x compatibility: the 3.2.1 paths of the language rules, which now live in a folder per
+    // language. Nothing in src/ imports them; tests/ci/dist-surface.test.ts does, from dist/.
+    "src/audit/languages/{cpp,fallback,go,java,node,php,python,rust,shell}.ts"
+  ],
   // mkfifo is a system tool a test runs to build a named pipe (no Node.js API creates one).
   "ignoreBinaries": ["mkfifo"],
   "project": ["src/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts"]

@@ -1,4 +1,4 @@
-import { MARKERS } from './project-markers.js';
+import { PROJECT_MARKERS } from './project-markers.js';
 import type { GitForge } from './types.js';
 
 /** Pure signals behind the stack detection: no disk access (probes are passed in). */
@@ -21,10 +21,11 @@ export function detectWebProject(fileExists: PathProbe, hasDir: PathProbe): bool
   // test checks it), so no parent-folder probe is needed.
   const project = { fileExists, hasDir };
   return (
-    MARKERS.webDocumentRoots.isFoundIn(project) ||
-    MARKERS.webFrameworkConfigs.isFoundIn(project) ||
-    (MARKERS.webBundlerConfigs.isFoundIn(project) && MARKERS.webStaticRoot.isFoundIn(project)) ||
-    MARKERS.webNestedPackages.isFoundIn(project)
+    PROJECT_MARKERS.webDocumentRoots.isFoundIn(project) ||
+    PROJECT_MARKERS.webFrameworkConfigs.isFoundIn(project) ||
+    (PROJECT_MARKERS.webBundlerConfigs.isFoundIn(project) &&
+      PROJECT_MARKERS.webStaticRoot.isFoundIn(project)) ||
+    PROJECT_MARKERS.webNestedPackages.isFoundIn(project)
   );
 }
 

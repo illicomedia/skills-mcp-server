@@ -1,8 +1,8 @@
-import { MARKERS } from '../project-markers.js';
+import { PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
 function checkAgentsMd(ctx: AuditContext): AuditCheckResult {
-  const hasAgentsMd = MARKERS.agentsMd.isFoundIn(ctx);
+  const hasAgentsMd = PROJECT_MARKERS.agentsMd.isFoundIn(ctx);
   if (hasAgentsMd) {
     return {
       category: 'governance',
@@ -75,7 +75,7 @@ function checkQaExceptions(ctx: AuditContext): AuditCheckResult {
 }
 
 function checkLicense(ctx: AuditContext): AuditCheckResult {
-  const hasLicense = MARKERS.licenseFiles.isFoundIn(ctx);
+  const hasLicense = PROJECT_MARKERS.licenseFiles.isFoundIn(ctx);
 
   return {
     category: 'governance',

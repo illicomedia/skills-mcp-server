@@ -1,5 +1,5 @@
 import { isDirectory, listDir } from '../../security/path-guard.js';
-import { CI_WORKFLOWS, MARKERS } from '../project-markers.js';
+import { CI_WORKFLOWS, PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
 /** A CI folder that holds at least one workflow file. */
@@ -16,7 +16,7 @@ function hasWorkflowFiles(dir: string | null): boolean {
 function hasCiWorkflow(ctx: AuditContext): boolean {
   return (
     CI_WORKFLOWS.dirs.some((dir) => hasWorkflowFiles(ctx.findUp(dir))) ||
-    MARKERS.ciConfig.isFoundIn(ctx)
+    PROJECT_MARKERS.ciConfig.isFoundIn(ctx)
   );
 }
 

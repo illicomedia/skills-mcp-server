@@ -1,0 +1,39 @@
+import type { StackAuditRule } from '../types.js';
+import { JAVA_MARKERS } from './markers.js';
+
+export const javaRule: StackAuditRule = {
+  id: 'java',
+  name: 'Java',
+  match: (ctx) => ctx.stack.isJava,
+
+  getQaScript: () => ({
+    name: 'qa:starter / java quality gates declared',
+    passed: true,
+    details:
+      'Java project detected (Maven/Gradle). Canonical QA available via build tool test and check lifecycle.',
+  }),
+
+  getTypeCheck: () => ({
+    name: 'compile-time type safety (javac / JVM)',
+    passed: true,
+    details: 'Java compiler (javac) enforces compile-time type safety and interface contracts.',
+  }),
+
+  getTestSuite: (ctx) => {
+    const hasTestSuite = JAVA_MARKERS.tests.isFoundIn(ctx);
+    return {
+      passed: hasTestSuite,
+      details:
+        'Java test framework declared via Maven/Gradle or src/test directory (tests not executed).',
+    };
+  },
+
+  getLockfile: (ctx) => {
+    const hasLockfile = JAVA_MARKERS.dependencyManifests.isFoundIn(ctx);
+    return {
+      passed: hasLockfile,
+      severity: 'warning',
+      details: 'Java dependency management manifest detected (pom.xml / gradle.lockfile).',
+    };
+  },
+};

@@ -1,36 +1,3 @@
-import { MARKERS } from '../project-markers.js';
-import type { StackAuditRule } from './types.js';
-
-export const goRule: StackAuditRule = {
-  id: 'go',
-  name: 'Go',
-  match: (ctx) => ctx.stack.isGo,
-
-  getQaScript: () => ({
-    name: 'qa:starter / go quality gates declared',
-    passed: true,
-    details: 'Go project detected (go.mod). Canonical QA available via go test and golangci-lint.',
-  }),
-
-  getTypeCheck: () => ({
-    name: 'compile-time type safety (go build)',
-    passed: true,
-    details: 'Go compiler enforces compile-time type safety.',
-  }),
-
-  getTestSuite: () => ({
-    passed: true,
-    details: 'Go test framework declared via go test / go.mod (tests not executed).',
-  }),
-
-  getLockfile: (ctx) => {
-    const hasLockfile = MARKERS.goLockfile.isFoundIn(ctx);
-    return {
-      passed: hasLockfile,
-      severity: 'warning',
-      details: hasLockfile
-        ? 'go.sum present for reproducible dependency resolution.'
-        : 'go.sum missing for Go module dependency resolution.',
-    };
-  },
-};
+// 3.x compatibility: 3.2.1 exported goRule from this path (tests/ci/dist-surface.test.ts).
+// biome-ignore lint/performance/noBarrelFile: a 3.2.1 import path kept until 4.0.0, not a barrel.
+export { goRule } from './go/rule.js';
