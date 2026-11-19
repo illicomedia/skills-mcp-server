@@ -1,13 +1,29 @@
 import type { AuditContext, AuditSeverity } from '../types.js';
 
+/** An outcome that also names its check: the name differs from one stack to another. */
+interface NamedRuleOutcome extends RuleOutcome {
+  name: string;
+}
+
+/** A lockfile outcome: the stack decides how much a missing lockfile matters. */
+interface LockfileOutcome extends RuleOutcome {
+  severity: AuditSeverity;
+}
+
+/** What one check of a language rule found: whether it passed, and why. */
+export interface RuleOutcome {
+  passed: boolean;
+  details: string;
+}
+
 /** The checks of one stack; the default rule applies when no stack rule matches. */
 export interface LanguageAuditRule {
   id: string;
   name: string;
-  getQaScript: (ctx: AuditContext) => { name: string; passed: boolean; details: string };
-  getTypeCheck: (ctx: AuditContext) => { name: string; passed: boolean; details: string };
-  getTestSuite: (ctx: AuditContext) => { passed: boolean; details: string };
-  getLockfile: (ctx: AuditContext) => { passed: boolean; severity: AuditSeverity; details: string };
+  getQaScript: (ctx: AuditContext) => NamedRuleOutcome;
+  getTypeCheck: (ctx: AuditContext) => NamedRuleOutcome;
+  getTestSuite: (ctx: AuditContext) => RuleOutcome;
+  getLockfile: (ctx: AuditContext) => LockfileOutcome;
 }
 
 /** A rule for a recognised stack: it says whether a project uses that stack. */

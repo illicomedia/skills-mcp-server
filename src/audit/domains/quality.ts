@@ -1,15 +1,9 @@
 import { resolveAllMatchingRules } from '../languages/index.js';
-import type { LanguageAuditRule } from '../languages/types.js';
+import type { LanguageAuditRule, RuleOutcome } from '../languages/types.js';
 import type { AuditCheckResult, AuditContext } from '../types.js';
 
-/** What a language rule's check returns: whether it passed, and why. */
-interface CheckOutcome {
-  passed: boolean;
-  details: string;
-}
-
 /** A check result of the quality domain: every one of them blocks. */
-function qualityCheck(name: string, { passed, details }: CheckOutcome): AuditCheckResult {
+function qualityCheck(name: string, { passed, details }: RuleOutcome): AuditCheckResult {
   return { category: 'quality', name, passed, severity: 'blocker', details };
 }
 
@@ -17,7 +11,7 @@ function qualityCheck(name: string, { passed, details }: CheckOutcome): AuditChe
  * In a polyglot project, the first other stack whose `check` passes, with its result: the
  * project's tests or QA gates may be declared by a secondary stack.
  */
-function secondaryPass<T extends CheckOutcome>(
+function secondaryPass<T extends RuleOutcome>(
   rules: readonly LanguageAuditRule[],
   check: (rule: LanguageAuditRule) => T,
 ): { rule: LanguageAuditRule; result: T } | undefined {

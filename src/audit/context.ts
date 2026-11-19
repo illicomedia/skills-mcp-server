@@ -10,22 +10,10 @@ import {
 import { DEFAULT_IGNORED_SCAN_DIRS } from './constants.js';
 import { MARKERS, SOURCE_DIRS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
-import type { AuditContext, GitForge, StackDetection } from './types.js';
+import type { AuditContext, GitForge, LanguageFlags, ProjectFiles, StackTraits } from './types.js';
 
 /** A Makefile target named qa* or test*. */
 const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
-
-/** The file accessors of an audit, bound to the audited project. */
-type ProjectFiles = Omit<
-  AuditContext,
-  'projectPath' | 'resolvedPath' | 'parentPath' | 'stack' | 'detectedForge'
->;
-
-/** The language stacks a project uses (the first eight fields of StackDetection). */
-type Languages = Pick<
-  StackDetection,
-  'isRust' | 'isGo' | 'isNode' | 'isPython' | 'isJava' | 'isCpp' | 'isPhp' | 'isBash'
->;
 
 function readEntries(directory: string): DirEntry[] {
   try {
@@ -126,7 +114,7 @@ function projectFiles(root: string): ProjectFiles {
 }
 
 /** Stack detection across the 8 Fredo QA language skills, from each stack's marker files. */
-function detectLanguages(files: ProjectFiles, root: string): Languages {
+function detectLanguages(files: ProjectFiles, root: string): LanguageFlags {
   const hasSources = ({ dirs, extension }: { dirs: readonly string[]; extension: string }) =>
     dirs.some((dir) => hasFilesEndingWith(path.join(root, dir), extension));
   const isRust = MARKERS.rustManifest.isFoundIn(files);
@@ -143,10 +131,7 @@ function detectLanguages(files: ProjectFiles, root: string): Languages {
 }
 
 /** What the project has beyond its languages: QA runners, agent files, web origin, manifests. */
-function detectTraits(
-  files: ProjectFiles,
-  languages: Languages,
-): Omit<StackDetection, keyof Languages> {
+function detectTraits(files: ProjectFiles, languages: LanguageFlags): StackTraits {
   const { fileExists, hasDir, readFile } = files;
   const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
   const makefile = fileExists('Makefile') ? (readFile('Makefile') ?? '') : '';
