@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { SKILLS_CATALOG } from '../../dist/skills/catalog-data.js';
+import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 
 /** The LICENSE text the fixtures publish with each skill. */
 export const PUBLISHED_TERMS = 'Published terms of the skill (test fixture)\n';
@@ -12,7 +12,7 @@ export const PUBLISHED_TERMS = 'Published terms of the skill (test fixture)\n';
  */
 export function writeSkillSources(
   projectDir: string,
-  skillIds: string[] = SKILLS_CATALOG.map((s) => s.id),
+  skillIds: string[] = SKILL_CATALOG.all.map((s) => s.id),
 ): void {
   for (const id of skillIds) {
     const dir = path.join(projectDir, 'skills', id);

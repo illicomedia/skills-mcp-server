@@ -36,7 +36,10 @@ function listFiles(dir) {
 function copyRuntimeAssets() {
   const patterns = [
     { dir: join(SRC, 'audit'), match: (name) => name.endsWith('.json') },
-    { dir: join(SRC, 'skills'), match: (name) => name.endsWith('.json') },
+    {
+      dir: join(SRC, 'skills'),
+      match: (name) => name.endsWith('.json') || name.endsWith('.sha3-512'),
+    },
     {
       dir: join(SRC, 'license'),
       match: (name) => name.endsWith('.json') || name.endsWith('.pem'),

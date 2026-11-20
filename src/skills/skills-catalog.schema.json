@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.illicomedia.com/schemas/skills-catalog-v1.schema.json",
+  "title": "Fredo QA skills catalog, version 1",
+  "description": "The skills an MCP server release knows, with the fingerprints of their published files. Written by the skills repository from its published manifests, imported with each MCP release, and verified when the server loads it: SHA3-512 pin (skills-catalog.json.sha3-512), then this schema. Ids are unique and versions newest first, checked by the server.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "skills"],
+  "properties": {
+    "$schema": {
+      "description": "Path or URL of this schema, for editor validation.",
+      "type": "string",
+      "maxLength": 200
+    },
+    "schemaVersion": {
+      "description": "The format version this schema describes.",
+      "const": 1
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/skill" }
+    }
+  },
+  "$defs": {
+    "skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "tier", "category", "description", "rulesSummary", "versions"],
+      "properties": {
+        "id": { "$ref": "#/$defs/skillId" },
+        "name": { "$ref": "#/$defs/text" },
+        "tier": { "enum": ["free", "pro", "enterprise"] },
+        "category": { "enum": ["core", "language", "quality", "compliance", "enterprise"] },
+        "description": { "$ref": "#/$defs/text" },
+        "rulesSummary": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "versions": {
+          "description": "The published versions the server accepts, newest first: the current one and up to two before it.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/version" }
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "skill", "license"],
+      "properties": {
+        "version": {
+          "description": "SemVer of the published skill (its manifest.json version).",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"
+        },
+        "skill": { "$ref": "#/$defs/fingerprint" },
+        "license": { "$ref": "#/$defs/fingerprint" }
+      }
+    },
+    "skillId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "fingerprint": {
+      "description": "SHA3-512 of the published file's exact bytes.",
+      "type": "string",
+      "pattern": "^sha3-512:[0-9a-f]{128}$"
+    }
+  }
+}

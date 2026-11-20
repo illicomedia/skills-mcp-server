@@ -9,6 +9,7 @@ const LF_RULES = [
   'src/**/*.json text eol=lf',
   'src/**/*.md text eol=lf',
   'src/**/*.pem text eol=lf',
+  'src/**/*.sha3-512 text eol=lf',
 ] as const;
 
 /** Every file under src/ that is not TypeScript: the data the server reads at run time. */

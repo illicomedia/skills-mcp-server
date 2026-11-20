@@ -7,22 +7,16 @@ import {
   SkillNotInstalledError,
 } from './catalog.errors.js';
 import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
-import { SKILLS_CATALOG } from './catalog-data.js';
+import { SKILL_CATALOG } from './skill-catalog.js';
 
 /** Skills available under the given license tier. */
 function getAvailableSkills(userTier: SkillTier): SkillMetadata[] {
-  if (userTier === 'enterprise') {
-    return SKILLS_CATALOG;
-  }
-  if (userTier === 'pro') {
-    return SKILLS_CATALOG.filter((s) => s.tier === 'free' || s.tier === 'pro');
-  }
-  return SKILLS_CATALOG.filter((s) => s.tier === 'free');
+  return SKILL_CATALOG.availableTo(userTier);
 }
 
 /** Catalog entry for `id`, or undefined. */
 function findSkill(id: string): SkillMetadata | undefined {
-  return SKILLS_CATALOG.find((s) => s.id === id);
+  return SKILL_CATALOG.find(id);
 }
 
 /** The folders a skill is read from, in order: a download first, then the installed copy. */

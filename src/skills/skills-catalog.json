@@ -1,0 +1,481 @@
+{
+  "$schema": "./skills-catalog.schema.json",
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "id": "qa-core",
+      "name": "Core Quality Policy",
+      "tier": "free",
+      "category": "core",
+      "description": "Universal QA policy across stacks, standard profiles, and DoD checklists.",
+      "rulesSummary": [
+        "Zero unhandled exceptions",
+        "Local/CI execution parity",
+        "Exception governance via .qa-exceptions.yaml"
+      ],
+      "versions": [
+        {
+          "version": "1.10.0",
+          "skill": "sha3-512:7f82edbc05eb8cc7b8480fb7fd35592471563ce9b95af25b325a8d54cf02aa28dc8536dc7ec63dd074fbb353f6e3df043ccdb4659af41acea8feda4e55dc5429",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "dev-flow",
+      "name": "Engineering Development Flow",
+      "tier": "free",
+      "category": "core",
+      "description": "Disciplined development flow with risk-based planning and small vertical slices.",
+      "rulesSummary": [
+        "Atomic commits with provenance",
+        "TDD/BDD inner loop",
+        "Continuous validation"
+      ],
+      "versions": [
+        {
+          "version": "1.2.0",
+          "skill": "sha3-512:6bb92993c5fdf73d1ae4237206faf7abb70e0ea6f54bcf623fff533e1935ddf22d09bb0b9e97f0403586127de7c02dfb1c9a73d7bffff58418280983d6ff1172",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-python",
+      "name": "Python Quality Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "Strict typing (mypy), deterministic formatting (ruff), and branch coverage.",
+      "rulesSummary": [
+        "100% type coverage without Any",
+        "Ruff check & format",
+        "Pytest branch coverage >= 90%"
+      ],
+      "versions": [
+        {
+          "version": "1.2.0",
+          "skill": "sha3-512:aa2b718c39e59311c979993a48b81ea042403b86f100d0b85c5b0ad55ca26b68713b70775acb85f650171f6378ce78dc599a3a2cb30efb51b67df9837564ab7d",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-javascript-typescript",
+      "name": "JavaScript & TypeScript Quality",
+      "tier": "free",
+      "category": "language",
+      "description": "Strict type checking, Biome formatting, Vitest coverage, and Core Web Vitals.",
+      "rulesSummary": [
+        "tsc --noEmit clean",
+        "Biome check with zero debt",
+        "Coverage threshold enforcement"
+      ],
+      "versions": [
+        {
+          "version": "1.2.0",
+          "skill": "sha3-512:0e4da7c0b982ef8dc73cfd1b233d37b87763fd677577f071512ce9ae2c5fa566a022b9de1997f978c741e373b6dcf30f865d4d2bfe4cd54a0ee0d3c8191674ba",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-php",
+      "name": "PHP Quality Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "PHPStan max level, Pint/PHP-CS-Fixer formatting, and boundary architecture.",
+      "rulesSummary": [
+        "PHPStan level max",
+        "Hardened public forms (HMAC captcha, honeypot, rate limit)",
+        "Architecture boundaries"
+      ],
+      "versions": [
+        {
+          "version": "1.3.0",
+          "skill": "sha3-512:78765da4fc29729b9346a4f1ca8aa18c6517d09dcb3948ee0d46499eaecac60af76f793c1f6a9314a78147e3d626f551082ad7444d25f9c73beb007b16b6fa9b",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-bash",
+      "name": "Bash & Shell Scripting",
+      "tier": "free",
+      "category": "language",
+      "description": "Safe POSIX defaults (set -euo pipefail), ShellCheck clean, and Bats testing.",
+      "rulesSummary": [
+        "set -euo pipefail",
+        "ShellCheck clean",
+        "shfmt formatted"
+      ],
+      "versions": [
+        {
+          "version": "1.1.1",
+          "skill": "sha3-512:c73bfe5eb360f7016657062e7aa18cfe3a52ca62317f103e57dcaa536fb45292d5e3c9f2933dfe68033a9daa3244f80347a9e3377e3bfa569c11c612ef52660a",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-mcp",
+      "name": "Model Context Protocol Quality",
+      "tier": "free",
+      "category": "language",
+      "description": "Strict JSON Schema validation, JSON-RPC 2.0 contract tests, stdio isolation.",
+      "rulesSummary": [
+        "JSON-RPC 2.0 contract tests",
+        "Stdio pollution prevention",
+        "Graceful error handling"
+      ],
+      "versions": [
+        {
+          "version": "1.0.1",
+          "skill": "sha3-512:853ca2d6b7af03f2b7dc037cc32d72c20a8def50a0e0acd3827b4ff0306c843c282fb5c6dfeaf8259d4d66ab6d5f41db3d9564a57424038dedefd4ac544d807a",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-c-cpp",
+      "name": "C & C++ Systems Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "clangd LSP diagnostics, clang-tidy, cppcheck, sanitizers (ASan/UBSan/TSan), and memory safety.",
+      "rulesSummary": [
+        "clangd semantic validation",
+        "ASan/UBSan clean execution",
+        "Strict compiler warnings (-Werror)"
+      ],
+      "versions": [
+        {
+          "version": "1.2.0",
+          "skill": "sha3-512:bb5c0aa9a28d596a22aa7f8d3c6b888afeb1ed4e34384191122ae2619ab42431827b4a4dc46d6886b37cd233f6b6dbe8d0701f4426a91e03a2d8a57e94e65d3e",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-rust",
+      "name": "Rust Systems Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "Clippy -D warnings & panic-restriction lints, forbid(unsafe_code), pure architectural boundaries, adversarial input bounds, cargo-deny, cargo-audit, and Miri.",
+      "rulesSummary": [
+        "cargo clippy --all-targets -- -D warnings (plus unwrap_used / expect_used / missing_errors_doc bans)",
+        "#![forbid(unsafe_code)], pure domain/parser boundaries, and adversarial input caps",
+        "cargo fmt --check, cargo deny check, cargo audit, and Miri"
+      ],
+      "versions": [
+        {
+          "version": "1.3.0",
+          "skill": "sha3-512:1daf9ba5ed364f9b7253757d474c3cc4fdf730a077060e88261009b195955d7da55dacd151e24ee95897f6271088cba00184e5742aeec85b510d4e0d28a312c9",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-go",
+      "name": "Go Systems Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "golangci-lint, go test -race, govulncheck, gosec, and strict error handling.",
+      "rulesSummary": [
+        "golangci-lint run",
+        "go test -race ./...",
+        "govulncheck ./... and gosec"
+      ],
+      "versions": [
+        {
+          "version": "1.1.0",
+          "skill": "sha3-512:ed416823643e295ed002c17e94a4ad54c74f994f3cffbee4839cfaf19623f4ff319716e6456423d975f62ecb5f230d776f8910f96b2422a5547677e63e1f8a37",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-java",
+      "name": "Java Enterprise Engineering",
+      "tier": "free",
+      "category": "language",
+      "description": "Checkstyle, SpotBugs, PMD, Error Prone, JaCoCo branch coverage >= 80%, and ArchUnit boundaries.",
+      "rulesSummary": [
+        "javac -Werror clean compile",
+        "SpotBugs & PMD zero violations",
+        "JaCoCo line & branch coverage >= 80%"
+      ],
+      "versions": [
+        {
+          "version": "1.1.0",
+          "skill": "sha3-512:3a6d4fac71fd692087dfbca7c12f955ecd0ff7044c97029fa59ff0bca8a672d1ca6870383353388e333f93f919d408905ac0ff6189e745497e4f93f3376722cf",
+          "license": "sha3-512:7ddc2e4aa2c0c9eee598f87af7532e926cf33c7ac43ce2332708fe668cafbd4fe127ab6ce77fa55b5b921e02d7e79bda3f64a9c5f26433b6815d379b1dcbe08d"
+        }
+      ]
+    },
+    {
+      "id": "qa-accessibility",
+      "name": "Accessibility & WCAG 2.2",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "Automated Axe-core testing, WCAG 2.2 AA/AAA baselines, and inclusive UX.",
+      "rulesSummary": [
+        "Zero Axe-core violations",
+        "Keyboard navigability",
+        "Semantic landmarks"
+      ],
+      "versions": [
+        {
+          "version": "1.0.1",
+          "skill": "sha3-512:a20982ec1e6af52c7b541dd453338736b602b3cb1c6b617e4877631651b3e98a1b080aa17fa7f6c3d4ca8b54b1d56c508a27456b1e591b08e7b474b56a5535df",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-security",
+      "name": "Application Security & OWASP",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "OWASP Top 10 prevention, dependency audits, CSP headers, and secret scanning.",
+      "rulesSummary": [
+        "Dependency audit clean",
+        "CSP on every deploy variant; hosts = active integrations",
+        "Server-verified anti-bot for public forms"
+      ],
+      "versions": [
+        {
+          "version": "1.2.1",
+          "skill": "sha3-512:52bdba7729e6525022b42761c8729e1ae3825916aa93b9780c12995bc037baaade4780f42c417063d52ea0c89d029a13ecf223a3a90739c8425516e56ff71d23",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-performance",
+      "name": "Performance & Core Web Vitals",
+      "tier": "pro",
+      "category": "quality",
+      "description": "Lighthouse budgets, LCP < 2.5s, INP < 200ms, CLS < 0.1, bundle optimization.",
+      "rulesSummary": [
+        "Lighthouse score >= 90",
+        "Strict performance budgets",
+        "Asset compression"
+      ],
+      "versions": [
+        {
+          "version": "1.0.1",
+          "skill": "sha3-512:a7808f296e14c60a472b950299fdb2b06b1331191843e69cfdab450ca408a3d0fb5ab1b26c81d60825a630146c5742aa7a9a661cc655179be8349dcf80a0899e",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-gdpr-rgpd",
+      "name": "GDPR / RGPD Privacy Engineering",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "Privacy by design, CNIL public-web gates, consent parity, data subject rights (DSR), RoPA, and DPIA.",
+      "rulesSummary": [
+        "Equal refuse/accept consent; no unconsented trackers",
+        "Art.13 forms + server-verified captcha + retain-until",
+        "RoPA/CSP/legal copy lockstep with processing flags"
+      ],
+      "versions": [
+        {
+          "version": "2.1.1",
+          "skill": "sha3-512:3d2f0add6547f0edf136222b89d7562e961011717a94c0ab87c15ff931970af7a2675ba57b4f3d67731ce66c4430fc993351c77a97760f612e5990322d85afc2",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-seo-website",
+      "name": "Technical SEO & Search Visibility",
+      "tier": "pro",
+      "category": "quality",
+      "description": "Pre-rendered metadata, JSON-LD structured data, canonical tags, GEO/AEO optimization.",
+      "rulesSummary": [
+        "Unique title and description per route",
+        "Valid Schema.org JSON-LD",
+        "Canonical tag parity"
+      ],
+      "versions": [
+        {
+          "version": "2.0.1",
+          "skill": "sha3-512:5e8b78f907ba538269ce5d99e277a66e58faf8ae87d18ef686c7411e6405f3dedb19006c9ad2dea0213b62a6f57d8f7412198e50b9672ac59a7427eaf921de78",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-well-known",
+      "name": "Well-Known URI Standards",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "RFC 9116 security.txt validation, robots.txt, sitemap.xml, and IANA registry conformance.",
+      "rulesSummary": [
+        "Valid security.txt syntax",
+        "Canonical link directive",
+        "Future expiry date"
+      ],
+      "versions": [
+        {
+          "version": "4.1.0",
+          "skill": "sha3-512:d5c5556f80b69a34e1f06629b66b34e0d458c2cad44a34f0a2830b7b1205fbacff979ee798cbb362a31531ade6517baf8d79bd1e228b1bfb8130cb17771b6c17",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-emails-dns",
+      "name": "Email & DNS Security",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "SPF, DKIM, DMARC p=reject, BIMI assertions, and DNS drift detection.",
+      "rulesSummary": [
+        "DMARC p=quarantine or reject",
+        "X-Retain-Until on personal-data operator mail",
+        "BIMI indicator validation"
+      ],
+      "versions": [
+        {
+          "version": "2.1.1",
+          "skill": "sha3-512:a875cf19eee007f5a327367d159c5f4f3f521921843d3b4dcbaff6aa8c717ad84dc5d02a035d3c80d05992241d8f9a2060422b1e2b676a88a3302a84f95c1b73",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-cnil",
+      "name": "CNIL RGPD Article 30 Processing Register",
+      "tier": "pro",
+      "category": "compliance",
+      "description": "Automated CNIL Article 30 Records of Processing Activities (RoPA) extraction, JSON pivot, and ODS export.",
+      "rulesSummary": [
+        "Automated personal data mapping",
+        "Article 30.1 Controller and 30.2 Processor register separation",
+        "OpenDocument Spreadsheet (.ods) export following the CNIL template"
+      ],
+      "versions": [
+        {
+          "version": "1.0.1",
+          "skill": "sha3-512:167cdb0bc3d9ce39c57437514d212da8a9507c248ff3f75324e4e37160cca9494763a29e4b461ee2836329ab98f14db6427aef57af43334333f3c940da502602",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-devops",
+      "name": "DevOps & CI/CD Security",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "GitHub Actions hardening, Dockerfile linting, container security, and IaC scanning.",
+      "rulesSummary": [
+        "Pinned Action SHAs",
+        "Trivy container scan clean",
+        "Least-privilege tokens"
+      ],
+      "versions": [
+        {
+          "version": "1.0.1",
+          "skill": "sha3-512:c9e0651376db0b0c7733af59d95472d7d584f09afcf77d2281bb12412f496f87885e83bf3bfc0dfead6def4b13099cfb1efd282f32d7d09000c97d6830e086c8",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-ai-infrastructure-compliance",
+      "name": "AI Infrastructure & NIS2 Governance",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "ISO 42001, NIS2 Directive mapping, EU AI Act risk classification, SOC2 Type II.",
+      "rulesSummary": [
+        "AI risk tiering documented",
+        "NIS2 incident notification readiness",
+        "Auditable evidence export"
+      ],
+      "versions": [
+        {
+          "version": "2.0.1",
+          "skill": "sha3-512:f49eba3be0faff313ffb18291983a61aebc8bf9efd09bd5c64850c30693180a3185474f72230631f8a5a7ebcf14989bca393d8d8c7f4984db7e66b8c0a66bddd",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-cra-software-supply-chain",
+      "name": "CRA & Supply Chain Security",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "EU CRA requirements, CycloneDX/SPDX SBOMs, SLSA Level 3 provenance, and Sigstore signing.",
+      "rulesSummary": [
+        "CycloneDX v1.6 SBOM generated",
+        "SLSA Level 3 provenance verified",
+        "VEX statements published"
+      ],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "skill": "sha3-512:4ddf8775a961cd883591909cb725cb9dc7d77cb43f184d499cda4b67a08259daad50743cdf5955e62d60faedbb1b1f7f6b639c9f9e40867b64f57927f37ac72c",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-pci-dss",
+      "name": "PCI-DSS v4.0 Payment Security",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "Cardholder Data Environment isolation, client-side tokenization, PAN masking, and audit trails.",
+      "rulesSummary": [
+        "Zero SAD/CVV retention",
+        "Client-side payment tokenization",
+        "Strict PAN masking"
+      ],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "skill": "sha3-512:78e5cf55768427b52cfadf1bf8a4efed9dff3ae40a906bc8e1dba4f8511fcbcfb5f62350a1f2fe3bd6cebd721c7b7e79cb9469e93a25ee6bf3dd16dc6495a7c2",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-health-data-compliance",
+      "name": "Health Data (HDS & HIPAA)",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "French HDS v2.0, HIPAA Security Rule, HL7 FHIR validation, and PHI pseudonymization.",
+      "rulesSummary": [
+        "Envelope encryption with HSM",
+        "HL7 FHIR SMART-on-FHIR scopes",
+        "Immutable access audit logging"
+      ],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "skill": "sha3-512:dc6a75d9cb23961b1c6f2e82485b89f22682544d440f192e9a6a5ed111e53789373c4077bdc9a7a58d288824e389b0dc2f0d72e93b320863d179fc71f95a8e56",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    },
+    {
+      "id": "qa-enterprise-iam-sso",
+      "name": "Enterprise IAM & SSO Federation",
+      "tier": "enterprise",
+      "category": "compliance",
+      "description": "SAML 2.0 XML signatures, OIDC with PKCE, SCIM 2.0 provisioning, and multi-tenant isolation.",
+      "rulesSummary": [
+        "SAML XML signature & replay check",
+        "SCIM instant deprovisioning",
+        "Multi-tenant isolation verified"
+      ],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "skill": "sha3-512:a119e602eb949f98b0d4cd25a82d5d82b1e1e3117872211caac4c21dd3acf81cef77b50621b62e64b8de90fa6d4952ef9c244bc62e06847b1c77028bfa826554",
+          "license": "sha3-512:5bc0b5482346174252f16620021922deb7ac8c82f05252529e4e9cd1119aa2b42385f6930289397d1edadd0152f22dfb763f723f04cea29a5def8c50290e70fa"
+        }
+      ]
+    }
+  ]
+}
