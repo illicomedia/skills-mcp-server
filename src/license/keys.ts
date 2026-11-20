@@ -13,7 +13,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readBundledText } from './bundle-file.js';
+import { readBundledText } from '../assets/bundle-file.js';
 
 const KEYS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'keys');
 

@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { bundledPath, readBundledText } from '../../dist/license/bundle-file.js';
+import { bundledPath, readBundledText } from '../../dist/assets/bundle-file.js';
 
-describe('license › bundle-file', () => {
+describe('assets › bundle-file', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-bundle-'));
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
