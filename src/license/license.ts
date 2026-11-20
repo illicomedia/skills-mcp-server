@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -6,7 +5,7 @@ import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import { parseLicense } from './format.js';
 import type { LicenseDocument } from './format.types.js';
-import { SERVER_RELEASE_DATE, TRUSTED_LICENSE_KEYS } from './keys.js';
+import { TRUST_ANCHORS, type TrustAnchors } from './keys.js';
 import type { LicenseOptions, LicenseValidationResult } from './license.types.js';
 
 /** 64 KiB: a license file is a few hundred bytes. */
@@ -60,18 +59,16 @@ function freeTier(
 }
 
 /**
- * Verifies Ed25519-signed licenses for one set of trust anchors and search roots.
- * Stateless helpers (canonicalJson, parseLicense) stay as functions; options live here.
+ * Verifies Ed25519-signed licenses against one set of trust anchors (keys and release date) and
+ * search roots. Stateless helpers (canonicalJson, parseLicense) stay as functions.
  */
 class LicenseValidator {
-  readonly #trustedKeys: Readonly<Record<string, string>>;
-  readonly #releaseDate: string;
+  readonly #trust: TrustAnchors;
   readonly #homeDir: string;
   readonly #projectRoot: string;
 
   constructor(options: LicenseOptions = {}) {
-    this.#trustedKeys = options.trustedKeys ?? TRUSTED_LICENSE_KEYS;
-    this.#releaseDate = options.releaseDate ?? SERVER_RELEASE_DATE;
+    this.#trust = options.trust ?? TRUST_ANCHORS;
     this.#homeDir = options.homeDir ?? os.homedir();
     this.#projectRoot = options.projectRoot ?? process.cwd();
   }
@@ -115,9 +112,10 @@ class LicenseValidator {
       licenseId: doc.license_id,
       updatesUntil: doc.updates_until,
     };
-    if (Date.parse(this.#releaseDate) > Date.parse(doc.updates_until)) {
+    const { releaseDate } = this.#trust;
+    if (Date.parse(releaseDate) > Date.parse(doc.updates_until)) {
       return freeTier(
-        `License ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${this.#releaseDate}. Free tier active. Earlier builds stay unlocked. To renew updates, visit ${PRICING_URL}`,
+        `License ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${releaseDate}. Free tier active. Earlier builds stay unlocked. To renew updates, visit ${PRICING_URL}`,
         { ...identity, isExpired: true },
       );
     }
@@ -165,30 +163,20 @@ class LicenseValidator {
     return candidates.find((file) => exists(file));
   }
 
+  /** Why `doc`'s signature is not valid under the trust anchors, or null when it is. */
   #verifySignature(doc: LicenseDocument): string | null {
-    const pem = Object.hasOwn(this.#trustedKeys, doc.key_id)
-      ? this.#trustedKeys[doc.key_id]
-      : undefined;
-    if (!pem) {
+    const key = this.#trust.key(doc.key_id);
+    if (key === undefined) {
       return 'license key id is not trusted by this build';
     }
     if (!BASE64.test(doc.signature)) {
       return 'license signature is not valid base64';
     }
     const { signature, ...body } = doc;
-    try {
-      const publicKey = crypto.createPublicKey(pem);
-      if (publicKey.asymmetricKeyType !== 'ed25519') {
-        return 'trusted license key is not an Ed25519 key';
-      }
-      const payload = Buffer.from(canonicalJson(body), 'utf8');
-      if (crypto.verify(null, payload, publicKey, Buffer.from(signature, 'base64'))) {
-        return null;
-      }
-    } catch {
-      return 'license signature could not be verified';
-    }
-    return 'license signature does not match its content';
+    const payload = Buffer.from(canonicalJson(body), 'utf8');
+    return key.verifies(payload, Buffer.from(signature, 'base64'))
+      ? null
+      : 'license signature does not match its content';
   }
 }
 

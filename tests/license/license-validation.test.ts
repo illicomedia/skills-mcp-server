@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,29 +36,6 @@ describe('license › license-validation', () => {
       } finally {
         fs.rmSync(nonObjDir, { recursive: true, force: true });
       }
-
-      // Non-Ed25519 key (e.g. RSA) triggers non-Ed25519 branch
-      const rsaKeys = crypto.generateKeyPairSync('rsa', {
-        modulusLength: 2048,
-        publicKeyEncoding: { type: 'spki', format: 'pem' },
-        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-      });
-      const rsaDoc = signedLicense({ key_id: 'rsa-key' });
-      const rsaRes = validateLicense(rsaDoc, {
-        ...TEST_LICENSE_OPTIONS,
-        trustedKeys: { 'rsa-key': rsaKeys.publicKey },
-      });
-      assert.strictEqual(rsaRes.valid, false);
-      assert.match(rsaRes.message, /not an Ed25519 key/u);
-
-      // Signature verification failure exception (e.g. malformed PEM in trustedKeys throws in createPublicKey)
-      const badKeyDoc = signedLicense({ key_id: 'bad-pem-key' });
-      const badKeyRes = validateLicense(badKeyDoc, {
-        ...TEST_LICENSE_OPTIONS,
-        trustedKeys: { 'bad-pem-key': 'not a valid pem string' },
-      });
-      assert.strictEqual(badKeyRes.valid, false);
-      assert.match(badKeyRes.message, /could not be verified/u);
 
       // Unsupported field
       assert.match(
@@ -175,8 +151,13 @@ describe('license › license-validation', () => {
     }
   });
 
-  test('validateLicense: uses the release date of this build by default', () => {
-    const { releaseDate: _ignored, ...options } = TEST_LICENSE_OPTIONS;
-    assert.equal(typeof validateLicense(signedLicense(), options).tier, 'string');
+  test('validateLicense: without trust anchors given, the shipped ones decide', () => {
+    const { trust: _given, ...options } = TEST_LICENSE_OPTIONS;
+    const res = validateLicense(signedLicense(), options);
+    assert.match(
+      res.message,
+      /key id is not trusted by this build/u,
+      'the test key is not shipped',
+    );
   });
 });

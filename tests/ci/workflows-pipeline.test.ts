@@ -104,7 +104,7 @@ describe('ci › workflows-pipeline', () => {
     }
   });
 
-  test('D21 / License Retention: SERVER_RELEASE_DATE matches current version date in CHANGELOG.md', async () => {
+  test('D21 / License Retention: the build release date matches the version date in CHANGELOG.md', async () => {
     const { version } = JSON.parse(read('package.json')) as { version: string };
     const changelog = read('CHANGELOG.md');
     const match = new RegExp(
@@ -116,11 +116,12 @@ describe('ci › workflows-pipeline', () => {
       `CHANGELOG.md must contain a section for version ${version} with its release date`,
     );
     const [, changelogDate] = match;
-    const { SERVER_RELEASE_DATE } = await import('../../dist/license/keys.js');
+    const { TRUST_ANCHORS } = await import('../../dist/license/keys.js');
+    const { releaseDate } = TRUST_ANCHORS;
     assert.strictEqual(
-      SERVER_RELEASE_DATE,
+      releaseDate,
       `${changelogDate}T00:00:00Z`,
-      `SERVER_RELEASE_DATE (${SERVER_RELEASE_DATE}) must equal CHANGELOG release date (${changelogDate}T00:00:00Z)`,
+      `trust.json releaseDate (${releaseDate}) must equal CHANGELOG release date (${changelogDate}T00:00:00Z)`,
     );
   });
 });

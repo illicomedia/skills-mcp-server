@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
-import { TRUSTED_LICENSE_KEYS } from '../../dist/license/keys.js';
 import { canonicalJson, validateLicense } from '../../dist/license/license.js';
 import {
   licenseBody,
@@ -90,10 +89,11 @@ describe('license › license', () => {
   });
 
   test('License: retention does not depend on the current date', () => {
-    const res = validateLicense(signedLicense({ updates_until: '2026-10-07T00:00:00Z' }), {
-      ...TEST_LICENSE_OPTIONS,
-      releaseDate: '2026-10-07T00:00:00Z',
-    });
+    // The test anchors' release date is 2026-10-07: the last day covered unlocks this build.
+    const res = validateLicense(
+      signedLicense({ updates_until: '2026-10-07T00:00:00Z' }),
+      TEST_LICENSE_OPTIONS,
+    );
     assert.equal(res.valid, true);
   });
 
@@ -158,18 +158,22 @@ describe('license › license', () => {
   });
 
   test('License: release builds ship only public keys as PEM files, never in source', () => {
-    assert.ok(Object.keys(TRUSTED_LICENSE_KEYS).length > 0);
-    for (const pem of Object.values(TRUSTED_LICENSE_KEYS)) {
-      assert.equal(crypto.createPublicKey(pem).asymmetricKeyType, 'ed25519');
-      assert.doesNotMatch(pem, /PRIVATE/u);
+    const keysDir = new URL('../../dist/license/keys/', import.meta.url);
+    const pems = fs.readdirSync(keysDir).filter((file) => file.endsWith('.pem'));
+    assert.ok(pems.length > 0);
+    const loaders = ['keys.js', 'trusted-key.js', 'license.js'].map((file) =>
+      fs.readFileSync(new URL(`../../dist/license/${file}`, import.meta.url), 'utf8'),
+    );
+    for (const file of pems) {
+      const pem = fs.readFileSync(new URL(file, keysDir), 'utf8');
+      assert.equal(crypto.createPublicKey(pem).asymmetricKeyType, 'ed25519', file);
+      assert.doesNotMatch(pem, /PRIVATE/u, file);
       // Key material must not be compiled into JS — only loaded from keys/*.pem.
       const body = pem.replace(/-----[^-]+-----|\s/gu, '');
       assert.ok(body.length > 0);
-      const loader = fs.readFileSync(
-        new URL('../../dist/license/keys.js', import.meta.url),
-        'utf8',
-      );
-      assert.equal(loader.includes(body), false);
+      for (const loader of loaders) {
+        assert.equal(loader.includes(body), false, file);
+      }
     }
     const license = fs.readFileSync(
       new URL('../../dist/license/license.js', import.meta.url),

@@ -3,6 +3,8 @@
  * (returned by validateLicense in license.ts).
  */
 
+import type { TrustAnchors } from './keys.js';
+
 /** How the tier was established: a verified signature, or free-tier fallback. */
 export type LicenseKeyType = 'none' | 'signed';
 
@@ -27,10 +29,10 @@ export interface LicenseValidationResult {
   message: string;
 }
 
-/** Overrides for tests and embedded builds (trusted keys, release date, search roots). */
+/** Overrides for tests and embedded builds: the trust anchors, and where licenses are looked for. */
 export interface LicenseOptions {
-  trustedKeys?: Readonly<Record<string, string>>;
-  releaseDate?: string;
+  /** The keys and release date licenses are checked against (TrustAnchors.load); the shipped ones by default. */
+  trust?: TrustAnchors;
   homeDir?: string;
   projectRoot?: string;
 }
