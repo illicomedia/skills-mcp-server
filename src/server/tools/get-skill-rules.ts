@@ -1,7 +1,8 @@
 import { ProvenanceWatermark } from '../../license/watermark.js';
 import { PRICING_URL } from '../../links.js';
 import { validateSafeProjectPath } from '../../security/path-guard.js';
-import { findSkill, getAvailableSkills, loadSkillContent } from '../../skills/catalog.js';
+import { loadSkillFiles } from '../../skills/catalog.js';
+import { updateNotice } from '../../skills/integrity.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -26,27 +27,29 @@ const definition = {
   },
 };
 
-function run({ args, license }: Parameters<ToolHandler['run']>[0]): string {
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
   const skillId = args.skill_id as string;
-  if (!findSkill(skillId)) {
+  if (!catalog.has(skillId)) {
     throw new Error(
       `Unknown skill '${skillId}'. Use 'list_skills' to view all available skills in the catalog.`,
     );
   }
-  const skills = getAvailableSkills(license.tier);
-  const skill = skills.find((s) => s.id === skillId);
+  const skill = catalog.availableTo(license.tier).find((s) => s.id === skillId);
 
   if (!skill) {
     return `# Access Restricted: ${skillId}\nThis skill is a commercial package requiring an active Pro or Enterprise license.\nCurrent tier: **${license.tier.toUpperCase()}**\n\n${license.message}\n\nTo unlock this skill, provide a signed license file with 'set_license_key' or visit:\n${PRICING_URL}`;
   }
 
-  const content = loadSkillContent(
+  const files = loadSkillFiles(
     skillId,
     args.project_path
       ? validateSafeProjectPath(args.project_path as string, 'get_skill_rules')
       : undefined,
+    catalog,
   );
-  return ProvenanceWatermark.forLicense(license, skillId).applyTo(content);
+  const rules = ProvenanceWatermark.forLicense(license, skillId).applyTo(files.skill);
+  const notice = updateNotice(skillId, files);
+  return notice === null ? rules : `${rules}\n\n${notice}`;
 }
 
 const getSkillRules: ToolHandler = { definition, run };

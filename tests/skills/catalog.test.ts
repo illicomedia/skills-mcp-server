@@ -4,21 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { validateLicense } from '../../dist/license/license.js';
-import { findSkill, getAvailableSkills, loadSkillContent } from '../../dist/skills/catalog.js';
+import { loadSkillFiles } from '../../dist/skills/catalog.js';
 import { installSkill } from '../../dist/skills/installer.js';
+import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { catalogTrusting } from '../helpers/skill-fixture.ts';
 
 describe('skills › catalog', () => {
   const { project } = suiteProjects('fqa-catalog-');
 
-  test('Catalog: findSkill and loadSkillContent error branches', () => {
-    assert.strictEqual(findSkill('non-existent-skill'), undefined);
+  test('Catalog: an unknown skill, and a skill with no SKILL.md on disk', () => {
+    assert.strictEqual(SKILL_CATALOG.find('non-existent-skill'), undefined);
 
-    assert.throws(
-      () => loadSkillContent('non-existent-skill'),
-      /Unknown skill: non-existent-skill/u,
-    );
+    assert.throws(() => loadSkillFiles('non-existent-skill'), /Unknown skill: non-existent-skill/u);
 
     const license = validateLicense(undefined, TEST_LICENSE_OPTIONS);
 
@@ -26,7 +25,7 @@ describe('skills › catalog', () => {
     const tmpEmptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-empty-'));
     try {
       assert.throws(
-        () => loadSkillContent('qa-core', tmpEmptyDir),
+        () => loadSkillFiles('qa-core', tmpEmptyDir),
         (err: unknown) =>
           err instanceof Error &&
           err.name === 'SkillNotInstalledError' &&
@@ -44,24 +43,24 @@ describe('skills › catalog', () => {
       fs.rmSync(tmpEmptyDir, { recursive: true, force: true });
     }
 
-    // Test getAvailableSkills tiers
-    const freeSkills = getAvailableSkills('free');
+    // Skills by tier
+    const freeSkills = SKILL_CATALOG.availableTo('free');
     assert.strictEqual(freeSkills.length, 11);
-    const proSkills = getAvailableSkills('pro');
+    const proSkills = SKILL_CATALOG.availableTo('pro');
     assert.strictEqual(proSkills.length, 19);
-    const entSkills = getAvailableSkills('enterprise');
+    const entSkills = SKILL_CATALOG.availableTo('enterprise');
     assert.strictEqual(entSkills.length, 25);
   });
 
-  test('Catalog: loadSkillContent reads real file from disk', () => {
+  test('Catalog: loadSkillFiles reads a real copy from disk', () => {
     const fixtureDir = path.resolve(import.meta.dirname, '..', 'fixtures');
-    const content = loadSkillContent('qa-core', fixtureDir);
+    const content = loadSkillFiles('qa-core', fixtureDir, catalogTrusting(fixtureDir)).skill;
     assert.ok(content.length > 0);
     assert.match(content, /Core engineering policy/iu);
   });
 
-  test('loadSkillContent: an unreadable candidate falls through to "not installed"', () => {
+  test('loadSkillFiles: an unreadable candidate falls through to "not installed"', () => {
     const dir = project('skills/free/qa-core/SKILL.md/');
-    assert.throws(() => loadSkillContent('qa-core', dir), /not installed|SKILL\.md/iu);
+    assert.throws(() => loadSkillFiles('qa-core', dir), /not installed|SKILL\.md/iu);
   });
 });

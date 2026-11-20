@@ -3,6 +3,7 @@
  */
 
 import type { LicenseValidationResult } from '../../license/license.types.js';
+import type { SkillCatalog } from '../../skills/skill-catalog.js';
 import type { ToolArguments } from '../executor.types.js';
 import type { McpTool } from '../tools.types.js';
 
@@ -12,6 +13,8 @@ interface ToolRunContext {
   license: LicenseValidationResult;
   providedKey: string;
   sessionUpdated: boolean;
+  /** The skill catalog of the session. */
+  catalog: SkillCatalog;
 }
 
 /** One tool: schema for tools/list, behavior for tools/call. */

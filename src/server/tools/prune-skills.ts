@@ -29,10 +29,11 @@ const definition = {
   },
 };
 
-function run({ args }: Parameters<ToolHandler['run']>[0]): string {
+function run({ args, catalog }: Parameters<ToolHandler['run']>[0]): string {
   return pruneProjectSkills(projectPathOf(args), {
     confirm: confirmOf(args),
     keepSkills: args.keep_skills as string[] | undefined,
+    catalog,
   }).summaryMessage;
 }
 

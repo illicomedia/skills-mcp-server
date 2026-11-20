@@ -6,18 +6,9 @@ import {
   SkillLicenseMissingError,
   SkillNotInstalledError,
 } from './catalog.errors.js';
-import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
-import { SKILL_CATALOG } from './skill-catalog.js';
-
-/** Skills available under the given license tier. */
-function getAvailableSkills(userTier: SkillTier): SkillMetadata[] {
-  return SKILL_CATALOG.availableTo(userTier);
-}
-
-/** Catalog entry for `id`, or undefined. */
-function findSkill(id: string): SkillMetadata | undefined {
-  return SKILL_CATALOG.find(id);
-}
+import type { SkillCopy, SkillFiles } from './catalog.types.js';
+import { verifiedCopy } from './integrity.js';
+import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 
 /** The folders a skill is read from, in order: a download first, then the installed copy. */
 function skillFolders(skillId: string, base: string): string[] {
@@ -46,7 +37,7 @@ function readIfPresent(file: string): string | undefined {
 type FolderCopy =
   | { readonly state: 'absent' }
   | { readonly state: 'empty'; readonly skillFile: string }
-  | { readonly state: 'found'; readonly files: SkillFiles };
+  | { readonly state: 'found'; readonly copy: SkillCopy };
 
 /**
  * The skill copy in `folder`. A SKILL.md without a non-blank LICENSE beside it throws
@@ -66,18 +57,24 @@ function copyIn(skillId: string, folder: string): FolderCopy {
   if (license === undefined || license.trim() === '') {
     throw new SkillLicenseMissingError(skillId, folder);
   }
-  return { state: 'found', files: { folder, skill, license } };
+  return { state: 'found', copy: { folder, skill, license } };
 }
 
 /**
  * A skill's published files, from the first folder holding a non-blank SKILL.md. Its LICENSE must
  * sit in that same folder, so a SKILL.md without it is blocked even when a complete copy exists
  * further down. Nothing is ever synthesized: an agent would follow invented rules, and a LICENSE
- * from elsewhere would misstate the skill's terms (B8, B9). An empty SKILL.md gives
- * SkillFileEmptyError, none at all SkillNotInstalledError.
+ * from elsewhere would misstate the skill's terms (B8, B9). The copy must then match a version the
+ * catalog pins (integrity.ts), or it is blocked too. An empty SKILL.md gives SkillFileEmptyError,
+ * none at all SkillNotInstalledError.
  */
-function loadSkillFiles(skillId: string, searchDir?: string): SkillFiles {
-  if (!findSkill(skillId)) {
+function loadSkillFiles(
+  skillId: string,
+  searchDir?: string,
+  catalog: SkillCatalog = SKILL_CATALOG,
+): SkillFiles {
+  const meta = catalog.find(skillId);
+  if (meta === undefined) {
     throw new Error(`Unknown skill: ${skillId}`);
   }
   const folders = skillFolders(skillId, searchDir ?? process.cwd());
@@ -85,7 +82,7 @@ function loadSkillFiles(skillId: string, searchDir?: string): SkillFiles {
   for (const folder of folders) {
     const copy = copyIn(skillId, folder);
     if (copy.state === 'found') {
-      return copy.files;
+      return verifiedCopy(meta, copy.copy);
     }
     if (copy.state === 'empty') {
       firstEmpty ??= copy.skillFile;
@@ -100,9 +97,4 @@ function loadSkillFiles(skillId: string, searchDir?: string): SkillFiles {
   );
 }
 
-/** A skill's rules (SKILL.md), from a complete published copy (see loadSkillFiles). */
-function loadSkillContent(skillId: string, searchDir?: string): string {
-  return loadSkillFiles(skillId, searchDir).skill;
-}
-
-export { findSkill, getAvailableSkills, loadSkillContent, loadSkillFiles };
+export { loadSkillFiles };

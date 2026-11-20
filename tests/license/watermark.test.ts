@@ -7,7 +7,7 @@ import { ProvenanceWatermark } from '../../dist/license/watermark.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, withTempDir } from '../helpers/mcp-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 // GDPR action G2: what is copied into skill files, committed by projects and sent to AI
 // providers carries the opaque license id, never the licensee's name or email.
@@ -46,7 +46,7 @@ function installed(signed: string): { skill: string; rules: string } {
   let out = { skill: '', rules: '' };
   withTempDir('fqa-ids-', (project) => {
     writeSkillSources(project, ['qa-security']);
-    const server = new FredoQaMcpServer(signed, TEST_LICENSE_OPTIONS);
+    const server = new FredoQaMcpServer(signed, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     const args = { skill_id: 'qa-security', project_path: project };
     callToolText(server, 'install_skill', { ...args, confirm: true });
     const file = path.join(project, '.agents', 'skills', 'qa-security', 'SKILL.md');

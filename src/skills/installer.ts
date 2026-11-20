@@ -6,9 +6,11 @@ import { installedLicense } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
 import { PRICING_URL } from '../links.js';
 import { isSymbolicLink, ProjectRoot } from '../security/path-guard.js';
-import { findSkill, loadSkillFiles } from './catalog.js';
+import { loadSkillFiles } from './catalog.js';
 import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
 import type { InstallSkillOptions, InstallSkillResult } from './installer.types.js';
+import { updateNotice } from './integrity.js';
+import { SKILL_CATALOG } from './skill-catalog.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
 interface PaidTier {
@@ -153,7 +155,8 @@ function installSkill(
   } catch (err) {
     return failure(skillId, err);
   }
-  const meta = findSkill(skillId);
+  const catalog = options?.catalog ?? SKILL_CATALOG;
+  const meta = catalog.find(skillId);
   if (!meta) {
     return {
       success: false,
@@ -174,11 +177,12 @@ function installSkill(
     skillFilePath: path.join(targetDir, 'SKILL.md'),
     licenseFilePath: path.join(targetDir, 'LICENSE'),
   };
+  let files: SkillFiles;
   try {
     root.checkWriteTarget(targetDir);
-    // Both published files are resolved before any preview or write, so a missing skill or a
-    // skill without its LICENSE never leaves an empty directory or a synthesized file behind.
-    const files = loadSkillFiles(skillId, projectPath);
+    // Both published files are resolved and verified before any preview or write, so a missing,
+    // incomplete or altered skill never leaves an empty directory or a synthesized file behind.
+    files = loadSkillFiles(skillId, projectPath, catalog);
     if (!options?.confirm) {
       return previewResult(plan);
     }
@@ -186,6 +190,7 @@ function installSkill(
   } catch (err) {
     return failure(skillId, err);
   }
+  const notice = updateNotice(skillId, files);
   return {
     success: true,
     skillId,
@@ -193,7 +198,9 @@ function installSkill(
     tier: meta.tier,
     installedFiles: [plan.skillFilePath, plan.licenseFilePath],
     targetDirectory: targetDir,
-    message: `Skill '${skillId}' (${meta.name}) successfully installed under ${meta.tier.toUpperCase()} tier with valid LICENSE.`,
+    message:
+      `Skill '${skillId}' (${meta.name}) version ${files.version} successfully installed under ${meta.tier.toUpperCase()} tier with valid LICENSE.` +
+      (notice === null ? '' : `\n${notice}`),
     promptRecommendation: `Apply the quality gates in .agents/skills/${skillId}/SKILL.md to this codebase and verify compliance.`,
   };
 }

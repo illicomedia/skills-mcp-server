@@ -34,9 +34,10 @@ const definition = {
   },
 };
 
-function run({ args, license }: Parameters<ToolHandler['run']>[0]): string {
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
   return syncSkills(projectPathOf(args), args.skills as string[] | undefined, license, {
     confirm: confirmOf(args),
+    catalog,
   }).summaryMessage;
 }
 

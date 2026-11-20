@@ -90,6 +90,11 @@ class SkillCatalog {
     return this.#byId.get(id);
   }
 
+  /** Whether the catalog lists the skill `id`. */
+  has(id: string): boolean {
+    return this.#byId.has(id);
+  }
+
   /** The skills a license of `tier` unlocks, in the catalog's order. */
   availableTo(tier: SkillTier): SkillMetadata[] {
     return this.all.filter((skill) => UNLOCKS[tier].includes(skill.tier));

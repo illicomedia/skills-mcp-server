@@ -9,10 +9,11 @@ import {
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { testSession } from '../helpers/mcp-fixture.ts';
+import { FIXTURE_CATALOG } from '../helpers/skill-fixture.ts';
 import { sortedText } from '../helpers/sort.ts';
 
 describe('server › protocol-version', () => {
-  const server = () => new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
+  const server = () => new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
 
   function initialize(params?: Record<string, unknown>) {
     return server().handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params })

@@ -5,11 +5,12 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { SkillFileEmptyError, SkillNotInstalledError } from '../../dist/skills/catalog.errors.js';
-import { loadSkillContent } from '../../dist/skills/catalog.js';
+import { loadSkillFiles } from '../../dist/skills/catalog.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
-import { PUBLISHED_TERMS } from '../helpers/skill-fixture.ts';
+import { callTool } from '../helpers/mcp-fixture.ts';
+import { catalogTrusting, PUBLISHED_TERMS } from '../helpers/skill-fixture.ts';
 
 describe('skills › catalog-empty-file', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-empty-skill-'));
@@ -34,6 +35,10 @@ describe('skills › catalog-empty-file', () => {
   const installedCore = (dir: string): string =>
     fs.readFileSync(path.join(dir, '.agents/skills/qa-core/SKILL.md'), 'utf8');
 
+  /** qa-core's rules in `dir`, with a catalog that pins the copies the test wrote there. */
+  const rulesOf = (dir: string): string =>
+    loadSkillFiles('qa-core', dir, catalogTrusting(dir)).skill;
+
   const EMPTY_VARIANTS: Record<string, string> = {
     'zero bytes': '',
     spaces: '    ',
@@ -47,10 +52,10 @@ describe('skills › catalog-empty-file', () => {
   };
 
   for (const [label, content] of Object.entries(EMPTY_VARIANTS)) {
-    test(`loadSkillContent: a SKILL.md of ${label} is refused`, () => {
+    test(`loadSkillFiles: a SKILL.md of ${label} is refused`, () => {
       const dir = project({ '.agents/skills/qa-core/SKILL.md': content });
       assert.throws(
-        () => loadSkillContent('qa-core', dir),
+        () => rulesOf(dir),
         (error: unknown) =>
           error instanceof SkillFileEmptyError &&
           error.message.includes('.agents/skills/qa-core/SKILL.md') &&
@@ -60,34 +65,34 @@ describe('skills › catalog-empty-file', () => {
     });
   }
 
-  test('loadSkillContent: a one-character SKILL.md, even "0", is real content', () => {
+  test('loadSkillFiles: a one-character SKILL.md, even "0", is real content', () => {
     for (const content of ['x', '0', '#', 'false']) {
       const dir = project({ 'skills/qa-core/SKILL.md': content });
-      assert.equal(loadSkillContent('qa-core', dir), content);
+      assert.equal(rulesOf(dir), content);
     }
   });
 
-  test('loadSkillContent: content is returned untouched, blank edges included', () => {
+  test('loadSkillFiles: content is returned untouched, blank edges included', () => {
     const dir = project({ 'skills/qa-core/SKILL.md': '\n# Title\n\nbody\n\n' });
-    assert.equal(loadSkillContent('qa-core', dir), '\n# Title\n\nbody\n\n');
+    assert.equal(rulesOf(dir), '\n# Title\n\nbody\n\n');
   });
 
-  test('loadSkillContent: an empty file earlier in the search order does not hide a real one', () => {
+  test('loadSkillFiles: an empty file earlier in the search order does not hide a real one', () => {
     const dir = project({
       'skills/free/qa-core/SKILL.md': '',
       'skills/qa-core/SKILL.md': '   ',
       '.agents/skills/qa-core/SKILL.md': '# real\n',
     });
-    assert.equal(loadSkillContent('qa-core', dir), '# real\n');
+    assert.equal(rulesOf(dir), '# real\n');
   });
 
-  test('loadSkillContent: when every candidate is empty the error names the first empty one', () => {
+  test('loadSkillFiles: when every candidate is empty the error names the first empty one', () => {
     const dir = project({
       'skills/free/qa-core/SKILL.md': '',
       '.agents/skills/qa-core/SKILL.md': '',
     });
     try {
-      loadSkillContent('qa-core', dir);
+      rulesOf(dir);
       assert.fail('expected an error');
     } catch (error) {
       assert.ok(error instanceof SkillFileEmptyError);
@@ -97,34 +102,37 @@ describe('skills › catalog-empty-file', () => {
     }
   });
 
-  test('loadSkillContent: no file at all is still "not installed", not "empty"', () => {
-    assert.throws(() => loadSkillContent('qa-core', project({})), SkillNotInstalledError);
+  test('loadSkillFiles: no file at all is still "not installed", not "empty"', () => {
+    assert.throws(() => rulesOf(project({})), SkillNotInstalledError);
   });
 
-  test('loadSkillContent: a SKILL.md that is a directory is not installed, not empty', () => {
+  test('loadSkillFiles: a SKILL.md that is a directory is not installed, not empty', () => {
     const dir = project({ 'skills/qa-core/SKILL.md/keep': 'x' });
-    assert.throws(() => loadSkillContent('qa-core', dir), SkillNotInstalledError);
+    assert.throws(() => rulesOf(dir), SkillNotInstalledError);
   });
 
-  test('loadSkillContent: a symlink to an empty file is empty, to a real file is real', () => {
+  test('loadSkillFiles: a symlink to an empty file is empty, to a real file is real', () => {
     const dir = project({ 'real.md': '# linked\n', 'blank.md': '' });
     fs.mkdirSync(path.join(dir, 'skills', 'qa-core'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'skills', 'qa-core', 'LICENSE'), PUBLISHED_TERMS);
     fs.symlinkSync(path.join(dir, 'blank.md'), path.join(dir, 'skills', 'qa-core', 'SKILL.md'));
-    assert.throws(() => loadSkillContent('qa-core', dir), SkillFileEmptyError);
+    assert.throws(() => rulesOf(dir), SkillFileEmptyError);
     fs.rmSync(path.join(dir, 'skills', 'qa-core', 'SKILL.md'));
     fs.symlinkSync(path.join(dir, 'real.md'), path.join(dir, 'skills', 'qa-core', 'SKILL.md'));
-    assert.equal(loadSkillContent('qa-core', dir), '# linked\n');
+    assert.equal(rulesOf(dir), '# linked\n');
   });
 
-  test('loadSkillContent: an unknown skill is still unknown', () => {
-    assert.throws(() => loadSkillContent('nope', project({})), /Unknown skill/u);
+  test('loadSkillFiles: an unknown skill is still unknown', () => {
+    assert.throws(() => loadSkillFiles('nope', project({})), /Unknown skill/u);
   });
 
   test('installSkill: an empty source fails for preview and for confirm, and writes nothing', () => {
     for (const confirm of [false, true]) {
       const dir = project({ 'skills/qa-core/SKILL.md': ' \n' });
-      const res = installSkill('qa-core', dir, undefined, { confirm });
+      const res = installSkill('qa-core', dir, undefined, {
+        confirm,
+        catalog: catalogTrusting(dir),
+      });
       assert.equal(res.success, false, `confirm=${confirm}`);
       assert.equal(res.requiresAuth, undefined);
       assert.deepEqual(res.installedFiles, []);
@@ -135,7 +143,10 @@ describe('skills › catalog-empty-file', () => {
 
   test('installSkill: a real source still installs', () => {
     const dir = project({ 'skills/qa-core/SKILL.md': '# ok\n' });
-    const res = installSkill('qa-core', dir, undefined, { confirm: true });
+    const res = installSkill('qa-core', dir, undefined, {
+      confirm: true,
+      catalog: catalogTrusting(dir),
+    });
     assert.equal(res.success, true);
     assert.equal(
       fs.readFileSync(path.join(dir, '.agents/skills/qa-core/SKILL.md'), 'utf8'),
@@ -148,14 +159,20 @@ describe('skills › catalog-empty-file', () => {
       'skills/qa-core/SKILL.md': '',
       '.agents/skills/qa-core/SKILL.md': '# installed\n',
     });
-    const res = installSkill('qa-core', dir, undefined, { confirm: true });
+    const res = installSkill('qa-core', dir, undefined, {
+      confirm: true,
+      catalog: catalogTrusting(dir),
+    });
     assert.equal(res.success, true);
     assert.equal(installedCore(dir), '# installed\n');
   });
 
   test('installSkill: an installed copy that went empty is refused and left as it is', () => {
     const dir = project({ '.agents/skills/qa-core/SKILL.md': '' });
-    const res = installSkill('qa-core', dir, undefined, { confirm: true });
+    const res = installSkill('qa-core', dir, undefined, {
+      confirm: true,
+      catalog: catalogTrusting(dir),
+    });
     assert.equal(res.success, false);
     assert.equal(installedCore(dir), '');
   });
@@ -167,7 +184,10 @@ describe('skills › catalog-empty-file', () => {
       'skills/dev-flow/SKILL.md': '# flow\n',
       'skills/qa-javascript-typescript/SKILL.md': '# js\n',
     });
-    const res = syncWorkspaceSkills(dir, undefined, undefined, { confirm: true });
+    const res = syncWorkspaceSkills(dir, undefined, undefined, {
+      confirm: true,
+      catalog: catalogTrusting(dir),
+    });
     assert.ok(res.failed.some((r) => r.skillId === 'qa-core' && /empty/u.test(r.message)));
     assert.ok(res.installed.some((r) => r.skillId === 'dev-flow'));
     assert.equal(
@@ -178,15 +198,10 @@ describe('skills › catalog-empty-file', () => {
 
   test('get_skill_rules: an empty SKILL.md is an error, never a watermark over nothing', () => {
     const dir = project({ 'skills/qa-core/SKILL.md': '\n' });
-    const res = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS).handleRequest({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: 'get_skill_rules', arguments: { skill_id: 'qa-core', project_path: dir } },
-    });
-    const result = res.result as { isError?: boolean; content: { text: string }[] };
-    assert.equal(result.isError, true);
-    assert.match(result.content[0].text, /empty/u);
-    assert.doesNotMatch(result.content[0].text, /Provenance/u);
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
+    const answer = callTool(server, 'get_skill_rules', { skill_id: 'qa-core', project_path: dir });
+    assert.equal(answer.isError, true);
+    assert.match(answer.text, /empty/u);
+    assert.doesNotMatch(answer.text, /Provenance/u);
   });
 });

@@ -7,11 +7,15 @@ import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import type { JsonRpcRequest } from '../../dist/types.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › tool-get-skill-rules', () => {
   test('MCP Server: get_skill_rules returns watermark and content', () => {
-    const server = new FredoQaMcpServer(signedLicense({ licensee: 'team' }), TEST_LICENSE_OPTIONS);
+    const server = new FredoQaMcpServer(
+      signedLicense({ licensee: 'team' }),
+      TEST_LICENSE_OPTIONS,
+      FIXTURE_CATALOG,
+    );
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
       id: 5,
@@ -38,7 +42,11 @@ describe('server › tool-get-skill-rules', () => {
   });
 
   test('MCP Server: get_skill_rules fails explicitly when the skill is not installed', () => {
-    const server = new FredoQaMcpServer(signedLicense({ licensee: 'team' }), TEST_LICENSE_OPTIONS);
+    const server = new FredoQaMcpServer(
+      signedLicense({ licensee: 'team' }),
+      TEST_LICENSE_OPTIONS,
+      FIXTURE_CATALOG,
+    );
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-rules-missing-'));
     const previousCwd = process.cwd();
     try {

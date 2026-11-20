@@ -7,8 +7,7 @@ import process from 'node:process';
 import { createInterface } from 'node:readline';
 import test, { describe } from 'node:test';
 import { SERVER_VERSION } from '../../dist/version.js';
-import { distFile } from '../helpers/paths.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { copiedServer, pinsOf, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('e2e › sample-project', () => {
   interface JsonRpcMessage {
@@ -91,11 +90,14 @@ describe('e2e › sample-project', () => {
   }
 
   test('E2E Real Website: Full MCP Agent Lifecycle against website/ application', async () => {
-    const cliPath = distFile('index.js');
-    const websiteDir = path.resolve(import.meta.dirname, '..', 'fixtures/sample-website');
+    const fixturesDir = path.resolve(import.meta.dirname, '..', 'fixtures');
+    const websiteDir = path.join(fixturesDir, 'sample-website');
+    // A release whose catalog pins the fixture skills: the shipped catalog pins the published ones,
+    // which a test does not hold.
+    const { root: packageRoot, cli: cliPath } = copiedServer(pinsOf(fixturesDir));
 
-    // Run from the repository root, where real skill sources live under skills/ (the package ships none)
-    const client = new McpTestClient(cliPath, path.resolve(import.meta.dirname, '..', 'fixtures'));
+    // Run from the fixtures folder, where skill sources live under skills/ (the package ships none)
+    const client = new McpTestClient(cliPath, fixturesDir);
 
     try {
       // 1. Handshake (initialize)
@@ -233,6 +235,7 @@ describe('e2e › sample-project', () => {
       assert.strictEqual(licReport.status, 'FREE_TIER');
     } finally {
       const exitCode = await client.close();
+      fs.rmSync(packageRoot, { recursive: true, force: true });
       assert.strictEqual(exitCode, 0);
     }
   });

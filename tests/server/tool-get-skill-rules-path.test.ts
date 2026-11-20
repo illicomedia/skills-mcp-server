@@ -6,9 +6,10 @@ import process from 'node:process';
 import { after, describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { MCP_TOOLS } from '../../dist/server/tools/index.js';
+import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { catalogTrusting, FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › tool-get-skill-rules-path', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-rules-path-'));
@@ -20,7 +21,8 @@ describe('server › tool-get-skill-rules-path', () => {
     return dir;
   }
 
-  const server = () => new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
+  const server = (catalog: SkillCatalog = FIXTURE_CATALOG) =>
+    new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, catalog);
 
   test('get_skill_rules: declares an optional project_path', () => {
     const tool = MCP_TOOLS.find((t) => t.name === 'get_skill_rules');
@@ -82,12 +84,15 @@ describe('server › tool-get-skill-rules-path', () => {
     assert.match(text, /# qa-security \(test fixture\)/u);
   });
 
-  function call(args: Record<string, unknown>): {
+  function call(
+    args: Record<string, unknown>,
+    catalog: SkillCatalog = FIXTURE_CATALOG,
+  ): {
     error?: { code: number; message: string };
     text: string;
     isError: boolean;
   } {
-    const res = server().handleRequest({
+    const res = server(catalog).handleRequest({
       jsonrpc: '2.0',
       id: 3,
       method: 'tools/call',
@@ -170,7 +175,7 @@ describe('server › tool-get-skill-rules-path', () => {
       fs.writeFileSync(path.join(dir, layout, 'SKILL.md'), `# from ${layout}\n`);
       fs.writeFileSync(path.join(dir, layout, 'LICENSE'), 'Published terms\n');
       assert.match(
-        call({ skill_id: 'qa-core', project_path: dir }).text,
+        call({ skill_id: 'qa-core', project_path: dir }, catalogTrusting(dir)).text,
         new RegExp(`from ${layout}`, 'u'),
       );
     }

@@ -33,4 +33,14 @@ function installedLicense(
     : `${published}${LICENSE_ACTIVATION_SEPARATOR}${activationLines(meta, license)}`;
 }
 
-export { installedLicense };
+/**
+ * The published LICENSE inside an installed one: what precedes the activation lines, or the whole
+ * text when it has none (a free skill, a download). The inverse of `installedLicense`; the
+ * fingerprint of an installed copy is checked on it.
+ */
+function publishedLicenseOf(installed: string): string {
+  const activation = installed.lastIndexOf(LICENSE_ACTIVATION_SEPARATOR);
+  return activation === -1 ? installed : installed.slice(0, activation);
+}
+
+export { installedLicense, publishedLicenseOf };

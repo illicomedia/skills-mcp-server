@@ -5,6 +5,7 @@ import { PRICING_URL } from '../links.js';
 import { ProjectRoot } from '../security/path-guard.js';
 import type { SkillTier } from './catalog.types.js';
 import { type InstallSkillResult, installSkill } from './installer.js';
+import type { SkillCatalog } from './skill-catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
 import type { SyncWorkspaceOptions, SyncWorkspaceResult } from './sync.types.js';
 
@@ -19,11 +20,11 @@ function installAll(
   ids: string[],
   root: string,
   license: LicenseValidationResult,
-  confirm: boolean,
+  options: { confirm: boolean; catalog?: SkillCatalog },
 ): SyncOutcome {
   const outcome: SyncOutcome = { installed: [], skippedUnauthorized: [], failed: [] };
   for (const id of ids) {
-    const result = installSkill(id, root, license, { confirm });
+    const result = installSkill(id, root, license, options);
     if (result.success) {
       outcome.installed.push(result);
     } else if (result.requiresAuth) {
@@ -105,7 +106,10 @@ function syncWorkspaceSkills(
     requestedSkills && requestedSkills.length > 0
       ? requestedSkills
       : detectProjectSkills(root.path);
-  const outcome = installAll(skillsToInstall, root.path, license, confirmed);
+  const outcome = installAll(skillsToInstall, root.path, license, {
+    confirm: confirmed,
+    catalog: options?.catalog,
+  });
   return {
     projectPath: root.path,
     activeTier: license.tier,

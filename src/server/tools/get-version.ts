@@ -1,6 +1,5 @@
 import process from 'node:process';
 import { HELP_URL } from '../../links.js';
-import { SKILL_CATALOG } from '../../skills/skill-catalog.js';
 import { SERVER_VERSION } from '../../version.js';
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '../protocol.js';
 import type { ToolHandler } from './types.js';
@@ -16,7 +15,7 @@ const definition = {
   },
 };
 
-function run({ license }: Parameters<ToolHandler['run']>[0]): string {
+function run({ license, catalog }: Parameters<ToolHandler['run']>[0]): string {
   return JSON.stringify(
     {
       version: SERVER_VERSION,
@@ -24,7 +23,7 @@ function run({ license }: Parameters<ToolHandler['run']>[0]): string {
       protocolVersion: LATEST_PROTOCOL_VERSION,
       supportedProtocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
       nodeVersion: process.version,
-      skillsCount: SKILL_CATALOG.all.length,
+      skillsCount: catalog.all.length,
       licenseTier: license.tier.toUpperCase(),
       helpUrl: HELP_URL,
     },

@@ -34,6 +34,17 @@ The server checks, in order:
 
 Any failure stops the server: the catalog is used whole or not at all.
 
+## What the fingerprints protect
+
+Every time a skill is read (`get_skill_rules`, `install_skill` including its preview,
+`sync_workspace_skills`), its SKILL.md and LICENSE must together match one of the versions the
+catalog pins (D33, D37). An installed paid copy is compared without what `install_skill` added:
+its provenance mark on top and its activation lines below.
+- **Current version:** the copy is served as it is.
+- **Older pinned version:** the copy is served, with a one-line notice naming the current version.
+- **No match** (an edited, damaged or too old file): the copy is refused, with download
+  instructions.
+
 ## Importing an export (each release)
 
 ```bash

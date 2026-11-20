@@ -9,7 +9,12 @@ import { errorMessage, installSkill } from '../../dist/skills/installer.js';
 import { makeProject, suiteProjects } from '../helpers/audit-fixture.ts';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, withTempDir } from '../helpers/mcp-fixture.ts';
-import { PUBLISHED_TERMS, writeSkillSources } from '../helpers/skill-fixture.ts';
+import {
+  catalogTrusting,
+  FIXTURE_CATALOG,
+  PUBLISHED_TERMS,
+  writeSkillSources,
+} from '../helpers/skill-fixture.ts';
 
 describe('skills › installer', () => {
   const { root, project } = suiteProjects('fqa-installer-');
@@ -20,7 +25,7 @@ describe('skills › installer', () => {
   });
 
   test('MCP Server: install_skill allows free skills without license key', () => {
-    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // no license key
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // no license key
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-free-'));
     writeSkillSources(tmpDir, ['qa-go']);
     try {
@@ -46,7 +51,7 @@ describe('skills › installer', () => {
   });
 
   test('MCP Server: install_skill without confirm returns preview and writes 0 files to disk', () => {
-    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-preview-'));
     writeSkillSources(tmpDir, ['qa-go']);
     try {
@@ -67,7 +72,7 @@ describe('skills › installer', () => {
   });
 
   test('MCP Server: install_skill blocks paid skill without auth and reports required tier', () => {
-    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // no license key
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // no license key
     withTempDir('fredo-qa-test-paid-block-', (tmpDir) => {
       const text = callToolText(server, 'install_skill', {
         skill_id: 'qa-security',
@@ -86,6 +91,7 @@ describe('skills › installer', () => {
     const server = new FredoQaMcpServer(
       signedLicense({ licensee: 'acmecorp' }),
       TEST_LICENSE_OPTIONS,
+      FIXTURE_CATALOG,
     );
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-paid-ok-'));
     writeSkillSources(tmpDir, ['qa-security']);
@@ -143,7 +149,10 @@ describe('skills › installer', () => {
       const symlinkTargetDir = path.join(tmp, '.agents', 'skills', 'qa-core');
       fs.mkdirSync(path.dirname(symlinkTargetDir), { recursive: true });
       fs.symlinkSync(path.join(tmp, 'non-existent-target'), symlinkTargetDir);
-      const symlinkRes = installSkill('qa-core', tmp, undefined, { confirm: true });
+      const symlinkRes = installSkill('qa-core', tmp, undefined, {
+        confirm: true,
+        catalog: FIXTURE_CATALOG,
+      });
       assert.strictEqual(symlinkRes.success, true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -205,7 +214,11 @@ describe('skills › installer', () => {
         ['skills/pro/qa-security/SKILL.md', 'skills/pro/qa-security/LICENSE'],
         (name) => (name.endsWith('SKILL.md') ? source : 'Published terms\n'),
       );
-      assert.equal(installSkill('qa-security', dir, license, { confirm: true }).success, true);
+      const catalog = catalogTrusting(dir);
+      assert.equal(
+        installSkill('qa-security', dir, license, { confirm: true, catalog }).success,
+        true,
+      );
       const installed = path.join(dir, '.agents', 'skills', 'qa-security', 'SKILL.md');
       const [first, blank, ...rest] = fs.readFileSync(installed, 'utf8').split('\n');
       assert.match(first, /^<!-- Fredo QA Skills Provenance: License=LIC-2026-000002;/u);

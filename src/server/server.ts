@@ -1,5 +1,6 @@
 import process from 'node:process';
 import type { LicenseOptions } from '../license/license.js';
+import { SKILL_CATALOG, type SkillCatalog } from '../skills/skill-catalog.js';
 import { ToolExecutor } from './executor.js';
 import { LineFramer } from './framing.js';
 import {
@@ -40,14 +41,21 @@ function idFromUnknown(value: unknown): JsonRpcId | null {
 class FredoQaMcpServer {
   private licenseKey?: string;
   private readonly licenseOptions: LicenseOptions;
+  private readonly catalog: SkillCatalog;
 
   /**
    * @param licenseSource Signed license JSON or a path to it. When omitted, the license file
    *   is discovered (user config, then project `.qa-license.json`).
+   * @param catalog The skill catalog to serve and verify skills against: the shipped one.
    */
-  constructor(licenseSource?: string, licenseOptions: LicenseOptions = {}) {
+  constructor(
+    licenseSource?: string,
+    licenseOptions: LicenseOptions = {},
+    catalog: SkillCatalog = SKILL_CATALOG,
+  ) {
     this.licenseKey = licenseSource;
     this.licenseOptions = licenseOptions;
+    this.catalog = catalog;
   }
 
   setLicenseKey(key: string): void {
@@ -132,6 +140,7 @@ class FredoQaMcpServer {
         licenseKey: this.licenseKey,
         setLicenseKey: (key) => this.setLicenseKey(key),
         licenseOptions: this.licenseOptions,
+        catalog: this.catalog,
       });
       return textResult(id, text);
     } catch (error) {

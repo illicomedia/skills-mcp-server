@@ -9,8 +9,8 @@ import {
   realPath,
   validateSafeProjectPath,
 } from '../security/path-guard.js';
-import { findSkill } from './catalog.js';
 import type { PruneSkillsOptions, PruneSkillsResult } from './prune.types.js';
+import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
 import { CORE_SKILL_IDS } from './stack-indicators.js';
 
@@ -20,7 +20,7 @@ function errorMessage(error: unknown): string {
 }
 
 /** A folder, or a link to a safe folder, that holds a skill. An unreadable entry is not a skill. */
-function isInstalledSkill(skillsDir: string, name: string): boolean {
+function isInstalledSkill(skillsDir: string, name: string, catalog: SkillCatalog): boolean {
   const fullPath = path.join(skillsDir, name);
   try {
     if (!isDirectory(fullPath)) {
@@ -29,7 +29,7 @@ function isInstalledSkill(skillsDir: string, name: string): boolean {
     if (isSymbolicLink(fullPath)) {
       validateSafeProjectPath(realPath(fullPath), 'prune_skills symlink target');
     }
-    return exists(path.join(fullPath, 'SKILL.md')) || findSkill(name) !== undefined;
+    return exists(path.join(fullPath, 'SKILL.md')) || catalog.has(name);
   } catch {
     return false;
   }
@@ -231,7 +231,8 @@ function pruneSkills(
   const needed = neededSkills(root.path, options?.keepSkills);
   let installed: string[];
   try {
-    installed = listDir(skillsDir).filter((name) => isInstalledSkill(skillsDir, name));
+    const catalog = options?.catalog ?? SKILL_CATALOG;
+    installed = listDir(skillsDir).filter((name) => isInstalledSkill(skillsDir, name, catalog));
   } catch (err) {
     return pruneResult(root.path, archiveDir, {
       success: false,

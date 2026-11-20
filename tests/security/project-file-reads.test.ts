@@ -7,10 +7,11 @@ import process from 'node:process';
 import { after, describe, test } from 'node:test';
 import { runComplianceAudit } from '../../dist/audit/index.js';
 import { SkillNotInstalledError } from '../../dist/skills/catalog.errors.js';
-import { loadSkillContent } from '../../dist/skills/catalog.js';
+import { loadSkillFiles } from '../../dist/skills/catalog.js';
 import { runModuleInChild } from '../helpers/child.ts';
 import { auditCheckPassed, repo, writeFiles } from '../helpers/git-fixture.ts';
 import { distFile } from '../helpers/paths.ts';
+import { catalogFiles, catalogTrusting } from '../helpers/skill-fixture.ts';
 
 describe('security › project-file-reads', () => {
   /**
@@ -87,9 +88,17 @@ describe('security › project-file-reads', () => {
       'skills/qa-core/LICENSE': 'Terms\n',
     });
     execFileSync('mkfifo', [path.join(project, 'LICENSE')]);
+    // A catalog pinning that complete skill, for the child to load like the server loads its own.
+    const catalog = fs.mkdtempSync(path.join(root, 'catalog-'));
+    const pins = { 'qa-core': [{ skill: '# qa-core\n', license: 'Terms\n' }] };
+    for (const [name, text] of Object.entries(catalogFiles(pins))) {
+      fs.writeFileSync(path.join(catalog, name), text);
+    }
     const { done, out, err } = await runModuleInChild(`
     import { installSkill } from ${dist('skills/installer.js')};
-    const install = (dir) => installSkill('qa-core', dir, undefined, { confirm: true }).success;
+    import { SkillCatalog } from ${dist('skills/skill-catalog.js')};
+    const catalog = SkillCatalog.load(${JSON.stringify(catalog)});
+    const install = (dir) => installSkill('qa-core', dir, undefined, { confirm: true, catalog }).success;
     const runs = [${JSON.stringify(dir)}, ${JSON.stringify(own)}, ${JSON.stringify(project)}];
     console.log('done', ...runs.map(install));
   `);
@@ -128,9 +137,9 @@ describe('security › project-file-reads', () => {
         'skills/qa-core/LICENSE': 'Terms\n',
       });
       if (served) {
-        assert.equal(loadSkillContent('qa-core', dir).length, size);
+        assert.equal(loadSkillFiles('qa-core', dir, catalogTrusting(dir)).skill.length, size);
       } else {
-        assert.throws(() => loadSkillContent('qa-core', dir), SkillNotInstalledError);
+        assert.throws(() => loadSkillFiles('qa-core', dir), SkillNotInstalledError);
       }
     }
   });

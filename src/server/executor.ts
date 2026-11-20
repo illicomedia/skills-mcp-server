@@ -21,7 +21,7 @@ const ToolExecutor = {
     if (!handler) {
       throw new Error(`Unsupported tool: ${name}`);
     }
-    return handler.run({ args, license, providedKey, sessionUpdated });
+    return handler.run({ args, license, providedKey, sessionUpdated, catalog: session.catalog });
   },
 };
 

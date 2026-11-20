@@ -5,8 +5,10 @@ import { describe, test } from 'node:test';
 import { validateLicense } from '../../dist/license/license.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { installSkill } from '../../dist/skills/installer.js';
+import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { withTempDir } from '../helpers/mcp-fixture.ts';
+import { catalogTrusting } from '../helpers/skill-fixture.ts';
 
 // B10: get_skill_rules serving an installed paid copy put its watermark above the one written at
 // install, so an answer could carry two license ids. One line now: the current license's.
@@ -20,8 +22,13 @@ function write(dir: string, files: Record<string, string>): void {
   }
 }
 
-function rules(key: string | undefined, dir: string, skillId: string): string {
-  const res = new FredoQaMcpServer(key, TEST_LICENSE_OPTIONS).handleRequest({
+function rules(
+  key: string | undefined,
+  dir: string,
+  skillId: string,
+  catalog: SkillCatalog,
+): string {
+  const res = new FredoQaMcpServer(key, TEST_LICENSE_OPTIONS, catalog).handleRequest({
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
@@ -37,20 +44,19 @@ describe('server › tool-get-skill-rules-watermark', () => {
         'skills/pro/qa-security/SKILL.md': '# rules\n',
         'skills/pro/qa-security/LICENSE': 'Published terms\n',
       });
+      const catalog = catalogTrusting(dir);
       const before = signedLicense({ tier: 'pro', license_id: 'LIC-2026-000001' });
       const result = installSkill(
         'qa-security',
         dir,
         validateLicense(before, TEST_LICENSE_OPTIONS),
-        {
-          confirm: true,
-        },
+        { confirm: true, catalog },
       );
       assert.equal(result.success, true);
       fs.rmSync(path.join(dir, 'skills'), { recursive: true });
 
       const now = signedLicense({ tier: 'pro', license_id: 'LIC-2026-000002' });
-      const [first, blank, ...body] = rules(now, dir, 'qa-security').split('\n');
+      const [first, blank, ...body] = rules(now, dir, 'qa-security', catalog).split('\n');
       assert.match(first, LINE);
       assert.match(first, /License=LIC-2026-000002;/u);
       assert.equal(blank, '');
@@ -63,7 +69,9 @@ describe('server › tool-get-skill-rules-watermark', () => {
       const lookalike = '<!-- Fredo QA Skills Provenance: License=x; Skill=qa-core; Token=zz -->';
       const text = `${lookalike}\n\n# rules\n`;
       write(dir, { 'skills/free/qa-core/SKILL.md': text, 'skills/free/qa-core/LICENSE': 'MIT\n' });
-      const [first, blank, ...body] = rules(undefined, dir, 'qa-core').split('\n');
+      const [first, blank, ...body] = rules(undefined, dir, 'qa-core', catalogTrusting(dir)).split(
+        '\n',
+      );
       assert.match(first, LINE);
       assert.equal(blank, '');
       assert.equal(body.join('\n'), text);

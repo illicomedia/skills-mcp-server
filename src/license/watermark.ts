@@ -112,14 +112,15 @@ class ProvenanceWatermark {
    * copy carries one mark: the current one (B10).
    */
   applyTo(text: string): string {
-    return `${this.#line}${SEPARATOR}${ProvenanceWatermark.#withoutMark(text)}`;
+    return `${this.#line}${SEPARATOR}${ProvenanceWatermark.removeFrom(text)}`;
   }
 
   /**
    * `text` without the mark on its first line: that exact line and its blank line, nothing else. A
-   * line that only looks like a mark, or a mark further down, is the skill's own text.
+   * line that only looks like a mark, or a mark further down, is the skill's own text. This gives
+   * back the published SKILL.md of an installed paid copy (its fingerprint is checked on that).
    */
-  static #withoutMark(text: string): string {
+  static removeFrom(text: string): string {
     const end = text.indexOf(SEPARATOR);
     return end !== -1 && isMark(text.slice(0, end)) ? text.slice(end + SEPARATOR.length) : text;
   }

@@ -1,7 +1,5 @@
 import { PROJECT_LICENSE_FILE } from '../../license/license.js';
 import { PRICING_URL } from '../../links.js';
-import { getAvailableSkills } from '../../skills/catalog.js';
-import { SKILL_CATALOG } from '../../skills/skill-catalog.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -20,12 +18,12 @@ const definition = {
   },
 };
 
-function run({ args, license }: Parameters<ToolHandler['run']>[0]): string {
-  const accessibleIds = new Set(getAvailableSkills(license.tier).map((s) => s.id));
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
+  const accessibleIds = new Set(catalog.availableTo(license.tier).map((s) => s.id));
   const categoryFilter = args.category as string | undefined;
   const listed = categoryFilter
-    ? SKILL_CATALOG.all.filter((s) => s.category === categoryFilter)
-    : SKILL_CATALOG.all;
+    ? catalog.all.filter((s) => s.category === categoryFilter)
+    : catalog.all;
   const accessibleCount = listed.filter((s) => accessibleIds.has(s.id)).length;
 
   const advisory =

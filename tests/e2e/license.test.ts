@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText as callTool } from '../helpers/mcp-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('e2e › license', () => {
   const CLI = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
@@ -39,11 +39,11 @@ describe('e2e › license', () => {
     const file = path.join(ws.home, '.config', 'fredo-qa', 'license.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, license);
-    return new FredoQaMcpServer(undefined, {
-      ...TEST_LICENSE_OPTIONS,
-      homeDir: ws.home,
-      projectRoot: ws.project,
-    });
+    return new FredoQaMcpServer(
+      undefined,
+      { ...TEST_LICENSE_OPTIONS, homeDir: ws.home, projectRoot: ws.project },
+      FIXTURE_CATALOG,
+    );
   }
 
   /** Runs verify_license through the real compiled CLI in the workspace; returns its status. */

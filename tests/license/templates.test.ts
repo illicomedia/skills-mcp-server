@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { LicenseValidationResult } from '../../dist/license/license.types.js';
 import { installedLicense } from '../../dist/license/templates.js';
-import { findSkill } from '../../dist/skills/catalog.js';
 import type { SkillMetadata } from '../../dist/skills/catalog.types.js';
+import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 
 /** What separates a paid skill's published LICENSE from its activation lines. */
 const SEPARATOR = '\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n';
@@ -12,7 +12,7 @@ const SEPARATOR = '\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n';
 const PUBLISHED = 'Published terms of the skill\r\nkept as they are\n\n';
 
 function skill(id: string): SkillMetadata {
-  const meta = findSkill(id);
+  const meta = SKILL_CATALOG.find(id);
   assert.ok(meta, id);
   return meta;
 }

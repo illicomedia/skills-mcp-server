@@ -3,6 +3,7 @@
  */
 
 import type { LicenseOptions } from '../license/license.js';
+import type { SkillCatalog } from '../skills/skill-catalog.js';
 
 /** Arguments object from a tools/call request. */
 export type ToolArguments = Record<string, unknown>;
@@ -12,4 +13,6 @@ export interface ToolSession {
   licenseKey: string | undefined;
   setLicenseKey: (key: string) => void;
   licenseOptions?: LicenseOptions;
+  /** The skill catalog the tools read and verify skills against. */
+  catalog: SkillCatalog;
 }

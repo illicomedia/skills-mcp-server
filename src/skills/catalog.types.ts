@@ -27,12 +27,20 @@ export interface SkillMetadata {
   readonly versions: readonly SkillVersion[];
 }
 
-/** A skill's published files, read together from one folder (see loadSkillFiles). */
-export interface SkillFiles {
+/** A skill's two files, read together from one folder (a download or an installed copy). */
+export interface SkillCopy {
   /** The folder both files were read from. */
-  folder: string;
-  /** SKILL.md: the rules. */
-  skill: string;
-  /** LICENSE: the terms the skill was published with. */
-  license: string;
+  readonly folder: string;
+  /** SKILL.md: the rules (an installed paid copy carries its provenance mark on top). */
+  readonly skill: string;
+  /** LICENSE: the published terms (an installed paid copy carries its activation lines below). */
+  readonly license: string;
+}
+
+/** A copy whose files match a published version of the catalog (see loadSkillFiles). */
+export interface SkillFiles extends SkillCopy {
+  /** The published version this copy is. */
+  readonly version: string;
+  /** The newest published version in the catalog. */
+  readonly latest: string;
 }

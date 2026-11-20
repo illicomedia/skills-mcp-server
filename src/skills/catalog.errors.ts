@@ -71,4 +71,31 @@ class SkillLicenseMissingError extends Error {
   }
 }
 
-export { SkillFileEmptyError, SkillLicenseMissingError, SkillNotInstalledError };
+/**
+ * Raised when a skill's SKILL.md or LICENSE matches no published version the catalog pins (D33,
+ * D37): edited, damaged, or older than the versions this build accepts. Blocked, never served.
+ */
+class SkillFingerprintError extends Error {
+  readonly skillId: string;
+  readonly folder: string;
+
+  constructor(skillId: string, folder: string, latest: string) {
+    super(
+      `Skill '${skillId}' (${folder}) matches no published version: its SKILL.md or LICENSE was ` +
+        'edited or damaged, or the copy is older than this server accepts, so it is blocked. ' +
+        `Download the current version (${latest}) from ${SKILL_PAGE_BASE_URL}/${skillId} and ` +
+        `extract the whole folder into .agents/skills/${skillId}/, then retry. ` +
+        'Do not apply or invent rules for this skill until it is installed.',
+    );
+    this.name = 'SkillFingerprintError';
+    this.skillId = skillId;
+    this.folder = folder;
+  }
+}
+
+export {
+  SkillFileEmptyError,
+  SkillFingerprintError,
+  SkillLicenseMissingError,
+  SkillNotInstalledError,
+};

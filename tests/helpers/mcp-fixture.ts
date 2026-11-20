@@ -1,11 +1,16 @@
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable, Writable } from 'node:stream';
 import type { ToolSession } from '../../dist/server/executor.js';
-import type { FredoQaMcpServer } from '../../dist/server/server.js';
+import { FredoQaMcpServer } from '../../dist/server/server.js';
+import { installSkill } from '../../dist/skills/installer.js';
+import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
+import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
 import { TEST_LICENSE_OPTIONS } from './license-fixture.ts';
+import { FIXTURE_CATALOG } from './skill-fixture.ts';
 
 /** Installs fake skills (`.agents/skills/<id>/SKILL.md`) into a project folder. */
 function addSkills(project: string, skills: Record<string, string>): void {
@@ -16,19 +21,57 @@ function addSkills(project: string, skills: Record<string, string>): void {
   }
 }
 
-/** Calls an MCP tool through the server's JSON-RPC handler and returns its text answer. */
-export function callToolText(
+/** Calls an MCP tool through the server's JSON-RPC handler: its text answer, and whether it failed. */
+export function callTool(
   server: FredoQaMcpServer,
   name: string,
   args: Record<string, unknown> = {},
-): string {
+): { isError: boolean; text: string } {
   const res = server.handleRequest({
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
     params: { name, arguments: args },
   });
-  return (res.result as { content: { text: string }[] }).content[0].text;
+  const result = res.result as { isError?: boolean; content: { text: string }[] };
+  return { isError: result.isError === true, text: result.content[0].text };
+}
+
+/** Calls an MCP tool through the server's JSON-RPC handler and returns its text answer. */
+export function callToolText(
+  server: FredoQaMcpServer,
+  name: string,
+  args: Record<string, unknown> = {},
+): string {
+  return callTool(server, name, args).text;
+}
+
+/**
+ * Asserts that `skillId` in `dir` is refused with `reason` everywhere it can be read:
+ * get_skill_rules (an error, never a watermark), install_skill in preview and confirmed, and
+ * sync_workspace_skills; and that nothing is written. Returns get_skill_rules' answer.
+ */
+export function assertRefusedEverywhere(
+  dir: string,
+  skillId: string,
+  reason: RegExp,
+  catalog?: SkillCatalog,
+): string {
+  const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, catalog);
+  const answer = callTool(server, 'get_skill_rules', { skill_id: skillId, project_path: dir });
+  assert.equal(answer.isError, true);
+  assert.match(answer.text, reason);
+  assert.doesNotMatch(answer.text, /Provenance/u);
+  for (const confirm of [false, true]) {
+    const res = installSkill(skillId, dir, undefined, { confirm, catalog });
+    assert.equal(res.success, false, `confirm: ${confirm}`);
+    assert.match(res.message, reason);
+  }
+  const sync = syncWorkspaceSkills(dir, [skillId], undefined, { confirm: true, catalog });
+  assert.deepEqual(sync.installed, []);
+  assert.match(sync.failed[0]?.message ?? '', reason);
+  assert.equal(fs.existsSync(path.join(dir, '.agents')), false);
+  return answer.text;
 }
 
 /** Runs `run` in a fresh temporary folder, removed afterwards even when the test fails. */
@@ -93,6 +136,7 @@ export function testSession(licenseKey?: string): ToolSession {
       session.licenseKey = key;
     },
     licenseOptions: TEST_LICENSE_OPTIONS,
+    catalog: FIXTURE_CATALOG,
   };
   return session;
 }
