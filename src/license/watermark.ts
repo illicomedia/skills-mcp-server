@@ -22,23 +22,60 @@ const ISO_DATE_LENGTH = 10;
 /** What a mark names when there is no license id (the free tier). */
 const COMMUNITY = 'community';
 
-/** A character a license id may not carry into the comment: each one becomes '_'. */
-const UNSAFE_ID_CHAR = /[^A-Za-z0-9_/-]/gu;
+/** What a license id may hold in a mark: letters, digits, '-', '_' and '/'. */
+const LICENSE_ID = /^[A-Za-z0-9_/-]+$/u;
 
 /** A catalog skill id: the only kind a mark may name. */
 const SKILL_ID = /^[a-z0-9-]+$/u;
 
-/** The exact line a mark renders; a round-trip test keeps it in step with the constructor. */
-const MARK_LINE =
-  /^<!-- Fredo QA Skills Provenance: License=[A-Za-z0-9_/-]+; Skill=[a-z0-9-]+; Token=[0-9a-f]{16}; Copyright \(c\) Frédéric Charles Viallet -->$/u;
+const HEX_DIGITS = /^[0-9a-f]+$/u;
+
+// The line of a mark, declared once and read by both `render` and `isMark`: what opens and closes
+// it, and its fields in writing order, each with the values it accepts.
+const OPEN = '<!-- Fredo QA Skills Provenance: ';
+const CLOSE = '; Copyright (c) Frédéric Charles Viallet -->';
+const FIELD_SEPARATOR = '; ';
+const NAME_VALUE_SEPARATOR = '=';
+const FIELDS = [
+  { name: 'License', accepts: (value: string): boolean => LICENSE_ID.test(value) },
+  { name: 'Skill', accepts: (value: string): boolean => SKILL_ID.test(value) },
+  {
+    name: 'Token',
+    accepts: (value: string): boolean => value.length === TOKEN_LENGTH && HEX_DIGITS.test(value),
+  },
+] as const;
+
+/** The value of each field of a mark. */
+type MarkFields = Readonly<Record<(typeof FIELDS)[number]['name'], string>>;
 
 /** Between a mark and the text under it. */
 const SEPARATOR = '\n\n';
 
+/** The line of a mark holding `values`, its fields in their declared order. */
+function render(values: MarkFields): string {
+  const fields = FIELDS.map(({ name }) => `${name}${NAME_VALUE_SEPARATOR}${values[name]}`);
+  return `${OPEN}${fields.join(FIELD_SEPARATOR)}${CLOSE}`;
+}
+
+/** Whether `line` is a mark: the declared opening, every field in order with an accepted value, the closing. */
+function isMark(line: string): boolean {
+  if (!(line.startsWith(OPEN) && line.endsWith(CLOSE))) {
+    return false;
+  }
+  const fields = line.slice(OPEN.length, line.length - CLOSE.length).split(FIELD_SEPARATOR);
+  return (
+    fields.length === FIELDS.length &&
+    FIELDS.every(({ name, accepts }, index) => {
+      const [field, value, ...extra] = fields[index].split(NAME_VALUE_SEPARATOR);
+      return field === name && value !== undefined && extra.length === 0 && accepts(value);
+    })
+  );
+}
+
 /**
  * The provenance mark of one skill under one license on one UTC day: an immutable value, built by
- * `forLicense` and written above a text by `applyTo`. Only letters, digits, '-', '_' and '/' of the
- * license id reach the comment, so no id can close it or add a line.
+ * `forLicense` and written above a text by `applyTo`. Only the characters `LICENSE_ID` accepts
+ * reach the comment (any other becomes '_'), so no id can close it or add a line.
  */
 class ProvenanceWatermark {
   /** The comment line, rendered once. */
@@ -48,13 +85,13 @@ class ProvenanceWatermark {
     if (!SKILL_ID.test(skillId)) {
       throw new Error(`Watermark refused: ${JSON.stringify(skillId)} is not a catalog skill id.`);
     }
-    const id = provenance.replace(UNSAFE_ID_CHAR, '_');
+    const license = Array.from(provenance, (char) => (LICENSE_ID.test(char) ? char : '_')).join('');
     const token = crypto
       .createHmac('sha256', CANARY_KEY)
-      .update(`${id}:${skillId}:${day}`)
+      .update(`${license}:${skillId}:${day}`)
       .digest('hex')
       .slice(0, TOKEN_LENGTH);
-    this.#line = `<!-- Fredo QA Skills Provenance: License=${id}; Skill=${skillId}; Token=${token}; Copyright (c) Frédéric Charles Viallet -->`;
+    this.#line = render({ License: license, Skill: skillId, Token: token });
   }
 
   /**
@@ -84,9 +121,7 @@ class ProvenanceWatermark {
    */
   static #withoutMark(text: string): string {
     const end = text.indexOf(SEPARATOR);
-    return end !== -1 && MARK_LINE.test(text.slice(0, end))
-      ? text.slice(end + SEPARATOR.length)
-      : text;
+    return end !== -1 && isMark(text.slice(0, end)) ? text.slice(end + SEPARATOR.length) : text;
   }
 }
 

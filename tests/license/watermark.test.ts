@@ -139,4 +139,41 @@ describe('license › watermark', () => {
     const glued = `${markOf('LIC-9', 'qa-core')}\n# rules\n`;
     assert.equal(mark.applyTo(glued).endsWith(glued), true);
   });
+
+  test('only an exact mark is replaced: every malformed one stays the skill text', () => {
+    const open = '<!-- Fredo QA Skills Provenance: ';
+    const close = '; Copyright (c) Frédéric Charles Viallet -->';
+    // biome-ignore lint/security/noSecrets: a made-up canary token of a test mark, not a secret.
+    const token = 'Token=0123456789abcdef';
+    const malformed = [
+      `${open}License=LIC-9; Skill=qa-core${close}`, // a field missing
+      `${open}License=LIC-9; Skill=qa-core; ${token}; Extra=x${close}`, // a field too many
+      `${open}Skill=qa-core; License=LIC-9; ${token}${close}`, // fields out of order
+      `${open}License; Skill=qa-core; ${token}${close}`, // a value missing
+      `${open}License=LIC=9; Skill=qa-core; ${token}${close}`, // an extra '='
+      `${open}License=LIC 9; Skill=qa-core; ${token}${close}`, // a license id with a space
+      `${open}License=LIC-9; Skill=QA-CORE; ${token}${close}`, // a skill id outside the catalog format
+      `${open}License=LIC-9; Skill=qa-core; Token=0123456789abcde${close}`, // a token too short
+      `${open}License=LIC-9; Skill=qa-core; Token=0123456789ABCDEF${close}`, // a token in upper case
+      `${open}License=LIC-9; Skill=qa-core; ${token} -->`, // no closing copyright
+      `${open}${close}`, // nothing between the opening and the closing
+      // Values that would pass either field: only the field names tell the order.
+      `${open}Skill=lic-9; License=qa-core; ${token}${close}`,
+      `${open}Licence=LIC-9; Skill=qa-core; ${token}${close}`, // a misspelt field name
+      // Another opening or closing of exactly the same length: only their text is the check.
+      `${open.replace(/Fredo QA Skills/u, (name) => 'X'.repeat(name.length))}License=LIC-9; Skill=qa-core; ${token}${close}`,
+      `${open}License=LIC-9; Skill=qa-core; ${token}${close.replace(/Frédéric Charles Viallet/u, (name) => 'X'.repeat(name.length))}`,
+    ];
+    const mark = ProvenanceWatermark.forLicense(license('LIC-1'), 'qa-core', DAY);
+    for (const line of malformed) {
+      const text = `${line}\n\n# rules\n`;
+      assert.equal(mark.applyTo(text), `${markOf('LIC-1', 'qa-core')}\n\n${text}`, line);
+    }
+    // Contrast: the same line, well-formed, is replaced.
+    const exact = `${open}License=LIC-9; Skill=qa-core; ${token}${close}`;
+    assert.equal(
+      mark.applyTo(`${exact}\n\n# rules\n`),
+      `${markOf('LIC-1', 'qa-core')}\n\n# rules\n`,
+    );
+  });
 });
