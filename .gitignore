@@ -6,8 +6,8 @@ dist/
 .env.*
 !.env.example
 
-# Work in progress, not tracked yet
-assets/
+# Work in progress, not tracked yet (the root folder only: src/assets/ is code)
+/assets/
 docs/infra/
 TODO.md
 todo/
