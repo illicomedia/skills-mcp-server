@@ -53,6 +53,10 @@ describe('assets › verified-json', () => {
       ['', /has no valid \.sha3-512 pin/u],
       [`sha256:${'0'.repeat(64)}\n`, /has no valid \.sha3-512 pin/u],
       [`${pinOf(text)}extra\n`, /has no valid \.sha3-512 pin/u],
+      // Exactly one line: one final newline at most, nothing around it.
+      [`${pinOf(text)}\n`, /has no valid \.sha3-512 pin/u],
+      [` ${pinOf(text)}`, /has no valid \.sha3-512 pin/u],
+      [`${pinOf(text).trimEnd()}\r\n`, /has no valid \.sha3-512 pin/u],
       [pinOf(`${text} `), /does not match its pinned SHA3-512 fingerprint/u],
     ];
     for (const [pin, reason] of refused) {

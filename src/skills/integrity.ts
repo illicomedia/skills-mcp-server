@@ -5,25 +5,20 @@
  * fingerprints like the download it came from.
  */
 
-import crypto from 'node:crypto';
+import { fingerprintOf } from '../assets/fingerprint.js';
 import { publishedLicenseOf } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
 import { SKILL_PAGE_BASE_URL } from '../links.js';
 import { SkillFingerprintError } from './catalog.errors.js';
 import type { SkillCopy, SkillFiles, SkillMetadata } from './catalog.types.js';
 
-/** "sha3-512:<hex>" of `text`'s UTF-8 bytes. */
-function fingerprint(text: string): string {
-  return `sha3-512:${crypto.createHash('sha3-512').update(text, 'utf8').digest('hex')}`;
-}
-
 /**
  * `copy` with the published version it matches, and the catalog's newest one. Throws
  * SkillFingerprintError when its two files match no pinned version together.
  */
 function verifiedCopy(meta: SkillMetadata, copy: SkillCopy): SkillFiles {
-  const skill = fingerprint(ProvenanceWatermark.removeFrom(copy.skill));
-  const license = fingerprint(publishedLicenseOf(copy.license));
+  const skill = fingerprintOf(ProvenanceWatermark.removeFrom(copy.skill));
+  const license = fingerprintOf(publishedLicenseOf(copy.license));
   const [newest] = meta.versions;
   const match = meta.versions.find(
     (pinned) => pinned.skill === skill && pinned.license === license,

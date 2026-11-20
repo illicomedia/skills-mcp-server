@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBundledText } from '../assets/bundle-file.js';
+import { fingerprintOf, isFingerprint } from '../assets/fingerprint.js';
 
 const KEYS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'keys');
 
@@ -27,9 +28,6 @@ const PEM_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.pem$/u;
 
 /** A release date as `pnpm release` writes it. */
 const RELEASE_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
-
-/** "<algorithm>:<hex>": the algorithm is named, so it can change without a format change. */
-const FINGERPRINT = /^sha3-512:[0-9a-f]{128}$/u;
 
 /** Exactly one PEM block labelled PUBLIC KEY: no other block, no header, lines of 64 at most. */
 const PUBLIC_KEY_PEM =
@@ -86,7 +84,7 @@ function parseEntry(id: string, value: unknown): KeyEntry {
   if (typeof value.file !== 'string' || !PEM_FILE.test(value.file)) {
     refuse(`${MANIFEST} file of ${JSON.stringify(id)} must be a .pem file of the keys folder`);
   }
-  if (typeof value.fingerprint !== 'string' || !FINGERPRINT.test(value.fingerprint)) {
+  if (!isFingerprint(value.fingerprint)) {
     refuse(`${MANIFEST} fingerprint of ${JSON.stringify(id)} must be "sha3-512:<128 hex>"`);
   }
   return { file: value.file, fingerprint: value.fingerprint };
@@ -145,8 +143,7 @@ function verifiedKey(pem: string, entry: KeyEntry): string {
   if (!key.export({ type: 'spki', format: 'der' }).equals(der)) {
     refuse(`${entry.file} is not canonically encoded`);
   }
-  const fingerprint = `sha3-512:${crypto.createHash('sha3-512').update(der).digest('hex')}`;
-  if (fingerprint !== entry.fingerprint) {
+  if (fingerprintOf(der) !== entry.fingerprint) {
     refuse(`${entry.file} does not match its pinned fingerprint`);
   }
   return key.export({ type: 'spki', format: 'pem' }).toString();

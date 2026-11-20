@@ -5,13 +5,10 @@
  * throws: the data is used whole or not at all.
  */
 
-import crypto from 'node:crypto';
 import { readBytesBounded } from '../security/path-guard.js';
 import { bundledPath } from './bundle-file.js';
+import { fingerprintOf, isFingerprint } from './fingerprint.js';
 import type { JsonSchema } from './json-schema.js';
-
-/** The sidecar's one line: the algorithm, then the hex digest of the file's exact bytes. */
-const PINNED_DIGEST = /^sha3-512:(?<hex>[0-9a-f]{128})\n?$/u;
 
 const SIDECAR_SUFFIX = '.sha3-512';
 
@@ -47,11 +44,12 @@ function deepFreeze<T>(value: T): T {
 function readVerifiedJson<T>(dir: string, file: string, schema: JsonSchema, maxBytes: number): T {
   const bytes = readBytes(dir, file, maxBytes);
   const sidecar = readBytes(dir, `${file}${SIDECAR_SUFFIX}`, MAX_SIDECAR_BYTES).toString('utf8');
-  const pinned = PINNED_DIGEST.exec(sidecar)?.groups;
-  if (pinned === undefined) {
+  // One line: the fingerprint of the file's exact bytes, its final newline optional.
+  const pinned = sidecar.endsWith('\n') ? sidecar.slice(0, -1) : sidecar;
+  if (!isFingerprint(pinned)) {
     refuse(file, `has no valid ${SIDECAR_SUFFIX} pin (one line: "sha3-512:<128 hex>")`);
   }
-  if (crypto.createHash('sha3-512').update(bytes).digest('hex') !== pinned.hex) {
+  if (fingerprintOf(bytes) !== pinned) {
     refuse(file, 'does not match its pinned SHA3-512 fingerprint');
   }
   let data: unknown;
