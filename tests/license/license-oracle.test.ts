@@ -95,7 +95,13 @@ describe('license › license-oracle', () => {
       fs.writeFileSync(expired, signedLicense({ updates_until: '2026-01-01T00:00:00Z' }));
       const res = validateLicense(expired, TEST_LICENSE_OPTIONS);
       assert.equal(res.isExpired, true);
-      assert.match(res.message, /covers releases up to/u);
+      // The 3.2.1 message, renewal link included (lost in a refactor, audit A43).
+      assert.equal(
+        res.message,
+        'License LIC-2026-000123 covers releases up to 2026-01-01T00:00:00Z; this build was ' +
+          'released on 2026-10-07T00:00:00Z. Free tier active. Earlier builds stay unlocked. ' +
+          'To renew updates, visit https://www.illicomedia.com/qa-skills/pricing',
+      );
     });
   });
 

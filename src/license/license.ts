@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import { parseLicense } from './format.js';
 import type { LicenseDocument } from './format.types.js';
@@ -116,7 +117,7 @@ class LicenseValidator {
     };
     if (Date.parse(this.#releaseDate) > Date.parse(doc.updates_until)) {
       return freeTier(
-        `License ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${this.#releaseDate}. Free tier active. Earlier builds stay unlocked.`,
+        `License ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${this.#releaseDate}. Free tier active. Earlier builds stay unlocked. To renew updates, visit ${PRICING_URL}`,
         { ...identity, isExpired: true },
       );
     }
