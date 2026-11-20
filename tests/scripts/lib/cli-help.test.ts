@@ -6,6 +6,7 @@ import { describe, test } from 'node:test';
 import {
   CHECK_CLEAN_HELP,
   COVERAGE_HELP,
+  IMPORT_CATALOG_HELP,
   RELEASE_HELP,
   SETTINGS_HELP,
   wantsHelp,
@@ -105,7 +106,13 @@ describe('scripts › lib › cli-help', () => {
   });
 
   test('every help text fits a terminal and holds no secret-looking value', () => {
-    for (const help of [RELEASE_HELP, SETTINGS_HELP, CHECK_CLEAN_HELP, COVERAGE_HELP]) {
+    for (const help of [
+      RELEASE_HELP,
+      SETTINGS_HELP,
+      CHECK_CLEAN_HELP,
+      COVERAGE_HELP,
+      IMPORT_CATALOG_HELP,
+    ]) {
       assert.ok(help.endsWith('\n'));
       for (const line of help.split('\n')) {
         assert.ok(line.length <= 100, `${line.length}: ${line}`);
@@ -130,6 +137,8 @@ describe('scripts › lib › cli-help', () => {
     ['check-clean.mjs', ['-h'], /^Usage: pnpm run check:clean/u],
     ['run-coverage.mjs', ['--help'], /^Usage: pnpm run test:coverage/u],
     ['run-coverage.mjs', ['-h'], /^Usage: pnpm run test:coverage/u],
+    ['import-skills-catalog.mjs', ['--help'], /^Usage: node scripts\/import-skills-catalog\.mjs/u],
+    ['import-skills-catalog.mjs', ['-h'], /^Usage: node scripts\/import-skills-catalog\.mjs/u],
   ] as const) {
     test(`${name} ${args.join(' ')}: prints its help, exits 0, does nothing else`, () => {
       const result = run(process.execPath, [script(name), ...args]);

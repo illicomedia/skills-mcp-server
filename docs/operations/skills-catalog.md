@@ -34,6 +34,23 @@ The server checks, in order:
 
 Any failure stops the server: the catalog is used whole or not at all.
 
+## Importing an export (each release)
+
+```bash
+pnpm run build
+node scripts/import-skills-catalog.mjs <export-dir>      # --allow-removal to drop a skill
+```
+
+The import checks the export exactly as the server will at start (with the built `SkillCatalog`).
+Then it compares the export with the current catalog, and refuses:
+- a skill whose newest version goes back;
+- a version published again with other files;
+- a skill the export no longer lists, unless `--allow-removal` is given.
+
+Only then does it copy `skills-catalog.json` and its pin into `src/skills/` and list what changed:
+added, upgraded, removed. Commit both files with the release. The logic and its tests are in
+`scripts/catalog/import.mjs`.
+
 ## The schema
 
 `src/skills/skills-catalog.schema.json` is the one definition. It ships in the package, and the

@@ -43,6 +43,7 @@ export function coverageArgs(major) {
     '--test-coverage-exclude=scripts/release.mjs',
     '--test-coverage-exclude=scripts/github-settings.mjs',
     '--test-coverage-exclude=scripts/check-clean.mjs',
+    '--test-coverage-exclude=scripts/import-skills-catalog.mjs',
     'tests/**/*.test.ts',
   ];
   // Opt-in only: FREDO_TEST_ISOLATION_NONE=1 on Node 24+ when process isolation skews V8 counts.

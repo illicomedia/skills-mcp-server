@@ -112,3 +112,20 @@ Environment:
 Options:
   --help, -h              this help
 `;
+
+export const IMPORT_CATALOG_HELP = `Usage: node scripts/import-skills-catalog.mjs <export-dir> [--allow-removal]
+
+Imports the skills catalog the skills repository exported (skills-catalog.json and its
+skills-catalog.json.sha3-512 pin) into src/skills/, for the next release. Contract:
+docs/operations/skills-catalog.md.
+
+  1. verifies the export as the server does at start: the pin, the schema, unique ids, and
+     versions newest first (needs a build: pnpm run build)
+  2. refuses a version going back, a version published again with other files, and a removed
+     skill (unless --allow-removal)
+  3. copies both files into src/skills/ and lists what changed: commit them with the release
+
+Options:
+  --allow-removal         accept skills that the export no longer lists
+  --help, -h              this help
+`;

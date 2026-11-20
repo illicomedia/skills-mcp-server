@@ -39,6 +39,13 @@ Check, before going on:
   <https://github.com/illicomedia/skills-mcp-server/actions>. The release refuses otherwise.
 - **`CHANGELOG.md` has notes under `## Unreleased`.** A `### Breaking` heading there means a
   `major` bump; new features `minor`; fixes only `patch`.
+- **The skills catalog is current.** Import the catalog the skills repository exported from its
+  tagged release, then commit the two files it changes (see
+  [skills-catalog.md](skills-catalog.md)):
+
+  ```bash
+  pnpm run build && node scripts/import-skills-catalog.mjs <export-dir>
+  ```
 
 ## 2. Preview the release (YOU)
 
