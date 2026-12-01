@@ -1,6 +1,7 @@
 import type { LicenseValidationResult } from '../../license/license.types.js';
 import { PRICING_URL } from '../../links.js';
 import { READ_ONLY } from './annotations.js';
+import { BOOLEAN, NULLABLE_STRING, objectOf, oneOf, STRING, TIER } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 /** What verify_license reports: the license works, its updates ended, or the free tier. */
@@ -28,27 +29,35 @@ const definition = {
   },
 };
 
-function run({ license }: Parameters<ToolHandler['run']>[0]): string {
-  return JSON.stringify(
-    {
-      status: licenseStatus(license),
-      tier: license.tier.toUpperCase(),
-      customer: license.customerName || 'Community User',
-      licenseId: license.licenseId ?? null,
-      updatesUntil: license.updatesUntil ?? null,
-      fallbackMode: license.fallbackMode,
-      message: license.message,
-      portal: PRICING_URL,
-    },
-    null,
-    2,
-  );
+const outputSchema = objectOf({
+  status: oneOf('ACTIVE', 'UPDATES_ENDED', 'FREE_TIER'),
+  tier: TIER,
+  customer: STRING,
+  licenseId: NULLABLE_STRING,
+  updatesUntil: NULLABLE_STRING,
+  fallbackMode: BOOLEAN,
+  message: STRING,
+  portal: STRING,
+});
+
+function run({ license }: Parameters<ToolHandler['run']>[0]) {
+  return {
+    status: licenseStatus(license),
+    tier: license.tier.toUpperCase(),
+    customer: license.customerName || 'Community User',
+    licenseId: license.licenseId ?? null,
+    updatesUntil: license.updatesUntil ?? null,
+    fallbackMode: license.fallbackMode,
+    message: license.message,
+    portal: PRICING_URL,
+  };
 }
 
 const verifyLicense: ToolHandler = {
   definition,
   title: 'Check the license',
   annotations: READ_ONLY,
+  outputSchema,
   run,
 };
 

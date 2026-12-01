@@ -1,6 +1,7 @@
 import { installSkill as installSkillIntoProject } from '../../skills/installer.js';
 import { OVERWRITES } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
+import { BOOLEAN, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -34,21 +35,35 @@ const definition = {
   },
 };
 
-function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
-  return JSON.stringify(
-    installSkillIntoProject(args.skill_id as string, projectPathOf(args), license, {
-      confirm: confirmOf(args),
-      catalog,
-    }),
-    null,
-    2,
-  );
+const SKILL_TIER = oneOf('free', 'pro', 'enterprise');
+
+/** The answer of every install, preview, refusal and failure included (InstallSkillResult). */
+const outputSchema = objectOf(
+  { success: BOOLEAN, skillId: STRING, installedFiles: STRINGS, message: STRING },
+  {
+    skillName: STRING,
+    tier: SKILL_TIER,
+    targetDirectory: STRING,
+    requiresAuth: BOOLEAN,
+    requiredTier: SKILL_TIER,
+    promptRecommendation: STRING,
+    previewOnly: BOOLEAN,
+    requiresConfirmation: BOOLEAN,
+  },
+);
+
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]) {
+  return installSkillIntoProject(args.skill_id as string, projectPathOf(args), license, {
+    confirm: confirmOf(args),
+    catalog,
+  });
 }
 
 const installSkill: ToolHandler = {
   definition,
   title: 'Install a skill',
   annotations: OVERWRITES,
+  outputSchema,
   run,
 };
 

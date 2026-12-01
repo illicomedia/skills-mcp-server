@@ -14,7 +14,11 @@ describe('server › executor', () => {
 
   test('Executor: category filter and restricted skill prompt', () => {
     // Category filter
-    const resCat = ToolExecutor.execute('list_skills', { category: 'core' }, testSession());
+    const resCat = ToolExecutor.execute(
+      'list_skills',
+      { category: 'core' },
+      testSession(),
+    ) as string;
     assert.match(resCat, /qa-core/u);
     assert.ok(!resCat.includes('qa-python'));
 
@@ -23,7 +27,7 @@ describe('server › executor', () => {
       'get_skill_rules',
       { skill_id: 'qa-security' },
       testSession(),
-    );
+    ) as string;
     assert.match(restrictedRes, /# Access Restricted: qa-security/u);
     assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
@@ -39,12 +43,11 @@ describe('server › executor', () => {
     writeSkillSources(tmpDir, ['qa-go']);
     try {
       for (const badConfirm of ['false', 'no', 0, 1, 'true', null, undefined, {}]) {
-        const text = ToolExecutor.execute(
+        const result = ToolExecutor.execute(
           'install_skill',
           { skill_id: 'qa-go', project_path: tmpDir, confirm: badConfirm as never },
           testSession(),
-        );
-        const result = JSON.parse(text);
+        ) as Record<string, unknown>;
         assert.strictEqual(
           result.previewOnly,
           true,
@@ -63,7 +66,7 @@ describe('server › executor', () => {
 
   test('tools: license tools report valid, invalid and empty licenses', () => {
     const run = (name: string, args: Record<string, unknown> = {}, key?: string) =>
-      JSON.parse(ToolExecutor.execute(name, args, testSession(key)));
+      ToolExecutor.execute(name, args, testSession(key)) as Record<string, unknown>;
 
     const valid = run('set_license_key', {
       license_key: signedLicense({ licensee: 'Example Licensee Ltd' }),
@@ -84,7 +87,7 @@ describe('server › executor', () => {
 
   test('tools: project tools use the given folder, or the working directory', () => {
     const run = (args: Record<string, unknown>) =>
-      ToolExecutor.execute('prune_skills', args, testSession());
+      ToolExecutor.execute('prune_skills', args, testSession()) as string;
     assert.match(run({ project_path: project() }), /Nothing to do/u);
     assert.ok(run({}).length > 0);
   });

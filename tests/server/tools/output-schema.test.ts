@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { FredoQaMcpServer } from '../../../dist/server/server.js';
+import { MODERN_TOOLS } from '../../../dist/server/tools/registry.js';
+import { signedLicense, TEST_LICENSE_OPTIONS } from '../../helpers/license-fixture.ts';
+import { withTempDir } from '../../helpers/mcp-fixture.ts';
+import { meta } from '../../helpers/modern-fixture.ts';
+import { FIXTURE_CATALOG, writeSkillSources } from '../../helpers/skill-fixture.ts';
+
+type Schema = Record<string, unknown>;
+
+interface CallResult {
+  content: { type: string; text: string }[];
+  structuredContent?: unknown;
+  isError?: boolean;
+}
+
+/** `schema` with every object closed: an answer field it does not declare fails. */
+function closed(schema: unknown): unknown {
+  if (Array.isArray(schema)) {
+    return schema.map(closed);
+  }
+  if (typeof schema !== 'object' || schema === null) {
+    return schema;
+  }
+  const copy = Object.fromEntries(
+    Object.entries(schema).map(([key, value]) => [key, closed(value)]),
+  );
+  return copy.type === 'object' ? { ...copy, additionalProperties: false } : copy;
+}
+
+const ajv = new Ajv2020({ strict: true, allErrors: true });
+
+const SCHEMAS = new Map(
+  MODERN_TOOLS.filter((tool) => tool.outputSchema !== undefined).map((tool) => [
+    tool.name,
+    {
+      open: ajv.compile(tool.outputSchema as Schema),
+      closed: ajv.compile(closed(tool.outputSchema) as Schema),
+    },
+  ]),
+);
+
+/** A tools/call to `server`, modern unless `legacy`. */
+function call(
+  server: FredoQaMcpServer,
+  name: string,
+  args: Record<string, unknown>,
+  legacy = false,
+): CallResult {
+  const params = legacy ? { name, arguments: args } : { name, arguments: args, _meta: meta() };
+  const res = server.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  assert.equal(res.error, undefined, JSON.stringify(res.error));
+  return res.result as CallResult;
+}
+
+/** Asserts that a modern answer of `name` follows its schema, open and closed, and its text. */
+function assertConforms(name: string, result: CallResult, label: string): void {
+  const schemas = SCHEMAS.get(name);
+  assert.ok(schemas, `${name} has an output schema`);
+  assert.equal(result.isError, undefined, label);
+  const structured = result.structuredContent;
+  assert.ok(schemas.open(structured), `${label}: ${ajv.errorsText(schemas.open.errors)}`);
+  assert.ok(schemas.closed(structured), `${label}: ${ajv.errorsText(schemas.closed.errors)}`);
+  assert.deepEqual(structured, JSON.parse(result.content[0]?.text ?? ''), `${label}: same as text`);
+}
+
+describe('server › tools › output-schema', () => {
+  test('the tools that answer JSON, and only they, advertise an output schema', () => {
+    assert.deepEqual([...SCHEMAS.keys()].sort(), [
+      'get_version',
+      'install_skill',
+      'quick_check',
+      'verify_license',
+    ]);
+    for (const { name, outputSchema } of MODERN_TOOLS) {
+      assert.ok(outputSchema === undefined || Object.isFrozen(outputSchema), name);
+    }
+  });
+
+  test('get_version and verify_license: every license state follows the schema', () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    assertConforms('get_version', call(server, 'get_version', {}), 'get_version');
+    const licenses: [string, Record<string, unknown>][] = [
+      ['free tier', {}],
+      ['active', { license_key: signedLicense() }],
+      ['updates ended', { license_key: signedLicense({ updates_until: '2026-01-01T00:00:00Z' }) }],
+      ['not a license', { license_key: '{"not":"a license"}' }],
+    ];
+    for (const [label, args] of licenses) {
+      assertConforms('verify_license', call(server, 'verify_license', args), label);
+    }
+  });
+
+  test('install_skill: preview, install, refusal and failure all follow the schema', () => {
+    withTempDir('fqa-output-', (project) => {
+      writeSkillSources(project);
+      const free = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+      const paid = new FredoQaMcpServer(signedLicense(), TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+      const outcomes: [string, FredoQaMcpServer, Record<string, unknown>][] = [
+        ['preview', free, { skill_id: 'qa-core', project_path: project }],
+        ['installed', free, { skill_id: 'qa-core', project_path: project, confirm: true }],
+        [
+          'paid, installed',
+          paid,
+          { skill_id: 'qa-security', project_path: project, confirm: true },
+        ],
+        [
+          'needs a license',
+          free,
+          { skill_id: 'qa-security', project_path: project, confirm: true },
+        ],
+        ['unknown skill', free, { skill_id: 'qa-nope', project_path: project, confirm: true }],
+      ];
+      for (const [label, server, args] of outcomes) {
+        assertConforms('install_skill', call(server, 'install_skill', args), label);
+      }
+    });
+  });
+
+  test('quick_check: the preview and the full report both follow the schema', () => {
+    withTempDir('fqa-output-', (project) => {
+      const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+      assertConforms(
+        'quick_check',
+        call(server, 'quick_check', { project_path: project }),
+        'preview',
+      );
+      const full = { project_path: project, confirm: true };
+      assertConforms('quick_check', call(server, 'quick_check', full), 'full report');
+    });
+  });
+
+  test('no structured content in the legacy era, for a text tool, or with isError', () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    assert.deepEqual(Object.keys(call(server, 'get_version', {}, true)), ['content']);
+    assert.equal(call(server, 'list_skills', {}).structuredContent, undefined, 'text tool');
+    const failed = call(server, 'quick_check', { project_path: '/' });
+    assert.equal(failed.isError, true);
+    assert.equal(failed.structuredContent, undefined, 'isError');
+  });
+});

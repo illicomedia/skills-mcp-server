@@ -33,4 +33,5 @@ export interface McpTool {
 export interface ModernTool extends McpTool {
   title: string;
   annotations: ToolAnnotations;
+  outputSchema?: Readonly<Record<string, unknown>>;
 }

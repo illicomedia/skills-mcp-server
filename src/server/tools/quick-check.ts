@@ -1,6 +1,7 @@
 import { runComplianceAudit } from '../../audit/run-audit.js';
 import { READS_ANY_FOLDER } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
+import { BOOLEAN, INTEGER, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -25,18 +26,50 @@ const definition = {
   },
 };
 
-function run({ args }: Parameters<ToolHandler['run']>[0]): string {
-  return JSON.stringify(
-    runComplianceAudit(projectPathOf(args), { confirm: confirmOf(args) }),
-    null,
-    2,
-  );
+const CHECK = objectOf({
+  category: STRING,
+  name: STRING,
+  passed: BOOLEAN,
+  severity: oneOf('blocker', 'warning', 'info'),
+  details: STRING,
+});
+
+/** The audit report (AuditReport): a preview before the user confirms, the full report after. */
+const outputSchema = objectOf(
+  {
+    projectPath: STRING,
+    timestamp: STRING,
+    status: oneOf('ready', 'needs_attention'),
+    prerequisites: STRING,
+    score: INTEGER,
+    scope: STRING,
+    totalChecks: INTEGER,
+    passedChecks: INTEGER,
+    failedChecks: INTEGER,
+    stack: objectOf({
+      languages: STRINGS,
+      isWebProject: BOOLEAN,
+      isOfflineCliProject: BOOLEAN,
+      hasLocalQaRunner: BOOLEAN,
+      hasManifest: BOOLEAN,
+      detectedForge: STRING,
+    }),
+    summary: objectOf({ ok: STRINGS, attention: STRINGS }),
+    results: Object.freeze({ type: 'array', items: CHECK }),
+    recommendations: STRINGS,
+  },
+  { previewOnly: BOOLEAN, requiresConfirmation: BOOLEAN, message: STRING },
+);
+
+function run({ args }: Parameters<ToolHandler['run']>[0]) {
+  return runComplianceAudit(projectPathOf(args), { confirm: confirmOf(args) });
 }
 
 const quickCheck: ToolHandler = {
   definition,
   title: 'Preflight QA audit',
   annotations: READS_ANY_FOLDER,
+  outputSchema,
   run,
 };
 

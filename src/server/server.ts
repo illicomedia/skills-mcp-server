@@ -177,13 +177,22 @@ class FredoQaMcpServer {
         : errorResponse(id, INVALID_PARAMS, message);
     }
     try {
-      const text = ToolExecutor.execute(name, args, {
+      const output = ToolExecutor.execute(name, args, {
         licenseKey: context.license,
         setLicenseKey: context.keepLicense,
         licenseOptions: this.licenseOptions,
         catalog: this.catalog,
       });
-      return textResult(id, text);
+      if (typeof output === 'string') {
+        return textResult(id, output);
+      }
+      // A JSON answer: as text for every client, and as the same object, structured, for a modern
+      // one (2026-07-28: a tool with an outputSchema returns structuredContent, and should also
+      // return it serialized as text).
+      const response = textResult(id, JSON.stringify(output, null, 2));
+      return context.modern
+        ? { ...response, result: { ...(response.result as object), structuredContent: output } }
+        : response;
     } catch (error) {
       return textResult(id, `Error executing tool '${name}': ${errorMessage(error)}`, true);
     }

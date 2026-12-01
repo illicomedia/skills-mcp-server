@@ -102,8 +102,7 @@ describe('server › protocol-version', () => {
 
   test('protocol: get_version reports the newest version and both eras, newest first', () => {
     assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS], ['2026-07-28', '2024-11-05']);
-    const text = ToolExecutor.execute('get_version', {}, testSession());
-    const info = JSON.parse(text);
+    const info = ToolExecutor.execute('get_version', {}, testSession()) as Record<string, unknown>;
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);
     assert.deepEqual(info.supportedProtocolVersions, [...SUPPORTED_PROTOCOL_VERSIONS]);
   });

@@ -39,10 +39,16 @@ const LEGACY_ONLY: ReadonlySet<string> = new Set(['set_license_key']);
 /** What tools/list advertises to a legacy client. */
 const MCP_TOOLS: readonly McpTool[] = Object.freeze(TOOLS.map((tool) => tool.definition));
 
-/** What tools/list advertises to a modern client: each tool with its title and annotations. */
+/** What tools/list advertises to a modern client: each tool with its title, annotations and output schema. */
 const MODERN_TOOLS: readonly ModernTool[] = Object.freeze(
   TOOLS.filter((tool) => !LEGACY_ONLY.has(tool.definition.name)).map(
-    ({ definition, title, annotations }) => Object.freeze({ ...definition, title, annotations }),
+    ({ definition, title, annotations, outputSchema }) =>
+      Object.freeze({
+        ...definition,
+        title,
+        annotations,
+        ...(outputSchema === undefined ? {} : { outputSchema }),
+      }),
   ),
 );
 
