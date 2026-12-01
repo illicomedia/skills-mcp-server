@@ -8,7 +8,7 @@ import { after, describe, test } from 'node:test';
 import { createAuditContext } from '../../dist/audit/context.js';
 import { resolveLanguageRule } from '../../dist/audit/languages/rules.js';
 import { runComplianceAudit } from '../../dist/audit/run-audit.js';
-import { makeProject, rule } from '../helpers/audit-fixture.ts';
+import { auditOf, expectCheck, makeProject, rule } from '../helpers/audit-fixture.ts';
 
 describe('audit › languages', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-rules-'));
@@ -221,5 +221,24 @@ describe('audit › languages', () => {
     );
     assert.equal(rule('default').getTestSuite(createAuditContext(project('tests/'))).passed, true);
     assert.equal(rule('node').getQaScript(createAuditContext(project())).passed, false);
+  });
+
+  test('node QA gates: the details name what was found, never a script that is not there (A25)', () => {
+    const onlyTest = auditOf({
+      'package.json': JSON.stringify({ scripts: { test: 'node --test' } }),
+    });
+    const check = expectCheck(onlyTest, 'qa:starter or qa:standard script declared', {
+      passed: true,
+    });
+    assert.equal(check.details, 'Declared: package.json script test (not executed).');
+    const withRunner = auditOf({
+      'package.json': JSON.stringify({ scripts: { 'qa:standard': 'x', test: 'y' } }),
+      'scripts/qa.sh': '',
+    });
+    assert.match(
+      expectCheck(withRunner, 'qa:starter or qa:standard script declared', { passed: true })
+        .details,
+      /^Declared: package\.json script qa:standard, test; a local QA runner/u,
+    );
   });
 });

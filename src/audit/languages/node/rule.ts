@@ -15,11 +15,17 @@ export const nodeRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isNode,
 
   getQaScript: (ctx) => {
-    const hasQa = declaresScript(ctx, NODE_SCRIPTS.qa) || hasDeclaredLocalQa(ctx);
+    const scripts = NODE_SCRIPTS.qa.filter((name) => ctx.packageScripts.has(name));
+    const found = [
+      ...(scripts.length > 0 ? [`package.json script ${scripts.join(', ')}`] : []),
+      ...(hasDeclaredLocalQa(ctx)
+        ? ['a local QA runner (Makefile, task runner, scripts/qa.sh or git hooks)']
+        : []),
+    ];
     return namedOutcome(
       'qa:starter or qa:standard script declared',
-      hasQa,
-      'package.json qa scripts or a local QA runner (Makefile / scripts/qa.sh) declared.',
+      found.length > 0,
+      `Declared: ${found.join('; ')} (not executed).`,
       'No qa:starter / qa:standard script, Makefile, or scripts/qa.sh found.',
     );
   },
