@@ -5,17 +5,16 @@
  * no paid license verifies and the server runs in free mode.
  */
 
+import { isRealInstant } from '../dates.js';
 import { PUBLIC_KEYS, RELEASE_DATE } from './trust.js';
 import { TrustedKey } from './trusted-key.js';
 
-/** A release date as `pnpm release` writes it. */
+/** A release date as `pnpm release` writes it: whole seconds, no fraction. */
 const RELEASE_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 
 /** A real UTC instant, written as the release tooling writes it (Feb 30 is refused). */
 function isReleaseDate(value: string): boolean {
-  return (
-    RELEASE_INSTANT.test(value) && new Date(value).toISOString() === value.replace('Z', '.000Z')
-  );
+  return RELEASE_INSTANT.test(value) && isRealInstant(value);
 }
 
 /**

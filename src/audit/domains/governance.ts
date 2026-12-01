@@ -1,3 +1,4 @@
+import { isRealDay } from '../../dates.js';
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
 import { PROJECT_MARKERS } from '../project-markers.js';
@@ -41,12 +42,6 @@ const EXCEPTIONS_FILE = '.qa-exceptions.yaml';
 /** An expiration date in the register, under any of the names teams use for it. */
 const EXPIRATION =
   /(?:expires_at|expires|expiry|valid_until|until):\s*["']?(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})["']?/giu;
-
-/** Whether `date` (YYYY-MM-DD) is a real day: 2026-02-30 and 2026-13-01 are not. */
-function isRealDay(date: string): boolean {
-  const time = Date.parse(date);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date);
-}
 
 function exceptionsResult(
   passed: boolean,
