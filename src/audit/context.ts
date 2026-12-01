@@ -13,16 +13,15 @@ import { CPP_MARKERS } from './languages/cpp/markers.js';
 import { GO_MARKERS } from './languages/go/markers.js';
 import { JAVA_MARKERS } from './languages/java/markers.js';
 import { MAKEFILE_MARKERS } from './languages/makefile/markers.js';
+import { makefileTargets } from './languages/makefile/targets.js';
 import { NODE_MARKERS } from './languages/node/markers.js';
+import { packageScripts } from './languages/node/package-json.js';
 import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
 import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
 import { PROJECT_MARKERS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
-
-/** A Makefile target named qa* or test*. */
-const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
 
 function readEntries(directory: string): DirEntry[] {
   try {
@@ -74,12 +73,16 @@ function searchTop(project: string): string {
 class ProjectAuditContext implements AuditContext {
   readonly resolvedPath: string;
   readonly #searchTop: string;
+  readonly makefileTargets: ReadonlySet<string>;
+  readonly packageScripts: ReadonlySet<string>;
   readonly stack: LanguageFlags & StackTraits;
   readonly detectedForge: GitForge;
 
   constructor(projectPath: string) {
     this.resolvedPath = path.resolve(projectPath);
     this.#searchTop = searchTop(this.resolvedPath);
+    this.makefileTargets = makefileTargets(this.readFile('Makefile') ?? '');
+    this.packageScripts = packageScripts(this.readFile('package.json'));
     const languages = this.#detectLanguages();
     this.stack = { ...languages, ...this.#detectTraits(languages) };
     this.detectedForge = this.#gitForge();
@@ -172,9 +175,9 @@ class ProjectAuditContext implements AuditContext {
 
   #detectTraits(languages: LanguageFlags): StackTraits {
     const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
-    const makefile = this.readFile('Makefile') ?? '';
     const hasLocalQaRunner =
-      PROJECT_MARKERS.localQaRunners.isFoundIn(this) || MAKEFILE_QA_TARGET.test(makefile);
+      PROJECT_MARKERS.localQaRunners.isFoundIn(this) ||
+      [...this.makefileTargets].some((name) => name.startsWith('qa') || name.startsWith('test'));
     const isWebProject = detectWebProject(this.fileExists.bind(this), this.hasDir.bind(this));
     return {
       hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(this),

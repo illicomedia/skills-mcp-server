@@ -4,25 +4,9 @@ import { lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
 import type { StackAuditRule } from '../rule.types.js';
 import { NODE_MARKERS, NODE_SCRIPTS } from './markers.js';
 
-interface PackageManifest {
-  scripts?: Record<string, string>;
-  [field: string]: unknown;
-}
-
-function declaresScript(pkg: PackageManifest | null, names: readonly string[]): boolean {
-  return names.some((name) => Boolean(pkg?.scripts?.[name]));
-}
-
-function parsePackageJson(ctx: AuditContext): PackageManifest | null {
-  const content = ctx.readFile('package.json');
-  if (!content) {
-    return null;
-  }
-  try {
-    return JSON.parse(content) as PackageManifest;
-  } catch {
-    return null;
-  }
+/** Whether the package.json declares one of `names` as a script with a command. */
+function declaresScript(ctx: AuditContext, names: readonly string[]): boolean {
+  return names.some((name) => ctx.packageScripts.has(name));
 }
 
 export const nodeRule: StackAuditRule = {
@@ -31,7 +15,7 @@ export const nodeRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isNode,
 
   getQaScript: (ctx) => {
-    const hasQa = declaresScript(parsePackageJson(ctx), NODE_SCRIPTS.qa) || hasDeclaredLocalQa(ctx);
+    const hasQa = declaresScript(ctx, NODE_SCRIPTS.qa) || hasDeclaredLocalQa(ctx);
     return namedOutcome(
       'qa:starter or qa:standard script declared',
       hasQa,
@@ -41,9 +25,8 @@ export const nodeRule: StackAuditRule = {
   },
 
   getTypeCheck: (ctx) => {
-    const pkg = parsePackageJson(ctx);
     const hasTypeCheck =
-      declaresScript(pkg, NODE_SCRIPTS.typeCheck) || NODE_MARKERS.typeCheckConfig.isFoundIn(ctx);
+      declaresScript(ctx, NODE_SCRIPTS.typeCheck) || NODE_MARKERS.typeCheckConfig.isFoundIn(ctx);
     return namedOutcome(
       'type-check script declared',
       hasTypeCheck,
@@ -53,9 +36,8 @@ export const nodeRule: StackAuditRule = {
   },
 
   getTestSuite: (ctx) => {
-    const pkg = parsePackageJson(ctx);
     const hasTestSuite =
-      declaresScript(pkg, NODE_SCRIPTS.tests) || NODE_MARKERS.tests.isFoundIn(ctx);
+      declaresScript(ctx, NODE_SCRIPTS.tests) || NODE_MARKERS.tests.isFoundIn(ctx);
     return outcome(
       hasTestSuite,
       'package.json test script or test runner configuration detected (tests not executed).',

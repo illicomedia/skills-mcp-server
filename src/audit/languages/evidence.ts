@@ -2,7 +2,7 @@ import type { AuditContext } from '../context.types.js';
 
 /**
  * Shared, stack-agnostic evidence helpers for language rules.
- * Presence-only: no framework detection, no config parsing beyond trivial Makefile targets.
+ * Presence-only: no framework detection, and the Makefile only for its target names.
  */
 
 /** How deep to scan for conventional *_test.* source files. */
@@ -13,10 +13,7 @@ export function hasDeclaredLocalQa(ctx: AuditContext): boolean {
   return ctx.stack.hasMakefile || ctx.stack.hasLocalQaRunner;
 }
 
-/** A Makefile that declares a `test:` target (content check only, target not executed). */
+/** A Makefile target named test or test-something (declared only, never run). */
 export function hasMakefileTestTarget(ctx: AuditContext): boolean {
-  if (!ctx.fileExists('Makefile')) {
-    return false;
-  }
-  return (ctx.readFile('Makefile') ?? '').includes('test:');
+  return [...ctx.makefileTargets].some((name) => name.startsWith('test'));
 }
