@@ -19,6 +19,12 @@ const USER_LICENSE_PATH = ['.config', 'fredo-qa', 'license.json'];
 
 const PROJECT_LICENSE_FILE = '.qa-license.json';
 
+/**
+ * How to provide a license, true for every client: the license file first, since a modern
+ * (stateless) client has no set_license_key, which only initialize-handshake clients have.
+ */
+const LICENSE_HOW_TO = `a signed license file at ~/.config/fredo-qa/license.json or ${PROJECT_LICENSE_FILE} in the project, or the license_key argument of a tool that takes one (clients that use the initialize handshake can also call 'set_license_key')`;
+
 const UNUSABLE_PATH_MESSAGE =
   'License file could not be used: the path is missing, unreadable, or not a valid signed license. Free tier active. To see the exact reason, place the file at ~/.config/fredo-qa/license.json or pass its JSON content instead of its path.';
 
@@ -196,7 +202,7 @@ class LicenseValidator {
       const file = trimmed ? path.resolve(trimmed) : this.#discoverLicenseFile();
       if (!file) {
         return freeTier(
-          `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, place a signed license file at ~/.config/fredo-qa/license.json or ${PROJECT_LICENSE_FILE} in the project, or load it with the 'set_license_key' tool.`,
+          `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, provide ${LICENSE_HOW_TO}.`,
         );
       }
       return readTextBounded(file, MAX_LICENSE_BYTES);
@@ -240,4 +246,4 @@ function validateLicense(source?: string, options: LicenseOptions = {}): License
 }
 
 export type { LicenseKeyType, LicenseOptions, LicenseValidationResult } from './license.types.js';
-export { canonicalJson, PROJECT_LICENSE_FILE, validateLicense };
+export { canonicalJson, LICENSE_HOW_TO, PROJECT_LICENSE_FILE, validateLicense };

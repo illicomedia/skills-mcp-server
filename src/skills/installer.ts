@@ -1,7 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { errorMessage } from '../error-message.js';
-import { validateLicense } from '../license/license.js';
+import { LICENSE_HOW_TO, validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { installedLicense } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
@@ -65,7 +65,7 @@ function entitlementRefusal(
     message:
       `Authentication required: '${meta.id}' (${meta.name}) is ${paid.kind}.\n` +
       `Current active tier: ${license.tier.toUpperCase()}.\n` +
-      `To install, provide a signed ${paid.licenses} license file via the 'set_license_key' tool or at ~/.config/fredo-qa/license.json.\n` +
+      `To install, provide a ${paid.licenses} license: ${LICENSE_HOW_TO}.\n` +
       `${paid.contact}: ${PRICING_URL}`,
   };
 }

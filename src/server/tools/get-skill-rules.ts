@@ -1,3 +1,4 @@
+import { LICENSE_HOW_TO } from '../../license/license.js';
 import { ProvenanceWatermark } from '../../license/watermark.js';
 import { PRICING_URL } from '../../links.js';
 import { validateSafeProjectPath } from '../../security/path-guard.js';
@@ -38,7 +39,7 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   const skill = catalog.availableTo(license.tier).find((s) => s.id === skillId);
 
   if (!skill) {
-    return `# Access Restricted: ${skillId}\nThis skill is a commercial package requiring an active Pro or Enterprise license.\nCurrent tier: **${license.tier.toUpperCase()}**\n\n${license.message}\n\nTo unlock this skill, provide a signed license file with 'set_license_key' or visit:\n${PRICING_URL}`;
+    return `# Access Restricted: ${skillId}\nThis skill is a commercial package requiring an active Pro or Enterprise license.\nCurrent tier: **${license.tier.toUpperCase()}**\n\n${license.message}\n\nTo unlock this skill, provide ${LICENSE_HOW_TO}.\nPurchase or manage licenses: ${PRICING_URL}`;
   }
 
   const files = loadSkillFiles(

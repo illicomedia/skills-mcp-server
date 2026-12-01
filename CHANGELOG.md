@@ -29,6 +29,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Changed
 
+- Every "how to unlock a paid skill" message (`verify_license`, `get_skill_rules`, `install_skill`, `sync_workspace_skills`) names the license file first, then the `license_key` argument, and `set_license_key` only as the way of clients that use the `initialize` handshake: a `2026-07-28` client has none.
 - The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
 - The package `author` is the owner's full name, Frédéric Charles Viallet.
 - Internal modules are reorganized: one module per concern, under a stricter lint.
