@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { after, describe, test } from 'node:test';
-import { runComplianceAudit } from '../../dist/audit/index.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 import { isDirectory } from '../../dist/security/path-guard.js';
 import { SkillNotInstalledError } from '../../dist/skills/catalog.errors.js';
 import { loadSkillFiles } from '../../dist/skills/catalog.js';
@@ -45,7 +45,7 @@ describe('security › project-file-reads', () => {
       fs.rmSync(path.join(dir, name), { force: true });
       execFileSync('mkfifo', [path.join(dir, name)]);
       const { done, out, err } = await runModuleInChild(`
-      import { runComplianceAudit } from ${dist('audit/index.js')};
+      import { runComplianceAudit } from ${dist('audit/run-audit.js')};
       const r = runComplianceAudit(${JSON.stringify(dir)}, { confirm: true });
       console.log('checks', r.results.length);
     `);
@@ -62,7 +62,7 @@ describe('security › project-file-reads', () => {
       fs.rmSync(path.join(dir, name), { force: true });
       fs.symlinkSync('/dev/zero', path.join(dir, name));
       const { done, out, err } = await runModuleInChild(`
-      import { runComplianceAudit } from ${dist('audit/index.js')};
+      import { runComplianceAudit } from ${dist('audit/run-audit.js')};
       const r = runComplianceAudit(${JSON.stringify(dir)}, { confirm: true });
       console.log('checks', r.results.length);
     `);

@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { runComplianceAudit } from '../../dist/audit/index.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 import { expectCheck, makeProject } from '../helpers/audit-fixture.ts';
 
-describe('audit › audit-license-file', () => {
+describe('audit › run-audit-license-file', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-licfile-'));
   after(() => fs.rmSync(root, { recursive: true, force: true }));
 

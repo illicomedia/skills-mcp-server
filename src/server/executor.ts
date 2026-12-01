@@ -1,6 +1,6 @@
 import { validateLicense } from '../license/license.js';
 import type { ToolArguments, ToolSession } from './executor.types.js';
-import { findToolHandler } from './tools/index.js';
+import { findToolHandler } from './tools/registry.js';
 
 /**
  * Dispatches a tools/call to the matching handler. Stateless object (not a class): session

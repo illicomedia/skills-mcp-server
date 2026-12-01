@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { runComplianceAudit } from '../../dist/audit/index.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
 
-describe('audit › audit-stacks', () => {
+describe('audit › run-audit-stacks', () => {
   test('Audit: pure Rust CLI project (e.g. mdbro) passes without Node.js artifacts', () => {
     const report = auditOf({
       'AGENTS.md': '# QA Policy\n',

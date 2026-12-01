@@ -5,7 +5,7 @@ import {
   HANDLER_LIST,
   HANDLERS,
   MCP_TOOLS,
-} from '../../dist/server/tools/index.js';
+} from '../../dist/server/tools/registry.js';
 
 describe('server › tools-registry', () => {
   test('every handler definition name is unique and matches the HANDLERS key', () => {

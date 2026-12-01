@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { after } from 'node:test';
-import { runComplianceAudit } from '../../dist/audit/index.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-git-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
-import { MCP_TOOLS } from '../../dist/server/tools/index.js';
+import { MCP_TOOLS } from '../../dist/server/tools/registry.js';
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { sortedText } from '../helpers/sort.ts';
 
@@ -45,12 +45,10 @@ function mirroredFolder(folder: string): string {
 /** The names a test file in `folder` may start with: its modules and sub-folders. */
 function moduleNames(folder: string): string[] {
   const dir = mirroredFolder(folder);
-  const names = fs
+  return fs
     .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() || SOURCE_EXTENSION.test(entry.name))
     .map((entry) => entry.name.replace(SOURCE_EXTENSION, ''));
-  // src/audit/index.ts runs the audit: its tests are audit-<topic>.
-  return folder === 'audit' ? [...names, 'audit'] : names;
 }
 
 const TOOL_PREFIXES = MCP_TOOLS.map((tool) => `tool-${tool.name.replaceAll('_', '-')}`);
@@ -94,11 +92,11 @@ describe('ci › test-layout', () => {
     );
   });
 
-  test('the rules see every kind of name: modules, the audit, tools, policies and scenarios', () => {
+  test('the rules see every kind of name: modules, tools, policies and scenarios', () => {
     const files = testFiles();
     for (const sample of [
       'skills/catalog-empty-file',
-      'audit/audit-report',
+      'audit/run-audit-report',
       'audit/languages',
       'server/tool-get-skill-rules-path',
       'scripts/release/npm-steps-promote',

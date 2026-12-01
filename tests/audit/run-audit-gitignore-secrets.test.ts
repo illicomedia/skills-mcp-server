@@ -11,7 +11,7 @@ import {
   writeFiles,
 } from '../helpers/git-fixture.ts';
 
-describe('audit › audit-gitignore-secrets', () => {
+describe('audit › run-audit-gitignore-secrets', () => {
   /**
    * Differential tests of the .env and private-key checks against git: the audit may warn when git
    * would ignore a secret (fail closed), never report it ignored when git would commit it.

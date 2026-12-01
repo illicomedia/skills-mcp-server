@@ -11,7 +11,7 @@ import {
   repo,
 } from '../helpers/git-fixture.ts';
 
-describe('audit › audit-gitignore-git', () => {
+describe('audit › run-audit-gitignore-git', () => {
   /**
    * Differential test: the audit's reading of .gitignore is checked against git itself.
    * The audit may warn when git would ignore the file (fail closed), but it must never say

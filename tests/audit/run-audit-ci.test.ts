@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
 
-describe('audit › audit-ci', () => {
+describe('audit › run-audit-ci', () => {
   /** Audits a project with AGENTS.md and `files`, and asserts its CI check passes. */
   function passingCiCheck(files: Record<string, string>) {
     const report = auditOf({ 'AGENTS.md': '', ...files });

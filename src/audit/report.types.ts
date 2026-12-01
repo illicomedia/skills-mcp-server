@@ -1,5 +1,5 @@
 /**
- * Public compliance-report shapes (produced by runComplianceAudit in index.ts).
+ * Public compliance-report shapes (produced by runComplianceAudit in run-audit.ts).
  */
 
 import type { GitForge } from './context.types.js';

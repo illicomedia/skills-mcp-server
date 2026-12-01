@@ -10,14 +10,14 @@ import { governanceChecks } from '../../dist/audit/domains/governance.js';
 import { qualityChecks } from '../../dist/audit/domains/quality.js';
 import { securityChecks } from '../../dist/audit/domains/security.js';
 import { supplyChainChecks } from '../../dist/audit/domains/supply-chain.js';
-import { runComplianceAudit } from '../../dist/audit/index.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
 
-describe('audit › audit-report', () => {
+describe('audit › run-audit-report', () => {
   const OVERCLAIMS = /\b(?:valid|correctly|compliant|ensures?|verified|soundness)\b/iu;
 
   test('Audit: requires confirmation when confirm is false or omitted', () => {

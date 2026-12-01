@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after } from 'node:test';
-import { runComplianceAudit } from '../../dist/audit/index.js';
-import { LANGUAGE_RULES } from '../../dist/audit/languages/index.js';
+import { LANGUAGE_RULES } from '../../dist/audit/languages/rules.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
 
 type AuditReport = ReturnType<typeof runComplianceAudit>;
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { after, describe, test } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import { MCP_TOOLS } from '../../dist/server/tools/index.js';
+import { MCP_TOOLS } from '../../dist/server/tools/registry.js';
 import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';

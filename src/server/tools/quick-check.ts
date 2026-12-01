@@ -1,4 +1,4 @@
-import { runComplianceAudit } from '../../audit/index.js';
+import { runComplianceAudit } from '../../audit/run-audit.js';
 import { confirmOf, projectPathOf } from './context.js';
 import type { ToolHandler } from './types.js';
 

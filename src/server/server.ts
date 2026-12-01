@@ -17,7 +17,7 @@ import {
   parseErrorLine,
   textResult,
 } from './protocol.js';
-import { findToolDefinition, MCP_TOOLS } from './tools/index.js';
+import { findToolDefinition, MCP_TOOLS } from './tools/registry.js';
 import { validateToolParams } from './tools/validate.js';
 
 /** 1 MiB: a DoS guard per JSON-RPC frame. */

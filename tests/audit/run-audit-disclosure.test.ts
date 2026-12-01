@@ -6,7 +6,7 @@ import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { auditOf, expectCheck } from '../helpers/audit-fixture.ts';
 
-describe('audit › audit-disclosure', () => {
+describe('audit › run-audit-disclosure', () => {
   test('Audit: Vite website without security.txt fails web disclosure check', () => {
     const report = auditOf({
       'AGENTS.md': '# QA Policy\n',

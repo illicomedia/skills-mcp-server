@@ -1,7 +1,7 @@
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
-import { resolveAllMatchingRules } from '../languages/index.js';
 import type { RuleOutcome } from '../languages/rule.types.js';
+import { resolveAllMatchingRules } from '../languages/rules.js';
 import { secondaryPass } from '../languages/secondary.js';
 import type { AuditCheckResult } from '../report.types.js';
 

@@ -25,7 +25,6 @@ name.
 | --- | --- |
 | A module `src/<area>/<module>.ts` | `tests/<area>/<module>.test.ts`, or `<module>-<topic>.test.ts` when it needs several files |
 | A nested module `src/<area>/<folder>/<module>.ts` | `tests/<area>/<folder>/<module>.test.ts` (mirror the folder) |
-| The audit run (`src/audit/index.ts`) | `tests/audit/audit-<topic>.test.ts` |
 | An MCP tool, called through the server | `tests/server/tool-<tool-name>[-<topic>].test.ts`, e.g. `tool-get-skill-rules-path` |
 | A maintainer script `scripts/<path>.mjs` | `tests/scripts/<path>.test.ts`, or `<path>-<topic>.test.ts` |
 | A policy over the whole repository (capabilities, source hygiene, script declarations) | `tests/security/` or `tests/scripts/`, named by the policy |
