@@ -8,7 +8,7 @@ export interface ReleaseContext {
   sh(
     command: string,
     args: string[],
-    options?: { cwd?: string; interactive?: boolean; withStderr?: boolean },
+    options?: { cwd?: string; interactive?: boolean; withStderr?: boolean; timeoutMs?: number },
   ): string;
   confirm(question: string): Promise<boolean>;
   smokeServer(installDir: string, version: string): Promise<{ tools: number }>;

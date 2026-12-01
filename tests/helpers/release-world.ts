@@ -6,6 +6,9 @@ import { settled } from './settled.ts';
 
 /** The fake release world shared by the release-step tests: a ReleaseContext over an in-memory repo, npm and GitHub. */
 
+/** The repository's lockfile as a release finds it. */
+const LOCKFILE = "lockfileVersion: '9.0'\n";
+
 /** The repository's trust.ts as a release finds it: the release date of the previous build. */
 const TRUST_TS = "export const RELEASE_DATE = '2026-10-23T00:00:00Z';\n";
 
@@ -38,6 +41,8 @@ export interface World {
   publisher: string | null;
   listedVersions: string[] | null;
   npmMcpName: string;
+  /** What `pnpm update --latest --lockfile-only` finds: nothing due, a move, or a failure. */
+  dependencies: 'current' | 'direct' | 'indirect' | 'offline' | 'timeout';
   stage: { id: string; version: string; shasum: string; afterPolls: number } | null;
   run:
     | { status: string; conclusion: string | null; html_url: string }
@@ -76,6 +81,7 @@ export function fakeWorld(overrides: Partial<World> = {}) {
     publisher: '2026/11/03 10:00:00 mcp-publisher v1.8.9 (commit: abc, built: x)',
     listedVersions: [],
     npmMcpName: 'io.github.illicomedia/skills-mcp-server',
+    dependencies: 'current',
     stage: null,
     run: null,
     releaseSha1: null,
@@ -85,7 +91,8 @@ export function fakeWorld(overrides: Partial<World> = {}) {
   };
   const files = new Map<string, string>([
     [path.join(PKG_DIR, 'CHANGELOG.md'), CHANGELOG],
-    [path.join(PKG_DIR, 'package.json'), '{}'],
+    [path.join(PKG_DIR, 'package.json'), JSON.stringify({ devDependencies: { knip: '6.48.0' } })],
+    [path.join(PKG_DIR, 'pnpm-lock.yaml'), LOCKFILE],
     [path.join(PKG_DIR, 'src', 'license', 'trust.ts'), TRUST_TS],
   ]);
   const calls: string[] = [];
@@ -136,9 +143,17 @@ export function fakeWorld(overrides: Partial<World> = {}) {
     writeFile: (file, text) => {
       files.set(file, text);
     },
-    listDir: (dir) => dirs.get(dir) ?? [],
+    listDir: (dir) =>
+      dirs.get(dir) ??
+      [...files.keys()]
+        .filter((file) => path.dirname(file) === dir)
+        .map((file) => path.basename(file)),
     copy: (from, to) => {
       calls.push(`copy ${from} ${to}`);
+      const text = files.get(from);
+      if (text !== undefined) {
+        files.set(to, text);
+      }
     },
     summary: (markdown) => {
       summaries.push(markdown);

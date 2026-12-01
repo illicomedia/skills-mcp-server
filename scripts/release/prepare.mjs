@@ -8,6 +8,7 @@ import { extractChangelogSection, stampChangelog, stampReleaseDate } from './cha
 import { ciProblem, githubRepoSlug } from './checks.mjs';
 import { smoke } from './ci.mjs';
 import { git, RELEASE_BRANCH } from './context.mjs';
+import { dependencyProblem } from './deps.mjs';
 import { LISTING, listingAtVersion, listingReady, readListing } from './listing.mjs';
 import { registryState } from './registry.mjs';
 import { bumpVersion, tagForVersion } from './versions.mjs';
@@ -55,6 +56,12 @@ async function preflight(ctx, pkg, version, { dryRun }) {
   }
   if (registryState(ctx, pkg.name).versions.includes(version)) {
     problems.push(`${pkg.name}@${version} is already on npm, which never allows it again.`);
+  }
+  // Owner rule (R9): dependencies at the newest versions the 7-day rule allows. A check that
+  // cannot run (offline, a registry error, a timeout) refuses the release too.
+  const dependencies = dependencyProblem(ctx);
+  if (dependencies) {
+    problems.push(dependencies);
   }
   if (problems.length > 0) {
     const report = problems.map((problem) => `  - ${problem}`).join('\n');

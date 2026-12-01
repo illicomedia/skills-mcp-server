@@ -113,7 +113,32 @@ export function fakeCommands(
   };
   const npm = (args: string[]): string => npmHandlers[args[0]]?.(args) ?? '';
 
-  const pnpm = (args: string[]): string => {
+  /** `pnpm update --latest --lockfile-only` in `cwd`, as the world's dependencies say. */
+  const pnpmUpdate = (cwd: string): string => {
+    const at = (file: string) => path.join(cwd, file);
+    switch (world.dependencies) {
+      case 'offline':
+        throw new Error(
+          'pnpm update failed (exit 1)\nERR_PNPM_META_FETCH_FAIL getaddrinfo ENOTFOUND registry.npmjs.org',
+        );
+      case 'timeout':
+        throw new Error('pnpm update --latest --lockfile-only did not finish within 120 s');
+      case 'direct':
+        disk.files.set(at('package.json'), JSON.stringify({ devDependencies: { knip: '6.49.0' } }));
+        disk.files.set(at('pnpm-lock.yaml'), "lockfileVersion: '9.0'\n# knip 6.49.0\n");
+        return '';
+      case 'indirect':
+        disk.files.set(at('pnpm-lock.yaml'), "lockfileVersion: '9.0'\n# picomatch 4.0.8\n");
+        return '';
+      default:
+        return '';
+    }
+  };
+
+  const pnpm = (args: string[], options: ShOptions): string => {
+    if (args[0] === 'update') {
+      return pnpmUpdate(options.cwd as string);
+    }
     if (args[0] === 'run' && args[1] === world.failScript) {
       throw new Error(`${args[1]} failed`);
     }
@@ -153,6 +178,6 @@ export function fakeCommands(
     if (command === 'mcp-publisher') {
       return publisher(args, options);
     }
-    return pnpm(args);
+    return pnpm(args, options);
   };
 }

@@ -5,6 +5,7 @@
 
 import { unreleasedSummary } from './changelog.mjs';
 import { git, RELEASE_BRANCH } from './context.mjs';
+import { dependencyProblem } from './deps.mjs';
 import { registryState } from './registry.mjs';
 import { tagForVersion } from './versions.mjs';
 
@@ -81,6 +82,10 @@ export function status(ctx, pkg) {
   }
   const { unpushed, dirty } = workingTreeState(ctx);
   const commitsSinceTag = pendingCommits(ctx, version);
+  const dependencies = dependencyProblem(ctx);
+  if (dependencies) {
+    ctx.warn(dependencies);
+  }
 
   const notes = unreleasedSummary(ctx.readFile(ctx.join(ctx.pkgDir, 'CHANGELOG.md')));
   if (notes.entries > 0) {

@@ -78,7 +78,13 @@ describe('scripts › release › prepare', () => {
     });
     assert.ok(logs.some((line) => line.includes('Preflight would fail')));
     assert.strictEqual(files.get('/repo/CHANGELOG.md'), CHANGELOG);
-    assert.ok(!(has(calls, 'pnpm') || has(calls, 'git commit')));
+    // The one pnpm command a dry-run may run: the dependency check, on a throwaway copy.
+    const pnpm = calls.filter((call) => call.startsWith('pnpm'));
+    assert.deepEqual(
+      pnpm.filter((call) => !/^pnpm update --latest --lockfile-only @\/tmp\//u.test(call)),
+      [],
+    );
+    assert.ok(!has(calls, 'git commit'));
   });
 
   test('prepare: a clean dry-run only prints the plan', async () => {
@@ -189,5 +195,19 @@ describe('scripts › release › prepare', () => {
       calls.includes('git checkout -- package.json CHANGELOG.md src/license/trust.ts server.json'),
     );
     assert.ok(!has(calls, 'git commit'));
+  });
+
+  test('prepare: dependencies that are due, or a check that cannot run, refuse the release', async () => {
+    const cases = [
+      ['direct', /knip 6\.48\.0 -> 6\.49\.0/u],
+      ['offline', /Could not check the dependencies/u],
+    ] as const;
+    await Promise.all(
+      cases.map(async ([dependencies, reason]) => {
+        const world = fakeWorld({ dependencies });
+        await assert.rejects(prepare(world.ctx, PKG, { bump: 'minor', yes: true }), reason);
+        assert.ok(!world.calls.some((call) => call.startsWith('git commit')), dependencies);
+      }),
+    );
   });
 });

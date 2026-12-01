@@ -45,6 +45,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Maintainers (not in the published package)
 
+- `pnpm release` refuses to cut a release while a dependency has a newer version that pnpm allows (at least 7 days old), and `pnpm release` without an action warns about it. pnpm decides, on a throwaway copy of the files it reads (`pnpm update --latest --lockfile-only`: registry metadata only, nothing installed, the repository never touched). A check that cannot run (offline, a registry error, no lockfile, or no answer within 120 s) refuses the release too.
 - Both protocol eras are tested end to end: one stdio process of the built server serves a dual-era client's probe, modern requests and a legacy handshake, interleaved, and writes nothing but JSON-RPC on stdout. The release smoke test checks the modern revision too, on the packed tarball, whenever the build claims it in `get_version`. The end-to-end tests share one stdio client (`tests/helpers/stdio-client.ts`).
 - Dev tools at their newest versions at least 7 days old (`pnpm update --latest`): Biome 2.6.8, jscpd 5.4.3, knip 6.48.0, pnpm 12.23.0 (pinned by hash).
 - The type declarations of the release scripts list every export again: 14 had drifted out of four `.d.mts` files (B12). A test now fails on any runtime export a declaration file misses.
