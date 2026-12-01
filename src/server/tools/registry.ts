@@ -30,12 +30,29 @@ const BY_NAME: ReadonlyMap<string, ToolHandler> = new Map(
   TOOLS.map((tool) => [tool.definition.name, tool]),
 );
 
-/** What tools/list advertises. */
+/**
+ * Tools of the legacy era only: set_license_key sets a session license, and a modern request
+ * keeps no session (it passes `license_key` with the call instead).
+ */
+const LEGACY_ONLY: ReadonlySet<string> = new Set(['set_license_key']);
+
+/** What tools/list advertises to a legacy client. */
 const MCP_TOOLS: readonly McpTool[] = Object.freeze(TOOLS.map((tool) => tool.definition));
 
-/** The tool `name` names, or undefined: only a string can name one. */
-function findTool(name: unknown): ToolHandler | undefined {
-  return typeof name === 'string' ? BY_NAME.get(name) : undefined;
+/** What tools/list advertises to a modern client. */
+const MODERN_TOOLS: readonly McpTool[] = Object.freeze(
+  MCP_TOOLS.filter((tool) => !LEGACY_ONLY.has(tool.name)),
+);
+
+/**
+ * The tool `name` names, or undefined: only a string can name one, and a modern request only a
+ * tool of its era.
+ */
+function findTool(name: unknown, modern = false): ToolHandler | undefined {
+  if (typeof name !== 'string' || (modern && LEGACY_ONLY.has(name))) {
+    return undefined;
+  }
+  return BY_NAME.get(name);
 }
 
-export { findTool, MCP_TOOLS };
+export { findTool, MCP_TOOLS, MODERN_TOOLS };

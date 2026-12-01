@@ -2,7 +2,7 @@
  * JSON-RPC 2.0 request/response shapes used by the MCP stdio server.
  */
 
-interface JsonRpcError {
+export interface JsonRpcError {
   code: number;
   message: string;
   data?: unknown;

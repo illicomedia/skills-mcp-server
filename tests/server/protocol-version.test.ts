@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import {
+  LATEST_LEGACY_PROTOCOL_VERSION,
   LATEST_PROTOCOL_VERSION,
+  MODERN_PROTOCOL_VERSIONS,
   negotiateProtocolVersion,
   SUPPORTED_PROTOCOL_VERSIONS,
 } from '../../dist/server/protocol.js';
@@ -35,15 +37,18 @@ describe('server › protocol-version', () => {
     }
   });
 
-  test('protocol: every supported version is echoed back when the client asks for it', () => {
-    for (const version of SUPPORTED_PROTOCOL_VERSIONS) {
+  test('protocol: initialize echoes every legacy version the client asks for', () => {
+    const legacy = SUPPORTED_PROTOCOL_VERSIONS.filter((v) => !MODERN_PROTOCOL_VERSIONS.includes(v));
+    assert.deepEqual(legacy, ['2024-11-05']);
+    for (const version of legacy) {
       assert.equal(negotiateProtocolVersion(version), version);
       assert.equal(initialize({ protocolVersion: version }).protocolVersion, version);
     }
   });
 
-  test('protocol: an unsupported, future or malformed version gets the latest supported one', () => {
+  test('protocol: initialize answers the latest legacy version to anything else, a modern one included', () => {
     const requests: unknown[] = [
+      ...MODERN_PROTOCOL_VERSIONS, // a modern revision has no handshake
       '1999-01-01',
       '2099-12-31',
       '2026-07-28 ',
@@ -71,7 +76,7 @@ describe('server › protocol-version', () => {
     for (const requested of requests) {
       assert.equal(
         negotiateProtocolVersion(requested),
-        LATEST_PROTOCOL_VERSION,
+        LATEST_LEGACY_PROTOCOL_VERSION,
         `${typeof requested}: ${String(JSON.stringify(requested)).slice(0, 40)}`,
       );
     }
@@ -80,7 +85,7 @@ describe('server › protocol-version', () => {
   test('protocol: initialize survives missing, empty and odd params', () => {
     for (const params of [undefined, {}, { protocolVersion: 5 }, { protocolVersion: null }]) {
       const result = initialize(params as Record<string, unknown> | undefined);
-      assert.equal(result.protocolVersion, LATEST_PROTOCOL_VERSION);
+      assert.equal(result.protocolVersion, LATEST_LEGACY_PROTOCOL_VERSION);
       assert.deepEqual(result.capabilities, { tools: {} });
       assert.equal(result.serverInfo.name, '@illicomedia/skills-mcp-server');
     }
@@ -88,14 +93,15 @@ describe('server › protocol-version', () => {
 
   test('protocol: initialize ignores unrelated client fields and never echoes them', () => {
     const result = initialize({
-      protocolVersion: LATEST_PROTOCOL_VERSION,
+      protocolVersion: LATEST_LEGACY_PROTOCOL_VERSION,
       capabilities: { roots: {} },
       clientInfo: { name: 'evil', version: '9' },
     });
     assert.equal(JSON.stringify(result).includes('evil'), false);
   });
 
-  test('protocol: get_version reports the latest supported version and the supported list', () => {
+  test('protocol: get_version reports the newest version and both eras, newest first', () => {
+    assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS], ['2026-07-28', '2024-11-05']);
     const text = ToolExecutor.execute('get_version', {}, testSession());
     const info = JSON.parse(text);
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);

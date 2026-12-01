@@ -6,8 +6,18 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+### Added
+
+- MCP 2026-07-28, beside the 2024-11-05 handshake: one server serves both eras, in one process, in any order. A request whose `_meta` carries `io.modelcontextprotocol/protocolVersion` or `io.modelcontextprotocol/clientCapabilities`, or `server/discover`, is served statelessly from that request alone; `initialize` keeps the legacy behaviour, so today's clients work unchanged.
+  - `server/discover` answers the modern revisions, the capabilities and the server identity, with a one-hour public cache hint (as `tools/list` does).
+  - Every modern result carries `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`.
+  - A modern request missing a required `_meta` field is `-32602`; an unsupported revision is `-32022` with `data: { supported, requested }`. A legacy revision is reached through `initialize` only.
+  - In the modern era, arguments that fail a tool's input schema are a result flagged `isError`, as the revision says; `ping` and `notifications/initialized` do not exist.
+  - `set_license_key` is legacy-only: a modern request keeps no session. It uses the configured license, the license file, or `license_key` on that call, which serves that call only.
+
 ### Breaking
 
+- `get_version` gives `protocolVersion: "2026-07-28"`, the newest revision the server implements, and `supportedProtocolVersions` lists both eras (`["2026-07-28", "2024-11-05"]`).
 - `tools/call` with an unknown tool name answers `-32602` with `Unknown tool: <name>`, as the MCP specification says; it was `-32601` with `Tool not found`. A `name` that is not a string, or `arguments` that are not an object (`null`, an array, a string), are `-32602` too: an array name such as `["verify_license"]` used to reach the tool of that name.
 - A line that is JSON but not a JSON-RPC 2.0 request answers `-32600 Invalid Request`: `null`, a batch (an array), a number or a string, a `jsonrpc` other than `"2.0"`, a missing or empty `method`, an `id` that is neither a string nor a number, or `params` that are not an object.
 - The package is a command, not a library: `package.json` declares `"exports": { "./package.json": "./package.json" }` and no `main` or `types`, and the tarball ships no type declarations. Running the server (`npx @illicomedia/skills-mcp-server`, the `fredo-qa-mcp-server` bin, or `node <package>/dist/index.js`) is unchanged; importing a module of `dist/` no longer works.

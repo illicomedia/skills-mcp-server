@@ -59,7 +59,8 @@ describe('server › tool-get-version', () => {
     const parsed = JSON.parse(text);
     assert.strictEqual(parsed.version, SERVER_VERSION);
     assert.strictEqual(parsed.package, '@illicomedia/skills-mcp-server');
-    assert.strictEqual(parsed.protocolVersion, '2024-11-05');
+    assert.strictEqual(parsed.protocolVersion, '2026-07-28');
+    assert.deepEqual(parsed.supportedProtocolVersions, ['2026-07-28', '2024-11-05']);
     assert.strictEqual(parsed.skillsCount, 25);
     assert.strictEqual(parsed.licenseTier, 'FREE');
   });

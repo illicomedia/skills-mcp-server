@@ -4,6 +4,14 @@ import type { LicenseOptions } from '../license/license.js';
 import { SKILL_CATALOG, type SkillCatalog } from '../skills/skill-catalog.js';
 import { ToolExecutor } from './executor.js';
 import { LineFramer } from './framing.js';
+import { isObject } from './json.js';
+import {
+  cacheableResult,
+  completeResult,
+  discoverResult,
+  isModernRequest,
+  modernRequestError,
+} from './modern.js';
 import {
   errorResponse,
   INVALID_PARAMS,
@@ -15,10 +23,13 @@ import {
   type JsonRpcResponse,
   METHOD_NOT_FOUND,
   parseErrorLine,
+  serverCapabilities,
   textResult,
 } from './protocol.js';
-import { findTool, MCP_TOOLS } from './tools/registry.js';
+import { findTool, MCP_TOOLS, MODERN_TOOLS } from './tools/registry.js';
 import { validateToolParams } from './tools/validate.js';
+
+type Params = JsonRpcRequest['params'];
 
 /** 1 MiB: a DoS guard per JSON-RPC frame. */
 const MAX_REQUEST_BYTES = 1_048_576;
@@ -39,8 +50,24 @@ function idFromUnknown(value: unknown): JsonRpcId | null {
   return typeof id === 'string' || typeof id === 'number' ? id : null;
 }
 
+/** What a tool call may use: its era, its license, and where a verified license_key goes. */
+interface CallContext {
+  /** MCP 2026-07-28: arguments failing the input schema are a tool error, not a JSON-RPC one. */
+  readonly modern: boolean;
+  readonly license: string | undefined;
+  readonly keepLicense: (key: string) => void;
+}
+
+/** A modern request keeps nothing: a verified `license_key` serves its own call only. */
+function keepNothing(): void {
+  // Stateless by the 2026-07-28 revision: nothing outlives the request.
+}
+
 class FredoQaMcpServer {
-  private licenseKey?: string;
+  /** The license the server was started with: process configuration, read by both eras. */
+  private readonly configuredLicense: string | undefined;
+  /** The legacy session license (set_license_key); a modern request never reads it. */
+  private sessionLicense: string | undefined;
   private readonly licenseOptions: LicenseOptions;
   private readonly catalog: SkillCatalog;
 
@@ -54,17 +81,26 @@ class FredoQaMcpServer {
     licenseOptions: LicenseOptions = {},
     catalog: SkillCatalog = SKILL_CATALOG,
   ) {
-    this.licenseKey = licenseSource;
+    this.configuredLicense = licenseSource;
     this.licenseOptions = licenseOptions;
     this.catalog = catalog;
   }
 
+  /** Sets the legacy session license, as set_license_key does. */
   setLicenseKey(key: string): void {
-    this.licenseKey = key;
+    this.sessionLicense = key;
   }
 
+  /** One request, in the era it selects (a dual-era server, MCP 2026-07-28 versioning). */
   handleRequest(request: JsonRpcRequest): JsonRpcResponse {
     const { id, method, params } = request;
+    return isModernRequest(method, params)
+      ? this.#handleModern(id, method, params)
+      : this.#handleLegacy(id, method, params);
+  }
+
+  /** A request of the legacy era (MCP 2024-11-05, after or without `initialize`). */
+  #handleLegacy(id: JsonRpcId | undefined, method: string, params: Params): JsonRpcResponse {
     switch (method) {
       case 'initialize':
         return initializeResult(id, params);
@@ -75,9 +111,81 @@ class FredoQaMcpServer {
       case 'tools/list':
         return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
       case 'tools/call':
-        return this.callTool(id, params);
+        return this.#callTool(id, params, {
+          modern: false,
+          license: this.sessionLicense ?? this.configuredLicense,
+          keepLicense: (key) => this.setLicenseKey(key),
+        });
       default:
         return errorResponse(id, METHOD_NOT_FOUND, `Method not found: ${method}`);
+    }
+  }
+
+  /** A request of the modern era (MCP 2026-07-28): served from its own `_meta` alone. */
+  #handleModern(id: JsonRpcId | undefined, method: string, params: Params): JsonRpcResponse {
+    const error = modernRequestError(params);
+    if (error !== null) {
+      return { jsonrpc: '2.0', id: id ?? null, error };
+    }
+    switch (method) {
+      case 'server/discover':
+        return { jsonrpc: '2.0', id, result: discoverResult(serverCapabilities()) };
+      case 'tools/list':
+        return { jsonrpc: '2.0', id, result: cacheableResult({ tools: MODERN_TOOLS }) };
+      case 'tools/call': {
+        const response = this.#callTool(id, params, {
+          modern: true,
+          license: this.configuredLicense,
+          keepLicense: keepNothing,
+        });
+        return isObject(response.result)
+          ? { ...response, result: completeResult(response.result) }
+          : response;
+      }
+      default:
+        return errorResponse(id, METHOD_NOT_FOUND, `Method not found: ${method}`);
+    }
+  }
+
+  /**
+   * tools/call, in both eras, in order: a malformed call or an unknown tool (-32602), the
+   * arguments' check (a JSON-RPC error in legacy, an isError result in modern), then the tool.
+   * A tool that fails is a result flagged isError.
+   */
+  #callTool(id: JsonRpcId | undefined, params: Params, context: CallContext): JsonRpcResponse {
+    const name = params?.name;
+    if (typeof name !== 'string') {
+      return errorResponse(
+        id,
+        INVALID_PARAMS,
+        'Invalid params: name must be a tool name (a string).',
+      );
+    }
+    const args = params?.arguments === undefined ? {} : params.arguments;
+    if (!isObject(args)) {
+      return errorResponse(id, INVALID_PARAMS, 'Invalid params: arguments must be an object.');
+    }
+    const tool = findTool(name, context.modern);
+    if (tool === undefined) {
+      return errorResponse(id, INVALID_PARAMS, `Unknown tool: ${name}`);
+    }
+    const invalid = validateToolParams(tool.definition, args);
+    if (invalid) {
+      const message = `Invalid params for tool '${name}': ${invalid}`;
+      return context.modern
+        ? textResult(id, message, true)
+        : errorResponse(id, INVALID_PARAMS, message);
+    }
+    try {
+      const text = ToolExecutor.execute(name, args, {
+        licenseKey: context.license,
+        setLicenseKey: context.keepLicense,
+        licenseOptions: this.licenseOptions,
+        catalog: this.catalog,
+      });
+      return textResult(id, text);
+    } catch (error) {
+      return textResult(id, `Error executing tool '${name}': ${errorMessage(error)}`, true);
     }
   }
 
@@ -117,49 +225,6 @@ class FredoQaMcpServer {
     } catch (error) {
       const message = errorMessage(error);
       return parseErrorLine(`Parse error: ${message}`);
-    }
-  }
-
-  /**
-   * tools/call: a malformed call, an unknown tool or invalid arguments are protocol errors
-   * (-32602); a tool that fails is a result flagged isError.
-   */
-  private callTool(id: JsonRpcId | undefined, params: JsonRpcRequest['params']): JsonRpcResponse {
-    const name = params?.name;
-    if (typeof name !== 'string') {
-      return errorResponse(
-        id,
-        INVALID_PARAMS,
-        'Invalid params: name must be a tool name (a string).',
-      );
-    }
-    const args = params?.arguments === undefined ? {} : params.arguments;
-    if (typeof args !== 'object' || args === null || Array.isArray(args)) {
-      return errorResponse(id, INVALID_PARAMS, 'Invalid params: arguments must be an object.');
-    }
-    const tool = findTool(name);
-    if (tool === undefined) {
-      return errorResponse(id, INVALID_PARAMS, `Unknown tool: ${name}`);
-    }
-    const validationError = validateToolParams(tool.definition, args as Record<string, unknown>);
-    if (validationError) {
-      return errorResponse(
-        id,
-        INVALID_PARAMS,
-        `Invalid params for tool '${name}': ${validationError}`,
-      );
-    }
-    try {
-      const text = ToolExecutor.execute(name, args as Record<string, unknown>, {
-        licenseKey: this.licenseKey,
-        setLicenseKey: (key) => this.setLicenseKey(key),
-        licenseOptions: this.licenseOptions,
-        catalog: this.catalog,
-      });
-      return textResult(id, text);
-    } catch (error) {
-      const message = errorMessage(error);
-      return textResult(id, `Error executing tool '${name}': ${message}`, true);
     }
   }
 }
