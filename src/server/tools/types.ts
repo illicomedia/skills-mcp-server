@@ -28,6 +28,11 @@ export interface ToolHandler {
   title: string;
   /** Its behaviour hints (modern tools/list): see annotations.ts. */
   annotations: ToolAnnotations;
+  /**
+   * For a tool that takes `confirm`: the question a modern client shows the user before the work
+   * runs (confirmation.ts), from the checked project folder. Values are JSON-quoted.
+   */
+  question?: (project: string, args: ToolArguments, catalog: SkillCatalog) => string;
   /** The schema of its answer, for a tool that answers a JSON object (modern tools/list). */
   outputSchema?: JsonSchema;
   /** Its answer: text, or a JSON object (sent as text, and as structured content to a modern client). */

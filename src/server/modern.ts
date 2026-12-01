@@ -4,6 +4,7 @@
  * and is served from them alone. Every result carries `resultType` and the server's identity.
  */
 
+import type { ConfirmationContext } from './confirmation.js';
 import { isObject, type JsonObject, own } from './json.js';
 import { INVALID_PARAMS, MODERN_PROTOCOL_VERSIONS, serverInfo } from './protocol.js';
 import type { JsonRpcError } from './protocol.types.js';
@@ -69,6 +70,18 @@ function modernRequestError(params: unknown): JsonRpcError | null {
   return isObject(own(meta, CAPABILITIES_KEY)) ? null : missing(CAPABILITIES_KEY, 'an object');
 }
 
+/**
+ * What a modern request says about confirmations: its declared capabilities and its
+ * `inputResponses`, own properties only. Called once `modernRequestError` passed, so `params` is
+ * an object whose `_meta` declares the capabilities as an object.
+ */
+function confirmationContext(params: JsonObject): ConfirmationContext {
+  return {
+    capabilities: own(metaOf(params), CAPABILITIES_KEY) as JsonObject,
+    inputResponses: own(params, 'inputResponses'),
+  };
+}
+
 /** A modern result: the method's result, `resultType` (complete unless set) and the server identity. */
 function completeResult(result: JsonObject): JsonObject {
   return { resultType: 'complete', ...result, _meta: { [SERVER_INFO_KEY]: serverInfo() } };
@@ -84,4 +97,11 @@ function discoverResult(capabilities: JsonObject): JsonObject {
   return cacheableResult({ supportedVersions: [...MODERN_PROTOCOL_VERSIONS], capabilities });
 }
 
-export { cacheableResult, completeResult, discoverResult, isModernRequest, modernRequestError };
+export {
+  cacheableResult,
+  completeResult,
+  confirmationContext,
+  discoverResult,
+  isModernRequest,
+  modernRequestError,
+};

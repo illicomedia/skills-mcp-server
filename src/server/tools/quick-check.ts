@@ -1,4 +1,5 @@
 import { runComplianceAudit } from '../../audit/run-audit.js';
+import { quoted } from '../confirmation.js';
 import { READS_ANY_FOLDER } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import { BOOLEAN, INTEGER, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
@@ -65,7 +66,13 @@ function run({ args }: Parameters<ToolHandler['run']>[0]) {
   return runComplianceAudit(projectPathOf(args), { confirm: confirmOf(args) });
 }
 
+/** What the user is asked before the project is read (modern clients that can show a form). */
+function question(project: string): string {
+  return `Allow "quick_check" to read the files of ${quoted(project)} for its checks? Nothing is written.`;
+}
+
 const quickCheck: ToolHandler = {
+  question,
   definition,
   title: 'Preflight QA audit',
   annotations: READS_ANY_FOLDER,

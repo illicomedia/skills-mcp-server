@@ -2,12 +2,14 @@ import process from 'node:process';
 import { errorMessage } from '../error-message.js';
 import type { LicenseOptions } from '../license/license.js';
 import { SKILL_CATALOG, type SkillCatalog } from '../skills/skill-catalog.js';
+import { type ConfirmationContext, confirmationGate } from './confirmation.js';
 import { ToolExecutor } from './executor.js';
 import { LineFramer } from './framing.js';
 import { isObject } from './json.js';
 import {
   cacheableResult,
   completeResult,
+  confirmationContext,
   discoverResult,
   isModernRequest,
   modernRequestError,
@@ -27,6 +29,7 @@ import {
   textResult,
 } from './protocol.js';
 import { findTool, MCP_TOOLS, MODERN_TOOLS } from './tools/registry.js';
+import type { ToolHandler, ToolOutput } from './tools/types.js';
 import { validateToolParams } from './tools/validate.js';
 
 type Params = JsonRpcRequest['params'];
@@ -56,11 +59,65 @@ interface CallContext {
   readonly modern: boolean;
   readonly license: string | undefined;
   readonly keepLicense: (key: string) => void;
+  /** Modern only: what the request says about confirming a write (confirmation.ts). */
+  readonly confirmation?: ConfirmationContext;
 }
 
 /** A modern request keeps nothing: a verified `license_key` serves its own call only. */
 function keepNothing(): void {
   // Stateless by the 2026-07-28 revision: nothing outlives the request.
+}
+
+/** A tools/call whose name, arguments and tool are known and valid. */
+interface ResolvedCall {
+  readonly name: string;
+  readonly tool: ToolHandler;
+  readonly args: Record<string, unknown>;
+}
+
+/**
+ * What a tools/call asks for, or why it cannot be served: a malformed call or an unknown tool, or
+ * arguments that fail the tool's input schema (`invalidArguments`: a tool error in modern).
+ */
+function resolveCall(
+  params: Params,
+  modern: boolean,
+): ResolvedCall | { error: string; invalidArguments?: true } {
+  const name = params?.name;
+  if (typeof name !== 'string') {
+    return { error: 'Invalid params: name must be a tool name (a string).' };
+  }
+  const args = params?.arguments === undefined ? {} : params.arguments;
+  if (!isObject(args)) {
+    return { error: 'Invalid params: arguments must be an object.' };
+  }
+  const tool = findTool(name, modern);
+  if (tool === undefined) {
+    return { error: `Unknown tool: ${name}` };
+  }
+  const invalid = validateToolParams(tool.definition, args);
+  return invalid
+    ? { error: `Invalid params for tool '${name}': ${invalid}`, invalidArguments: true }
+    : { name, tool, args };
+}
+
+/**
+ * A tool's answer as a result: text as is; a JSON object as text for every client and, for a
+ * modern one, as the same object in structuredContent (2026-07-28: a tool with an outputSchema
+ * returns structuredContent, and should also return it serialized as text).
+ */
+function toolResult(
+  id: JsonRpcId | undefined,
+  output: ToolOutput,
+  modern: boolean,
+): JsonRpcResponse {
+  if (typeof output === 'string') {
+    return textResult(id, output);
+  }
+  const response = textResult(id, JSON.stringify(output, null, 2));
+  return modern
+    ? { ...response, result: { ...(response.result as object), structuredContent: output } }
+    : response;
 }
 
 class FredoQaMcpServer {
@@ -137,6 +194,7 @@ class FredoQaMcpServer {
           modern: true,
           license: this.configuredLicense,
           keepLicense: keepNothing,
+          confirmation: confirmationContext(params as Record<string, unknown>),
         });
         return isObject(response.result)
           ? { ...response, result: completeResult(response.result) }
@@ -149,53 +207,43 @@ class FredoQaMcpServer {
 
   /**
    * tools/call, in both eras, in order: a malformed call or an unknown tool (-32602), the
-   * arguments' check (a JSON-RPC error in legacy, an isError result in modern), then the tool.
-   * A tool that fails is a result flagged isError.
+   * arguments' check (a JSON-RPC error in legacy, an isError result in modern), the user's
+   * confirmation (modern), then the tool. A tool that fails is a result flagged isError.
    */
   #callTool(id: JsonRpcId | undefined, params: Params, context: CallContext): JsonRpcResponse {
-    const name = params?.name;
-    if (typeof name !== 'string') {
-      return errorResponse(
-        id,
-        INVALID_PARAMS,
-        'Invalid params: name must be a tool name (a string).',
-      );
-    }
-    const args = params?.arguments === undefined ? {} : params.arguments;
-    if (!isObject(args)) {
-      return errorResponse(id, INVALID_PARAMS, 'Invalid params: arguments must be an object.');
-    }
-    const tool = findTool(name, context.modern);
-    if (tool === undefined) {
-      return errorResponse(id, INVALID_PARAMS, `Unknown tool: ${name}`);
-    }
-    const invalid = validateToolParams(tool.definition, args);
-    if (invalid) {
-      const message = `Invalid params for tool '${name}': ${invalid}`;
-      return context.modern
-        ? textResult(id, message, true)
-        : errorResponse(id, INVALID_PARAMS, message);
+    const call = resolveCall(params, context.modern);
+    if ('error' in call) {
+      return call.invalidArguments && context.modern
+        ? textResult(id, call.error, true)
+        : errorResponse(id, INVALID_PARAMS, call.error);
     }
     try {
-      const output = ToolExecutor.execute(name, args, {
-        licenseKey: context.license,
-        setLicenseKey: context.keepLicense,
-        licenseOptions: this.licenseOptions,
-        catalog: this.catalog,
-      });
-      if (typeof output === 'string') {
-        return textResult(id, output);
-      }
-      // A JSON answer: as text for every client, and as the same object, structured, for a modern
-      // one (2026-07-28: a tool with an outputSchema returns structuredContent, and should also
-      // return it serialized as text).
-      const response = textResult(id, JSON.stringify(output, null, 2));
-      return context.modern
-        ? { ...response, result: { ...(response.result as object), structuredContent: output } }
-        : response;
+      return this.#runTool(id, call, context);
     } catch (error) {
-      return textResult(id, `Error executing tool '${name}': ${errorMessage(error)}`, true);
+      return textResult(id, `Error executing tool '${call.name}': ${errorMessage(error)}`, true);
     }
+  }
+
+  /** The confirmation step (modern), then the tool; what either answers. */
+  #runTool(id: JsonRpcId | undefined, call: ResolvedCall, context: CallContext): JsonRpcResponse {
+    const { name, tool, args } = call;
+    if (context.confirmation !== undefined) {
+      // Modern: the user, not the model, may have to confirm the work first.
+      const gate = confirmationGate(context.confirmation, tool, args, this.catalog);
+      if ('error' in gate) {
+        return { jsonrpc: '2.0', id: id ?? null, error: gate.error };
+      }
+      if ('answer' in gate) {
+        return { jsonrpc: '2.0', id, result: gate.answer };
+      }
+    }
+    const output = ToolExecutor.execute(name, args, {
+      licenseKey: context.license,
+      setLicenseKey: context.keepLicense,
+      licenseOptions: this.licenseOptions,
+      catalog: this.catalog,
+    });
+    return toolResult(id, output, context.modern);
   }
 
   startStdio(): void {

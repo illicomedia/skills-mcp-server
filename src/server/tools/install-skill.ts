@@ -1,4 +1,8 @@
+import path from 'node:path';
 import { installSkill as installSkillIntoProject } from '../../skills/installer.js';
+import type { SkillCatalog } from '../../skills/skill-catalog.js';
+import { quoted, requireKnownSkills, skillsDir } from '../confirmation.js';
+import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import { BOOLEAN, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
@@ -59,7 +63,15 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]) {
   });
 }
 
+/** What the user is asked before the skill is written (modern clients that can show a form). */
+function question(project: string, args: ToolArguments, catalog: SkillCatalog): string {
+  requireKnownSkills([args.skill_id], catalog);
+  const target = path.join(skillsDir(project), String(args.skill_id));
+  return `Allow "install_skill" to install the skill ${quoted(args.skill_id)} into ${quoted(target)}? It writes SKILL.md and LICENSE there, replacing an existing copy.`;
+}
+
 const installSkill: ToolHandler = {
+  question,
   definition,
   title: 'Install a skill',
   annotations: OVERWRITES,
