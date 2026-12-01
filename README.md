@@ -14,23 +14,42 @@ Connects AI coding assistants (**Claude Desktop, Cursor, Google Antigravity, Win
 
 ## Key Highlights
 
-- **Standard MCP Protocol**: speaks JSON-RPC 2.0 over standard I/O (`stdio`). Today it implements MCP revision `2024-11-05`, the legacy revision; the current revision is `2026-07-28` ([specification](https://modelcontextprotocol.info/specification/)). Support for the current revision is planned and will be announced in the [changelog](CHANGELOG.md).
+- **Standard MCP Protocol, both eras**: JSON-RPC 2.0 over standard I/O (`stdio`). It implements the current MCP revision `2026-07-28` (stateless: every request carries its version and capabilities) and the legacy `2024-11-05` handshake that most clients use today. One server process serves both; see [Protocol Support](#protocol-support) ([specification](https://modelcontextprotocol.io/specification/2026-07-28)).
 - **No Runtime Dependencies**: `package.json` declares no `dependencies`; the server only imports Node.js built-in modules (`node:crypto`, `node:fs`, `node:os`, `node:path`, `node:url`). The server itself needs no network connection (downloading skill files and installing the package do; see [Sandboxing Controls](#sandboxing-controls)). The remaining supply-chain surface is this package itself and Node.js.
 - **Three-Tier Safety & Human-in-the-Loop Approval**:
-  - Directory traversal inspection (`quick_check`) and mutating tools (`install_skill`, `sync_workspace_skills`) require explicit user confirmation (`confirm: true`), defaulting to non-destructive previews.
+  - Directory traversal inspection (`quick_check`) and mutating tools (`install_skill`, `sync_workspace_skills`, `prune_skills`) require explicit user confirmation (`confirm: true`), defaulting to non-destructive previews.
+  - With a client that supports MCP elicitation (revision `2026-07-28`), `confirm: true` from the agent is not enough: the server asks **you** through your client, and the work runs only on your approval.
   - Many MCP clients also show their own authorization prompt before a tool runs. That prompt belongs to your client, not to this server, so do not rely on it alone.
   - Strict path traversal (`..`), system root (`/etc`, `/`), and credential vault (`~/.ssh`, `~/.aws`) write containment guards.
 - **Modular Static Preflight Sensor (`quick_check`)**: Fast static intake inspection assessing repository governance, security, quality gates, supply chain, and DevOps across 8 language stacks plus a generic fallback, with user-confirmed directory traversal and zero arbitrary code execution.
 - **Signed, Offline License Verification**: Pro and Enterprise skills unlock from a digitally signed license file, checked locally with no network. Version retention follows the terms of sale. Open-source MIT skills remain free and unlocked forever.
-- **Provenance Watermark**: Skill rules served or installed through this server start with a provenance comment giving the license id and the skill, never a name or an email: these files are committed and sent to AI providers. It helps trace where a copy came from; it is a deterrent, not a technical protection, because anyone can delete it.
+- **Provenance Watermark**: Skill rules served or installed through this server start with a provenance comment giving the license id (and the seat id for a seat file) and the skill, never a name or an email: these files are committed and sent to AI providers. It helps trace where a copy came from; it is a deterrent, not a technical protection, because anyone can delete it.
 
 ---
+
+## Protocol Support
+
+| | Current revision `2026-07-28` | Legacy revision `2024-11-05` |
+| --- | --- | --- |
+| How a client starts | Each request carries `_meta` `io.modelcontextprotocol/protocolVersion` and `clientCapabilities`; a client may probe with `server/discover` | The `initialize` handshake |
+| State between requests | None: each request stands alone | The session license of `set_license_key` |
+| `tools/list` | Titles, `annotations` (`readOnlyHint`, `destructiveHint`, `openWorldHint: false`), `outputSchema` for JSON tools; cacheable (`ttlMs` one hour, `cacheScope: "public"`) | Names, descriptions and input schemas |
+| Tool results | `resultType`, `structuredContent` for JSON tools, the server identity in `_meta` | Text content |
+| Arguments failing a tool's schema | A tool result with `isError: true`, so the agent can correct them | Error `-32602` |
+| Write confirmation | Your approval through elicitation when the client supports it; otherwise `confirm: true` | `confirm: true` |
+| Protocol errors | `-32602` for a missing `_meta` field; `-32022` for an unsupported version, with `data.supported` and `data.requested` | Standard JSON-RPC errors |
+
+In both eras an unknown tool is error `-32602` (`Unknown tool: <name>`). A single server process
+answers both eras at once, so a client that probes with `server/discover` and a client that sends
+`initialize` can share it. `ping` and `notifications/initialized` exist in the legacy revision only.
 
 ## Tool Safety Model: Read-Only Queries, Directory Traversal, and Write Actions
 
 MCP tools in this server are divided into three distinct security tiers:
 
-> **Skill files are not bundled.** This package contains the catalog metadata, the license checks and the audit engine, but no `SKILL.md`. Skills are read from the project: `skills/<id>/SKILL.md`, `skills/{free,pro,enterprise}/<id>/SKILL.md` or `.agents/skills/<id>/SKILL.md`. Download a skill from `https://www.illicomedia.com/qa-skills/skills/<id>` and extract it there. When a skill is missing, `get_skill_rules` and `install_skill` fail with these instructions instead of generating content.
+> **Skill files are not bundled.** This package contains the catalog metadata, the license checks and the audit engine, but no `SKILL.md`. Skills are read from the project: `skills/<id>/SKILL.md`, `skills/{free,pro,enterprise}/<id>/SKILL.md` or `.agents/skills/<id>/SKILL.md`. Download a skill from `https://www.illicomedia.com/qa-skills/skills/<id>` and extract the whole folder there: every published skill has its `LICENSE` next to its `SKILL.md`, and a `SKILL.md` without it is blocked as not published by Fredo QA. When a skill is missing or incomplete, `get_skill_rules` and `install_skill` fail with these instructions instead of generating content.
+
+> **Only published skills are served.** Each server release pins the published versions of every skill: the SHA3-512 of its `SKILL.md` and `LICENSE`, for the current version and up to two before it. Every time a skill is read (`get_skill_rules`, `install_skill`, `sync_workspace_skills`), its two files must match one of them together. An installed paid copy is compared without what `install_skill` added (the provenance line on top, the activation lines of its `LICENSE`). The current version is served as is; an older published version is served with a one-line notice naming the current one and its download page; anything else (an edited or damaged file, or a version older than the window) is refused without showing its content: reinstall it, and keep project-specific adjustments in `.qa-exceptions.yaml`, never in the skill.
 
 ### 1. Read-Only Queries (No Writes)
 These tools never write to disk. `get_skill_rules` reads the installed `SKILL.md` from `project_path`, or from the server's working directory (the folder your client starts it in) when `project_path` is omitted; the others are in-memory lookups:
@@ -47,7 +66,7 @@ Because this tool accesses the filesystem (it reads the config files it audits a
 
 ### 3. Mutating & Write Tools (Filesystem Modifications & Archiving — Requires User Confirmation)
 These tools modify files or directory structures in the target project's `.agents/` directory:
-- `install_skill`: Installs a specific skill's `SKILL.md` and `LICENSE`. **Requires `confirm: true`**.
+- `install_skill`: Installs a specific skill's `SKILL.md` and its published `LICENSE` (a paid skill's `LICENSE` gets the activation lines of your license). **Requires `confirm: true`**.
 - `sync_workspace_skills`: Scans project tech stacks and installs all matching skills. **Requires `confirm: true`**.
 - `prune_skills`: Safely prunes unneeded skills by moving them to `.agents/.archive/`. **Non-destructive**: files are archived, not deleted, keeping them fully recoverable while removing noise from the AI agent context. **Requires `confirm: true`**.
 
@@ -82,6 +101,7 @@ These tools modify files or directory structures in the target project's `.agent
    If an assistant invokes `quick_check`, `install_skill`, or `sync_workspace_skills` without `confirm: true`, **no filesystem traversal or file writing occurs**. The server returns a structured dry-run response outlining the target directory and scope, prompting the agent to ask the human developer for approval.
 2. **Explicit Confirmation (`confirm: true`)**:  
    Directory traversal or file modifications only execute when `confirm: true` is explicitly provided after user agreement.
+   With a client that supports MCP elicitation (revision `2026-07-28`), the server does not take the agent's word for it: `confirm: true` makes it ask you through your client what will change and where, and it runs only when you tick "Allow" and accept. Declining, cancelling or leaving the box unticked changes nothing. A prompt-injected agent cannot answer that form. Clients without elicitation cannot ask you, so there `confirm: true` from the agent is the confirmation.
 3. **Host Client Confirmation Prompts**:  
    Many MCP clients also display their own confirmation prompt before running a tool. This depends on the client and its settings; the server does not control it.
 4. **Security Containment Boundaries**:  
@@ -106,8 +126,8 @@ These tools modify files or directory structures in the target project's `.agent
 | `sync_workspace_skills` | ✏️ Mutating | `{ project_path?: string, skills?: string[], license_key?: string, confirm?: boolean }` | Auto-detects project stack and installs matching skills. **Requires `confirm: true`** to write files; otherwise returns a dry-run preview. |
 | `prune_skills` | 📦 Archiving | `{ project_path?: string, keep_skills?: string[], confirm?: boolean }` | Safely archives unneeded skills from `.agents/skills/` to `.agents/.archive/` based on project stacks. **Non-destructive** (moves files). **Requires `confirm: true`**; otherwise returns safe preview. |
 | `verify_license` | 🔍 In-Memory | `{ license_key?: string }` | Validates the license signature, tier (Free, Pro, Enterprise), licensee, expiration, and version retention status. |
-| `set_license_key` | ⚙️ In-Memory | `{ license_key: string }` | Sets the signed license file (path or JSON content) in memory for the active session without restarting. A license that does not verify is reported and leaves the session license unchanged (`sessionUpdated: false`). |
-| `get_version` | 🔍 In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2024-11-05`, also listed as `supportedProtocolVersions`), Node runtime, skills catalog count, and `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`). |
+| `set_license_key` | ⚙️ In-Memory | `{ license_key: string }` | Legacy clients only (`initialize`; a `2026-07-28` request has no session). Sets the signed license file (path or JSON content) in memory for the active session without restarting. A license that does not verify is reported and leaves the session license unchanged (`sessionUpdated: false`). |
+| `get_version` | 🔍 In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2026-07-28`; `supportedProtocolVersions` lists `2026-07-28` and `2024-11-05`), Node runtime, skills catalog count, `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`), and `releasedOn`. A build more than 90 days old also gives `updateAdvice` (here, in `verify_license` and on the startup line): the server makes no network call, so it says a newer version is probably available, with the exact update commands. |
 
 ---
 
@@ -220,13 +240,13 @@ Skill files are still downloaded separately (see "Skill files are not bundled" a
 
 ### Option 2: `npx` (no install step)
 
-Use `npx -y @illicomedia/skills-mcp-server` directly in your client configuration. This needs the npm registry the first time (or a warm npm cache).
+Use `npx -y @illicomedia/skills-mcp-server@^4` directly in your client configuration. The `^4` range runs the newest 4.x each time your client starts the server: fixes and security updates arrive by themselves, and a future 5.0.0, which may change your setup, only when you change the range. This needs the npm registry the first time (or a warm npm cache).
 
 ### How MCP `stdio` Transport Works (and why running in a shell pauses)
 
 When you run `npx @illicomedia/skills-mcp-server` directly in an interactive bash or zsh terminal:
 ```bash
-[fredo-qa-mcp-server] Starting Model Context Protocol server on stdio (PID: 12345)...
+[fredo-qa-mcp-server] Starting Model Context Protocol server on stdio (PID: 12345, version 4.0.0, released 2026-11-20)...
 ```
 ...the process pauses and appears to wait. **This is normal and by design.**
 
@@ -235,19 +255,24 @@ When you run `npx @illicomedia/skills-mcp-server` directly in an interactive bas
 - **Process Isolation**: Only the parent IDE process that spawned the server holds the pipes to talk to it. When the IDE closes, the operating system closes the pipe (`EOF`), and the MCP server terminates instantly with zero zombie processes.
 - **How to test or exit**: If you launched it in a human terminal to test it, simply press `Ctrl+C` to exit. To use the server, configure it in your editor's MCP settings (see [Client Configuration](#client-configuration) below).
 
-### Versions and upgrades
+### Versions, upgrades and staying up to date
 
-An unpinned `npx` configuration can pick up a new release on its own. For teams and CI, pin an exact version so that it only changes when you choose:
+With `@^4` in your configuration, your client runs the newest 4.x each time it starts the server. For teams and CI, pin an exact version so that it only changes when you choose:
 
 ```bash
-npx -y @illicomedia/skills-mcp-server@3.1.0
+npx -y @illicomedia/skills-mcp-server@4.0.0
 ```
+
+The server never updates itself and makes no network call, so it cannot see new releases. It tells you when to update anyway:
+- `get_version` gives `releasedOn`, and `updateAdvice` once the build is more than 90 days old;
+- a seat file can carry signed hints: a newer `server_latest` ("Update available: x.y.z"), or a `server_minimum` above your build (a security notice);
+- `verify_license` and the startup line show the same advice, with the exact command to run.
 
 - **`latest`** is the default and the recommended stable version.
 - **`next`** is a release being tried before it reaches `latest`. Do not use it in production.
 - Version numbers follow [Semantic Versioning](https://semver.org/): a major version can break an existing setup, while minor and patch versions do not. See the [changelog](CHANGELOG.md).
 - A deprecation warning means that version has a known problem, and the message names its replacement.
-- Only the latest major version is supported, in its newest patch. When a new major version ships, older ones reach end of life and are deprecated on npm, with the version to use instead. 1.x and 2.x are end of life: use 3.x.
+- Only the latest major version is supported, in its newest patch. When a new major version ships, older ones reach end of life and are deprecated on npm, with the version to use instead. Of the earlier versions only 3.2.1 is still on npm, and it reaches end of life with 4.0.0: use 4.x. The package is a command: from 4.0.0 its modules cannot be imported (`exports` holds `package.json` only).
 
 ---
 
@@ -270,7 +295,7 @@ npx -y @illicomedia/skills-mcp-server@3.1.0
 }
 ```
 
-*(Or replace `command` with `"npx"` and `args` with `["-y", "@illicomedia/skills-mcp-server"]`)*
+*(Or replace `command` with `"npx"` and `args` with `["-y", "@illicomedia/skills-mcp-server@^4"]`)*
 
 ### 2. Cursor IDE (`.cursor/mcp.json`)
 
@@ -324,7 +349,7 @@ Copilot reads `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`),
   "mcpServers": {
     "fredo-qa": {
       "command": "npx",
-      "args": ["-y", "@illicomedia/skills-mcp-server"]
+      "args": ["-y", "@illicomedia/skills-mcp-server@^4"]
     }
   }
 }
@@ -338,7 +363,7 @@ VS Code's own `.vscode/mcp.json` (or the user-profile `mcp.json`) uses `servers`
     "fredo-qa": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@illicomedia/skills-mcp-server"]
+      "args": ["-y", "@illicomedia/skills-mcp-server@^4"]
     }
   }
 }
@@ -353,7 +378,7 @@ Add the server to `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin\m
   "mcpServers": {
     "fredo-qa": {
       "command": "npx",
-      "args": ["-y", "@illicomedia/skills-mcp-server"]
+      "args": ["-y", "@illicomedia/skills-mcp-server@^4"]
     }
   }
 }
@@ -368,7 +393,7 @@ In the Cline panel, open **MCP Servers** > **Configure** > **Configure MCP Serve
   "mcpServers": {
     "fredo-qa": {
       "command": "npx",
-      "args": ["-y", "@illicomedia/skills-mcp-server"],
+      "args": ["-y", "@illicomedia/skills-mcp-server@^4"],
       "disabled": false,
       "autoApprove": []
     }
@@ -380,7 +405,7 @@ Keep `autoApprove` empty: the mutating tools rely on your approval.
 
 ### 7. Other clients
 
-Any MCP client that starts a local `stdio` server works: give it the command `npx` with the arguments `-y @illicomedia/skills-mcp-server` (or `fredo-qa-mcp-server` when installed globally). Where the configuration lives depends on the client and its version: see its MCP documentation.
+Any MCP client that starts a local `stdio` server works: give it the command `npx` with the arguments `-y @illicomedia/skills-mcp-server@^4` (or `fredo-qa-mcp-server` when installed globally). Where the configuration lives depends on the client and its version: see its MCP documentation.
 
 ---
 
@@ -479,10 +504,13 @@ git rm -r scripts/qa.sh scripts/qa
 
 ## License Verification & Tiered Access
 
-Pro and Enterprise skills require a signed license file (`license.json`, Ed25519 signature, format described by the published JSON Schema).
+Pro and Enterprise skills require a signed license file (`license.json`, Ed25519 signature). Two formats are accepted:
+
+- **Seat file (format 2):** your organization buys seats and assigns one to you on the website; you download your personal seat file from your account. It holds opaque ids only (license, organization, team, seat), no name, email or device data. It is valid for 30 days: download a fresh one before it ends (a removed seat is not renewed). The server checks it offline against this computer's clock. A solo Pro buyer is an organization of one.
+- **License file (format 1):** issued before seats; it keeps working as it always has.
 
 ### License Resolution Order:
-1. Session license: a license loaded with the `set_license_key` tool (or the `license_key` argument of `install_skill` / `sync_workspace_skills`) is used first, for the running session only. A license passed with a call is used for that call and becomes the session license only when it verifies; `verify_license` only inspects and never changes the session.
+1. A license passed with the call: the `license_key` argument of `install_skill`, `sync_workspace_skills`, `get_skill_rules` or `verify_license`, for that call. Legacy clients (`initialize`) also have a session license: one loaded with `set_license_key`, or a `license_key` that verifies on `install_skill`, `sync_workspace_skills` or `get_skill_rules`, is used for the rest of the session; `verify_license` only inspects and never changes it. A `2026-07-28` request is stateless: it never stores a license and never reads the session one.
 2. User config path: `~/.config/fredo-qa/license.json` (recommended: applies to every project)
 3. The server's working directory (the folder your MCP client starts it in; a tool's `project_path` does not change it): `.qa-license.json`. **Add it to `.gitignore`**: the license is yours to use, and committing it to a shared or public repository shares it with everyone who can read the repository.
 
@@ -493,7 +521,9 @@ The server reads no environment variable. **Upgrading from 2.x:** if your MCP co
 `.qa-license.json`) and remove the `env` entry; the variable is ignored since 3.0.
 
 ### Lifetime Version Retention:
-A license unlocks all releases published on or before its `updates_until` date **permanently**. Later server releases gracefully run in free community mode (all MIT skills accessible) without breaking, and without any remote clock or telemetry checks.
+A format 1 license unlocks all releases published on or before its `updates_until` date **permanently**. Later server releases gracefully run in free community mode (all MIT skills accessible) without breaking, and without any remote clock or telemetry checks.
+
+A seat file also covers releases up to its `updates_until`, but only while the seat is current (`valid_until`): when it ends, the server runs in free mode until you download a fresh seat file. `verify_license` shows `seatId`, `validUntil` and the status `SEAT_INACTIVE` for a seat file that has ended or is not valid yet.
 
 ---
 
