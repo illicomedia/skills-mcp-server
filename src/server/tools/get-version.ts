@@ -1,7 +1,10 @@
 import process from 'node:process';
+import { RELEASE_DATE } from '../../license/trust.js';
 import { HELP_URL } from '../../links.js';
 import { SERVER_VERSION } from '../../version.js';
+import { releasedOn } from '../freshness.js';
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '../protocol.js';
+import { adviceOf } from './advice.js';
 import { READ_ONLY } from './annotations.js';
 import { INTEGER, objectOf, STRING, STRINGS, TIER } from './output-schema.js';
 import type { ToolHandler } from './types.js';
@@ -17,16 +20,20 @@ const definition = {
   },
 };
 
-const outputSchema = objectOf({
-  version: STRING,
-  package: STRING,
-  protocolVersion: STRING,
-  supportedProtocolVersions: STRINGS,
-  nodeVersion: STRING,
-  skillsCount: INTEGER,
-  licenseTier: TIER,
-  helpUrl: STRING,
-});
+const outputSchema = objectOf(
+  {
+    version: STRING,
+    package: STRING,
+    protocolVersion: STRING,
+    supportedProtocolVersions: STRINGS,
+    nodeVersion: STRING,
+    skillsCount: INTEGER,
+    licenseTier: TIER,
+    helpUrl: STRING,
+    releasedOn: STRING,
+  },
+  { updateAdvice: STRING },
+);
 
 function run({ license, catalog }: Parameters<ToolHandler['run']>[0]) {
   return {
@@ -38,6 +45,8 @@ function run({ license, catalog }: Parameters<ToolHandler['run']>[0]) {
     skillsCount: catalog.all.length,
     licenseTier: license.tier.toUpperCase(),
     helpUrl: HELP_URL,
+    releasedOn: releasedOn(RELEASE_DATE),
+    ...adviceOf(license),
   };
 }
 

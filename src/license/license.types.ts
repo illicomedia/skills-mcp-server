@@ -25,6 +25,10 @@ export interface LicenseValidationResult {
   seatId?: string;
   /** A seat file's last valid instant, ISO-8601 UTC (format 2). */
   validUntil?: string;
+  /** The newest server release when the seat file was issued, signed by the website (format 2). */
+  serverLatest?: string;
+  /** The oldest server release still supported, signed by the website (format 2). */
+  serverMinimum?: string;
   /** True when this build was released after `updatesUntil`. */
   isExpired: boolean;
   /** True for a verified seat file outside its validity window: expired, or not valid yet. */

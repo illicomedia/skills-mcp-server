@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
+import { RELEASE_DATE } from '../../dist/license/trust.js';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import { SEAT_NOW, seatOptions, signedLicense, signedSeat } from '../helpers/license-fixture.ts';
 import { testSession } from '../helpers/mcp-fixture.ts';
@@ -42,5 +43,21 @@ describe('server › tool-verify-license', () => {
     assert.equal(v1.customer, 'Example Licensee Ltd');
     assert.equal(v1.seatId, null);
     assert.equal(v1.validUntil, null);
+  });
+
+  test('hints signed into a seat file: a newer release is advised, below the minimum first', () => {
+    const latest = verify(signedSeat({ server_latest: '99.0.0' }));
+    assert.match(String(latest.updateAdvice), /^Update available: 99\.0\.0 \(this build is /u);
+    const minimum = verify(signedSeat({ server_latest: '99.0.0', server_minimum: '98.0.0' }));
+    assert.match(String(minimum.updateAdvice), /below the minimum supported version 98\.0\.0/u);
+    // An inactive seat's hints were still signed by the website: they still inform.
+    const lapsed = verify(signedSeat({ server_latest: '99.0.0' }), VALID_UNTIL + 1);
+    assert.match(String(lapsed.updateAdvice), /^Update available: 99\.0\.0/u);
+  });
+
+  test('without hints, a build within 90 days of its release gives no advice', () => {
+    const answer = verify(signedSeat());
+    const age = Date.now() - Date.parse(RELEASE_DATE);
+    assert.equal('updateAdvice' in answer, age > 90 * 86_400_000);
   });
 });

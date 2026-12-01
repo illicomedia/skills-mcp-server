@@ -106,6 +106,17 @@ describe('server › tools › output-schema', () => {
           }),
         },
       ],
+      [
+        'seat, with release hints',
+        {
+          license_key: signedSeat({
+            issued_at: iso(now),
+            valid_until: iso(now + MONTH),
+            server_latest: '99.0.0',
+            server_minimum: '98.0.0',
+          }),
+        },
+      ],
       ['seat, over 92 days', { license_key: signedSeat({ valid_until: '2027-12-20T09:30:00Z' }) }],
     ];
     for (const [label, args] of licenses) {

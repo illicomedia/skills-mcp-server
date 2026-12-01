@@ -1,5 +1,6 @@
 import type { LicenseValidationResult } from '../../license/license.types.js';
 import { PRICING_URL } from '../../links.js';
+import { adviceOf } from './advice.js';
 import { READ_ONLY } from './annotations.js';
 import { BOOLEAN, NULLABLE_STRING, objectOf, oneOf, STRING, TIER } from './output-schema.js';
 import type { ToolHandler } from './types.js';
@@ -37,18 +38,21 @@ const definition = {
   },
 };
 
-const outputSchema = objectOf({
-  status: oneOf('ACTIVE', 'SEAT_INACTIVE', 'UPDATES_ENDED', 'FREE_TIER'),
-  tier: TIER,
-  customer: STRING,
-  licenseId: NULLABLE_STRING,
-  seatId: NULLABLE_STRING,
-  validUntil: NULLABLE_STRING,
-  updatesUntil: NULLABLE_STRING,
-  fallbackMode: BOOLEAN,
-  message: STRING,
-  portal: STRING,
-});
+const outputSchema = objectOf(
+  {
+    status: oneOf('ACTIVE', 'SEAT_INACTIVE', 'UPDATES_ENDED', 'FREE_TIER'),
+    tier: TIER,
+    customer: STRING,
+    licenseId: NULLABLE_STRING,
+    seatId: NULLABLE_STRING,
+    validUntil: NULLABLE_STRING,
+    updatesUntil: NULLABLE_STRING,
+    fallbackMode: BOOLEAN,
+    message: STRING,
+    portal: STRING,
+  },
+  { updateAdvice: STRING },
+);
 
 function run({ license }: Parameters<ToolHandler['run']>[0]) {
   return {
@@ -62,6 +66,7 @@ function run({ license }: Parameters<ToolHandler['run']>[0]) {
     fallbackMode: license.fallbackMode,
     message: license.message,
     portal: PRICING_URL,
+    ...adviceOf(license),
   };
 }
 

@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { RELEASE_DATE } from '../../dist/license/trust.js';
 import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { SERVER_VERSION } from '../../dist/version.js';
-import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
+import { signedSeat, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
+
+/** Seat dates come from the real clock here: the server reads it. */
+const MONTH = 30 * 86_400_000;
+const iso = (ms: number): string => new Date(ms).toISOString();
 
 describe('server › tool-get-version', () => {
   const info = (): Record<string, unknown> =>
@@ -63,5 +68,20 @@ describe('server › tool-get-version', () => {
     assert.deepEqual(parsed.supportedProtocolVersions, ['2026-07-28', '2024-11-05']);
     assert.strictEqual(parsed.skillsCount, 25);
     assert.strictEqual(parsed.licenseTier, 'FREE');
+  });
+
+  test('get_version: the release day of this build, and advice from a signed seat hint', () => {
+    assert.equal(info().releasedOn, RELEASE_DATE.slice(0, 10));
+    const hinted = new FredoQaMcpServer(
+      signedSeat({
+        issued_at: iso(Date.now()),
+        valid_until: iso(Date.now() + MONTH),
+        server_latest: '99.0.0',
+      }),
+      TEST_LICENSE_OPTIONS,
+    );
+    const answer = JSON.parse(callToolText(hinted, 'get_version'));
+    assert.equal(answer.licenseTier, 'PRO');
+    assert.match(answer.updateAdvice, /^Update available: 99\.0\.0/u);
   });
 });

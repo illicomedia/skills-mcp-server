@@ -158,6 +158,8 @@ class LicenseValidator {
       seatId: doc.seat_id,
       validUntil: doc.valid_until,
       updatesUntil: doc.updates_until,
+      ...(doc.server_latest === undefined ? {} : { serverLatest: doc.server_latest }),
+      ...(doc.server_minimum === undefined ? {} : { serverMinimum: doc.server_minimum }),
     };
     const problem = seatProblem(doc, this.#now());
     if (problem !== null) {
