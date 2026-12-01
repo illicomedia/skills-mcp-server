@@ -35,7 +35,7 @@ function readEntries(directory: string): DirEntry[] {
 /** A file's text, or null when it is missing or unreadable. */
 function readText(file: string): string | null {
   try {
-    return exists(file) ? readProjectText(file) : null;
+    return readProjectText(file);
   } catch {
     return null;
   }
@@ -44,7 +44,7 @@ function readText(file: string): string | null {
 /** A folder's entry names, or none when it is missing or unreadable. */
 function readDirAt(dir: string): string[] {
   try {
-    return exists(dir) ? listDir(dir) : [];
+    return listDir(dir);
   } catch {
     return [];
   }
@@ -55,16 +55,12 @@ function readDirAt(dir: string): string[] {
  * Callers keep using the AuditContext shape; this class owns the root path as identity.
  */
 class ProjectAuditContext implements AuditContext {
-  readonly projectPath: string;
   readonly resolvedPath: string;
-  readonly parentPath: string;
   readonly stack: LanguageFlags & StackTraits;
   readonly detectedForge: GitForge;
 
   constructor(projectPath: string) {
-    this.projectPath = projectPath;
     this.resolvedPath = path.resolve(projectPath);
-    this.parentPath = path.dirname(this.resolvedPath);
     const languages = this.#detectLanguages();
     this.stack = { ...languages, ...this.#detectTraits(languages) };
     this.detectedForge = this.#gitForge();
@@ -98,7 +94,7 @@ class ProjectAuditContext implements AuditContext {
 
   hasDir(rel: string): boolean {
     const dir = path.join(this.resolvedPath, rel);
-    return exists(dir) && isDirectory(dir);
+    return isDirectory(dir);
   }
 
   readFile(rel: string): string | null {

@@ -6,6 +6,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { after, describe, test } from 'node:test';
 import { runComplianceAudit } from '../../dist/audit/index.js';
+import { isDirectory } from '../../dist/security/path-guard.js';
 import { SkillNotInstalledError } from '../../dist/skills/catalog.errors.js';
 import { loadSkillFiles } from '../../dist/skills/catalog.js';
 import { runModuleInChild } from '../helpers/child.ts';
@@ -141,6 +142,22 @@ describe('security › project-file-reads', () => {
       } else {
         assert.throws(() => loadSkillFiles('qa-core', dir), SkillNotInstalledError);
       }
+    }
+  });
+
+  test('a folder the server may not look into: what is inside is no folder, and the audit answers', {
+    skip:
+      !posix || process.getuid?.() === 0 ? 'needs POSIX permissions and a non-root user' : false,
+  }, () => {
+    const project = fs.mkdtempSync(path.join(root, 'project-locked-'));
+    fs.mkdirSync(path.join(project, 'locked', 'tests'), { recursive: true });
+    fs.chmodSync(path.join(project, 'locked'), 0o000);
+    try {
+      assert.equal(isDirectory(path.join(project, 'locked', 'tests')), false);
+      assert.equal(isDirectory(path.join(project, 'locked')), true);
+      assert.equal(runComplianceAudit(project).projectPath, project);
+    } finally {
+      fs.chmodSync(path.join(project, 'locked'), 0o700);
     }
   });
 });

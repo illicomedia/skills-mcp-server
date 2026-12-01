@@ -53,9 +53,8 @@ export interface StackTraits {
  * (missing or unreadable paths read as absent, never as errors).
  */
 export interface AuditContext {
-  projectPath: string;
+  /** The project folder, absolute. */
   resolvedPath: string;
-  parentPath: string;
   stack: LanguageFlags & StackTraits;
   detectedForge: GitForge;
 
