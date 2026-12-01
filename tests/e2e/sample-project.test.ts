@@ -1,94 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import process from 'node:process';
-import { createInterface } from 'node:readline';
 import test, { describe } from 'node:test';
 import { SERVER_VERSION } from '../../dist/version.js';
 import { copiedServer, pinsOf, writeSkillSources } from '../helpers/skill-fixture.ts';
+import { StdioMcpClient } from '../helpers/stdio-client.ts';
 
 describe('e2e › sample-project', () => {
-  interface JsonRpcMessage {
-    jsonrpc: string;
-    id?: number | string | null;
-    method?: string;
-    params?: unknown;
-    result?: unknown;
-    error?: { code: number; message: string; data?: unknown };
-  }
-
-  /**
-   * End-to-End Client Harness testing MCP Server against real production codebase: website/
-   */
-  class McpTestClient {
-    private readonly child: ReturnType<typeof spawn>;
-    private readonly pending = new Map<number, (res: JsonRpcMessage) => void>();
-    private nextId = 1;
-    stderrLogs = '';
-
-    constructor(cliPath: string, cwd: string, env: NodeJS.ProcessEnv = {}) {
-      this.child = spawn(process.execPath, [cliPath], {
-        cwd,
-        env: { ...process.env, ...env },
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-
-      this.child.stderr?.on('data', (d) => {
-        this.stderrLogs += d.toString();
-      });
-
-      const { stdout } = this.child;
-      assert.ok(stdout, 'the server is started with a piped stdout');
-      const rl = createInterface({ input: stdout });
-      rl.on('line', (line) => {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          return;
-        }
-        try {
-          const msg = JSON.parse(trimmed) as JsonRpcMessage;
-          if (msg.id !== undefined && msg.id !== null) {
-            const resolver = this.pending.get(Number(msg.id));
-            if (resolver) {
-              this.pending.delete(Number(msg.id));
-              resolver(msg);
-            }
-          }
-        } catch {
-          process.stderr.write(`[McpTestClient] Parse error on line: ${line}\n`);
-        }
-      });
-    }
-
-    sendRequest(method: string, params?: unknown): Promise<JsonRpcMessage> {
-      const id = this.nextId;
-      this.nextId += 1;
-      const req = { jsonrpc: '2.0', id, method, params };
-      return new Promise((resolve, reject) => {
-        this.pending.set(id, resolve);
-        this.child.stdin?.write(`${JSON.stringify(req)}\n`, (err) => {
-          if (err) {
-            reject(err);
-          }
-        });
-      });
-    }
-
-    sendNotification(method: string, params?: unknown): void {
-      const notif = { jsonrpc: '2.0', method, params };
-      this.child.stdin?.write(`${JSON.stringify(notif)}\n`);
-    }
-
-    close(): Promise<number | null> {
-      return new Promise((resolve) => {
-        this.child.on('close', (code) => resolve(code));
-        this.child.stdin?.end();
-      });
-    }
-  }
-
   test('E2E Real Website: Full MCP Agent Lifecycle against website/ application', async () => {
     const fixturesDir = path.resolve(import.meta.dirname, '..', 'fixtures');
     const websiteDir = path.join(fixturesDir, 'sample-website');
@@ -97,11 +16,11 @@ describe('e2e › sample-project', () => {
     const { root: packageRoot, cli: cliPath } = copiedServer(pinsOf(fixturesDir));
 
     // Run from the fixtures folder, where skill sources live under skills/ (the package ships none)
-    const client = new McpTestClient(cliPath, fixturesDir);
+    const client = new StdioMcpClient(cliPath, fixturesDir);
 
     try {
       // 1. Handshake (initialize)
-      const initRes = await client.sendRequest('initialize', {
+      const initRes = await client.request('initialize', {
         protocolVersion: '2024-11-05',
         clientInfo: { name: 'Antigravity Agent', version: '2.0.0' },
         capabilities: {},
@@ -117,10 +36,10 @@ describe('e2e › sample-project', () => {
       assert.match(SERVER_VERSION, /^\d+\.\d+\.\d+$/u);
 
       // Send initialized notification
-      client.sendNotification('notifications/initialized', {});
+      client.notify('notifications/initialized', {});
 
       // 2. Discover Tools (tools/list)
-      const toolsRes = await client.sendRequest('tools/list', {});
+      const toolsRes = await client.request('tools/list', {});
       assert.strictEqual(toolsRes.error, undefined);
       const { tools } = toolsRes.result as { tools: Array<{ name: string }> };
       const toolNames = tools.map((t) => t.name);
@@ -135,7 +54,7 @@ describe('e2e › sample-project', () => {
       assert.ok(toolNames.includes('get_version'));
 
       // 3. Quick Check directly against website/
-      const auditRes = await client.sendRequest('tools/call', {
+      const auditRes = await client.request('tools/call', {
         name: 'quick_check',
         arguments: { project_path: websiteDir, confirm: true },
       });
@@ -184,7 +103,7 @@ describe('e2e › sample-project', () => {
         fs.mkdirSync(path.join(sandboxDir, 'scripts'), { recursive: true });
         fs.writeFileSync(path.join(sandboxDir, 'scripts/build.sh'), '#!/bin/bash\n');
 
-        const syncRes = await client.sendRequest('tools/call', {
+        const syncRes = await client.request('tools/call', {
           name: 'sync_workspace_skills',
           arguments: { project_path: sandboxDir, confirm: true },
         });
@@ -202,7 +121,7 @@ describe('e2e › sample-project', () => {
       }
 
       // 5. Inspect Skill Rules for Free skill (qa-core)
-      const rulesRes = await client.sendRequest('tools/call', {
+      const rulesRes = await client.request('tools/call', {
         name: 'get_skill_rules',
         arguments: { skill_id: 'qa-core' },
       });
@@ -212,7 +131,7 @@ describe('e2e › sample-project', () => {
       assert.match(rulesText, /qa:starter/u);
 
       // 6. Test Free Tier Access Protection on Pro Skill (qa-security)
-      const secRulesRes = await client.sendRequest('tools/call', {
+      const secRulesRes = await client.request('tools/call', {
         name: 'get_skill_rules',
         arguments: { skill_id: 'qa-security' },
       });
@@ -223,7 +142,7 @@ describe('e2e › sample-project', () => {
       assert.match(secRulesText, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
 
       // 7. Verify License Status under Free mode
-      const licStatusRes = await client.sendRequest('tools/call', {
+      const licStatusRes = await client.request('tools/call', {
         name: 'verify_license',
         arguments: {},
       });

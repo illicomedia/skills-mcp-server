@@ -85,6 +85,33 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     await assert.rejects(smokeTestServer(stale, '1.5.0'), /get_version failed/u);
   });
 
+  test('smokeTestServer: a build that claims MCP 2026-07-28 must serve it (server/discover)', async () => {
+    const claims = (version: string) =>
+      `{ content: [{ type: 'text', text: JSON.stringify({ version: '${version}', supportedProtocolVersions: ['2026-07-28', '2024-11-05'] }, null, 2) }] }`;
+    const discover = (version: string, versions = "['2026-07-28']") =>
+      `{ resultType: 'complete', supportedVersions: ${versions}, _meta: { 'io.modelcontextprotocol/serverInfo': { version: '${version}' } } }`;
+    const modern = { ...HEALTHY, 'tools/call': claims('1.5.0') };
+    const serves = fakeServer(RESPONDER({ ...modern, 'server/discover': discover('1.5.0') }));
+    assert.deepStrictEqual(await smokeTestServer(serves, '1.5.0'), { tools: 1 });
+    const refuses = fakeServer(RESPONDER({ ...modern, 'server/discover': 'undefined' }));
+    await assert.rejects(smokeTestServer(refuses, '1.5.0'), /does not offer MCP 2026-07-28/u);
+    const other = fakeServer(
+      RESPONDER({ ...modern, 'server/discover': discover('1.5.0', "['2099-01-01']") }),
+    );
+    await assert.rejects(smokeTestServer(other, '1.5.0'), /does not offer MCP 2026-07-28/u);
+    const stale = fakeServer(RESPONDER({ ...modern, 'server/discover': discover('1.4.1') }));
+    await assert.rejects(
+      smokeTestServer(stale, '1.5.0'),
+      /server\/discover reports version 1\.4\.1, expected 1\.5\.0/u,
+    );
+  });
+
+  test('smokeTestServer: a legacy-only build (3.x) is checked by its handshake alone', async () => {
+    // HEALTHY answers no server/discover: a probe would hang until the timeout.
+    const bin = fakeServer(RESPONDER(HEALTHY));
+    assert.deepStrictEqual(await smokeTestServer(bin, '1.5.0', 2000), { tools: 1 });
+  });
+
   test('smokeTestServer: rejects a server that crashes on start', async () => {
     const bin = fakeServer("throw new Error('missing dist file');");
     await assert.rejects(smokeTestServer(bin, '1.5.0'), /exited/u);

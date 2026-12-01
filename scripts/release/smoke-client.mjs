@@ -11,12 +11,50 @@ const UNSUPPORTED_RUNTIME = /\[FATAL\].*not supported/u;
 
 const DEFAULT_SMOKE_TIMEOUT_MS = 10_000;
 
-/** The ids of the session's three requests, in the order they are sent. */
+/** The ids of the session's requests, in the order they are sent. */
 const INITIALIZE_ID = 1;
 
 const TOOLS_LIST_ID = 2;
 
 const GET_VERSION_ID = 3;
+
+const DISCOVER_ID = 4;
+
+/** The modern revision probed with server/discover, as a dual-era client does. */
+const SMOKE_MODERN_PROTOCOL_VERSION = '2026-07-28';
+
+/** The probe of a dual-era client: a modern request, with the two required `_meta` fields. */
+const DISCOVER_REQUEST = Object.freeze({
+  id: DISCOVER_ID,
+  method: 'server/discover',
+  params: {
+    _meta: {
+      'io.modelcontextprotocol/protocolVersion': SMOKE_MODERN_PROTOCOL_VERSION,
+      'io.modelcontextprotocol/clientCapabilities': {},
+    },
+  },
+});
+
+/** The MCP revisions a get_version answer claims (`supportedProtocolVersions`), else none. */
+function claimedRevisions(text) {
+  const claimed = parseMessage(text)?.supportedProtocolVersions;
+  return Array.isArray(claimed) ? claimed : [];
+}
+
+/** Why a server/discover answer does not serve the modern revision of `expectedVersion`, or null. */
+function discoverProblem(result, expectedVersion) {
+  const modern =
+    result?.resultType === 'complete' &&
+    Array.isArray(result.supportedVersions) &&
+    result.supportedVersions.includes(SMOKE_MODERN_PROTOCOL_VERSION);
+  if (!modern) {
+    return `server/discover does not offer MCP ${SMOKE_MODERN_PROTOCOL_VERSION}`;
+  }
+  const version = result._meta?.['io.modelcontextprotocol/serverInfo']?.version;
+  return version === expectedVersion
+    ? null
+    : `server/discover reports version ${version}, expected ${expectedVersion}`;
+}
 
 /**
  * The answers of a smoke session, by request id: each checks its answer, then sends the next
@@ -62,7 +100,19 @@ function smokeSteps(expectedVersion, send, finish) {
         if (result?.isError || !text.includes(`"version": "${expectedVersion}"`)) {
           return finish(new Error(`tools/call get_version failed: ${text}`));
         }
-        finish(null, { tools });
+        // The build's own claim decides: a legacy-only build (3.x) is verified by its handshake
+        // alone; a build that claims the modern revision must serve it, on the same process.
+        if (!claimedRevisions(text).includes(SMOKE_MODERN_PROTOCOL_VERSION)) {
+          return finish(null, { tools });
+        }
+        send(DISCOVER_REQUEST);
+      },
+    ],
+    [
+      DISCOVER_ID,
+      (result) => {
+        const problem = discoverProblem(result, expectedVersion);
+        finish(problem === null ? null : new Error(problem), { tools });
       },
     ],
   ]);
@@ -82,9 +132,10 @@ export const SMOKE_PROTOCOL_VERSION = '2024-11-05';
 
 /**
  * Starts a built server and runs a real MCP stdio session: initialize, the initialized
- * notification, tools/list, then tools/call get_version. Resolves with the number of tools;
- * rejects when the server crashes, stays silent, speaks no protocol version, reports another
- * version or exposes no tools.
+ * notification, tools/list, tools/call get_version and, when get_version claims the modern
+ * revision, a modern server/discover on the same process (both eras). Resolves with the number of
+ * tools; rejects when the server crashes, stays silent, speaks no protocol version, reports
+ * another version, exposes no tools, or claims the modern revision without serving it.
  */
 export function smokeTestServer(
   command,
