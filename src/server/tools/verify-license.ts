@@ -1,5 +1,6 @@
 import type { LicenseValidationResult } from '../../license/license.types.js';
 import { PRICING_URL } from '../../links.js';
+import { READ_ONLY } from './annotations.js';
 import type { ToolHandler } from './types.js';
 
 /** What verify_license reports: the license works, its updates ended, or the free tier. */
@@ -44,6 +45,11 @@ function run({ license }: Parameters<ToolHandler['run']>[0]): string {
   );
 }
 
-const verifyLicense: ToolHandler = { definition, run };
+const verifyLicense: ToolHandler = {
+  definition,
+  title: 'Check the license',
+  annotations: READ_ONLY,
+  run,
+};
 
 export { verifyLicense };

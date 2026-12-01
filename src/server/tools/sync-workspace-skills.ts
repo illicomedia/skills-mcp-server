@@ -1,4 +1,5 @@
 import { syncWorkspaceSkills as syncSkills } from '../../skills/sync.js';
+import { OVERWRITES } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import type { ToolHandler } from './types.js';
 
@@ -41,6 +42,11 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   }).summaryMessage;
 }
 
-const syncWorkspaceSkills: ToolHandler = { definition, run };
+const syncWorkspaceSkills: ToolHandler = {
+  definition,
+  title: 'Install the skills a project needs',
+  annotations: OVERWRITES,
+  run,
+};
 
 export { syncWorkspaceSkills };

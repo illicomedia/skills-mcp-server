@@ -1,4 +1,5 @@
 import { runComplianceAudit } from '../../audit/run-audit.js';
+import { READS_ANY_FOLDER } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import type { ToolHandler } from './types.js';
 
@@ -32,6 +33,11 @@ function run({ args }: Parameters<ToolHandler['run']>[0]): string {
   );
 }
 
-const quickCheck: ToolHandler = { definition, run };
+const quickCheck: ToolHandler = {
+  definition,
+  title: 'Preflight QA audit',
+  annotations: READS_ANY_FOLDER,
+  run,
+};
 
 export { quickCheck };

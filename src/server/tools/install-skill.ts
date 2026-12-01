@@ -1,4 +1,5 @@
 import { installSkill as installSkillIntoProject } from '../../skills/installer.js';
+import { OVERWRITES } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import type { ToolHandler } from './types.js';
 
@@ -44,6 +45,11 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   );
 }
 
-const installSkill: ToolHandler = { definition, run };
+const installSkill: ToolHandler = {
+  definition,
+  title: 'Install a skill',
+  annotations: OVERWRITES,
+  run,
+};
 
 export { installSkill };

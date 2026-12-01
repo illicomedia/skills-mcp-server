@@ -1,6 +1,6 @@
 /** The tool registry: every MCP tool, its definition and its handler, from one list. */
 
-import type { McpTool } from '../tools.types.js';
+import type { McpTool, ModernTool } from '../tools.types.js';
 import { getSkillRules } from './get-skill-rules.js';
 import { getVersion } from './get-version.js';
 import { installSkill } from './install-skill.js';
@@ -39,9 +39,11 @@ const LEGACY_ONLY: ReadonlySet<string> = new Set(['set_license_key']);
 /** What tools/list advertises to a legacy client. */
 const MCP_TOOLS: readonly McpTool[] = Object.freeze(TOOLS.map((tool) => tool.definition));
 
-/** What tools/list advertises to a modern client. */
-const MODERN_TOOLS: readonly McpTool[] = Object.freeze(
-  MCP_TOOLS.filter((tool) => !LEGACY_ONLY.has(tool.name)),
+/** What tools/list advertises to a modern client: each tool with its title and annotations. */
+const MODERN_TOOLS: readonly ModernTool[] = Object.freeze(
+  TOOLS.filter((tool) => !LEGACY_ONLY.has(tool.definition.name)).map(
+    ({ definition, title, annotations }) => Object.freeze({ ...definition, title, annotations }),
+  ),
 );
 
 /**

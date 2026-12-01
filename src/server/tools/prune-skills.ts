@@ -1,4 +1,5 @@
 import { pruneSkills as pruneProjectSkills } from '../../skills/prune.js';
+import { OVERWRITES } from './annotations.js';
 import { confirmOf, projectPathOf } from './context.js';
 import type { ToolHandler } from './types.js';
 
@@ -37,6 +38,11 @@ function run({ args, catalog }: Parameters<ToolHandler['run']>[0]): string {
   }).summaryMessage;
 }
 
-const pruneSkills: ToolHandler = { definition, run };
+const pruneSkills: ToolHandler = {
+  definition,
+  title: 'Archive unneeded skills',
+  annotations: OVERWRITES,
+  run,
+};
 
 export { pruneSkills };

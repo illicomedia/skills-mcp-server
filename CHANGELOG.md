@@ -13,6 +13,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
   - Every modern result carries `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`.
   - A modern request missing a required `_meta` field is `-32602`; an unsupported revision is `-32022` with `data: { supported, requested }`. A legacy revision is reached through `initialize` only.
   - In the modern era, arguments that fail a tool's input schema are a result flagged `isError`, as the revision says; `ping` and `notifications/initialized` do not exist.
+  - Modern `tools/list` gives each tool a `title` and behaviour `annotations`: the read-only tools say so (`list_skills`, `get_skill_rules`, `verify_license`, `get_version`, each checked to leave the project byte for byte unchanged), the writing tools are destructive (they overwrite skill files or archive them), and no tool uses the network. `quick_check` writes nothing but reads any folder it is given, so it gets no read-only hint: a client still asks before running it. The legacy `tools/list` is unchanged.
   - `set_license_key` is legacy-only: a modern request keeps no session. It uses the configured license, the license file, or `license_key` on that call, which serves that call only.
 
 ### Breaking

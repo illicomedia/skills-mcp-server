@@ -3,6 +3,7 @@ import { PRICING_URL } from '../../links.js';
 import { validateSafeProjectPath } from '../../security/path-guard.js';
 import { loadSkillFiles } from '../../skills/catalog.js';
 import { updateNotice } from '../../skills/integrity.js';
+import { READ_ONLY } from './annotations.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -52,6 +53,11 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   return notice === null ? rules : `${rules}\n\n${notice}`;
 }
 
-const getSkillRules: ToolHandler = { definition, run };
+const getSkillRules: ToolHandler = {
+  definition,
+  title: "Read a skill's rules",
+  annotations: READ_ONLY,
+  run,
+};
 
 export { getSkillRules };

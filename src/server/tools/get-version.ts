@@ -2,6 +2,7 @@ import process from 'node:process';
 import { HELP_URL } from '../../links.js';
 import { SERVER_VERSION } from '../../version.js';
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '../protocol.js';
+import { READ_ONLY } from './annotations.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -32,6 +33,11 @@ function run({ license, catalog }: Parameters<ToolHandler['run']>[0]): string {
   );
 }
 
-const getVersion: ToolHandler = { definition, run };
+const getVersion: ToolHandler = {
+  definition,
+  title: 'Server version',
+  annotations: READ_ONLY,
+  run,
+};
 
 export { getVersion };
