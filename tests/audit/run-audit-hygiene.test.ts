@@ -101,6 +101,38 @@ describe('audit › run-audit-hygiene', () => {
     assert.match(excCheck?.details || '', /expired entry/iu);
   });
 
+  test('Audit: an exception register the audit cannot read fails closed (A23)', () => {
+    const project = {
+      'Cargo.toml': '[package]\nname = "app"\n',
+      '.qa-exceptions.yaml': `# ${'x'.repeat(1_048_576)}\nexpires_at: "2020-01-01"\n`,
+    };
+    const check = expectCheck(auditOf(project), '.qa-exceptions.yaml present', {
+      passed: false,
+      severity: 'blocker',
+    });
+    assert.match(check.details, /cannot be read/u);
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-exceptions-'));
+    try {
+      fs.mkdirSync(path.join(folder, '.qa-exceptions.yaml'));
+      const asFolder = runComplianceAudit(folder, { confirm: true });
+      expectCheck(asFolder, '.qa-exceptions.yaml present', { passed: false, severity: 'blocker' });
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  test('Audit: an expiration date that is no real day fails closed, like an expired one', () => {
+    const check = expectCheck(
+      auditOf({
+        'Cargo.toml': '[package]\nname = "app"\n',
+        '.qa-exceptions.yaml': 'exceptions:\n  - id: EXC-3\n    expires_at: "2999-13-45"\n',
+      }),
+      '.qa-exceptions.yaml present',
+      { passed: false, severity: 'blocker' },
+    );
+    assert.match(check.details, /2999-13-45/u);
+  });
+
   test('Audit Robustness: commented .gitignore line (# .env) does not pass as ignoring .env', () => {
     const report = auditOf({
       'AGENTS.md': '',

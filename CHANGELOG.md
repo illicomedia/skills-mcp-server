@@ -19,6 +19,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Fixed
 
+- `quick_check` fails the exception register check when it cannot check it: a `.qa-exceptions.yaml` that is not a readable file of at most 1 MiB, or an expiration date that is no real day (`2026-02-30`), is a blocker, like an expired entry. Both used to pass as "all declared expiration dates are active".
 - `quick_check` no longer credits a project with files that are not its own. Outside a git repository, it looked for parent-folder files (`AGENTS.md`, `LICENSE`, CI files, `.gitignore`, lockfiles) up to the filesystem root, so a project under a home folder or `/tmp` could pass a check with someone else's file, and the audit read outside the folder it was given. Now the search stops at the repository root, and a project outside any repository is audited on its own files only.
 - A skill's `LICENSE` is never taken from the user's own project. When a skill's own `LICENSE` was missing, `install_skill` used the project's root `LICENSE` instead of the server's text, so in an MIT project a paid skill was installed with "MIT License" above its commercial activation block: a false notice of the skill's terms (B8).
 - A skill's `LICENSE` is looked for in its own tier only: `skills/<tier>/<id>/`, the tier's `skills/<tier>/LICENSE` for a paid skill, and `skills/<id>/`. A paid skill could take an MIT text placed under `skills/free/<id>/`, and a free skill the commercial text of `skills/pro/` (B9).

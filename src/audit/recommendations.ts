@@ -83,7 +83,7 @@ const ADVICE: readonly Advice[] = [
   ),
   new Advice(
     'qa-exceptions',
-    'Review and renew or remove expired exceptions in .qa-exceptions.yaml.',
+    'Review and renew or remove expired exceptions in .qa-exceptions.yaml, and keep it a readable text file under 1 MiB with real dates.',
   ),
   new Advice(
     'license',
