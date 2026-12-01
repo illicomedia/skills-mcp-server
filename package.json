@@ -76,7 +76,7 @@
   "author": "Frédéric Charles Viallet <72545167+fcviallet@users.noreply.github.com> (https://github.com/fcviallet)",
   "license": "MIT",
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/node": "^26.6.6",
     "ajv": "8.20.0",
     "jscpd": "5.4.3",

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   // Strictest settings (owner: "biome rules strict max"): every stable Biome rule, at error
   // severity and its default options. A group set to "error" enables all its rules as errors,
   // including the 147 whose own default is "info", which --error-on-warnings would not fail on.
