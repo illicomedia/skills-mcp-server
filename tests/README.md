@@ -24,7 +24,7 @@ name.
 | What is tested | Where |
 | --- | --- |
 | A module `src/<area>/<module>.ts` | `tests/<area>/<module>.test.ts`, or `<module>-<topic>.test.ts` when it needs several files |
-| A nested module (e.g. `src/audit/markers/load.ts`) | `tests/audit/markers/load.test.ts` (mirror the folder) |
+| A nested module `src/<area>/<folder>/<module>.ts` | `tests/<area>/<folder>/<module>.test.ts` (mirror the folder) |
 | The audit run (`src/audit/index.ts`) | `tests/audit/audit-<topic>.test.ts` |
 | An MCP tool, called through the server | `tests/server/tool-<tool-name>[-<topic>].test.ts`, e.g. `tool-get-skill-rules-path` |
 | A maintainer script `scripts/<path>.mjs` | `tests/scripts/<path>.test.ts`, or `<path>-<topic>.test.ts` |
@@ -57,8 +57,8 @@ neither holds test files.
 2. **Ship what you test.** Import `dist/`, never `src/`. `pretest` / `pretest:coverage` build first.
 3. **Fail closed in tests.** Hostile inputs (pipes, oversized files, symlink escapes) belong in
    security and module suites; do not soften guards to make a test pass.
-4. **Pin deliberate data changes.** Marker integrity digests are updated in the same commit as
-   the catalog change (`node scripts/pin-markers-integrity.mjs` when markers change).
+4. **Pin deliberate data changes.** `tests/audit/project-markers.test.ts` pins the SHA3-512 of
+   all marker data: a change to a marker updates the pin in the same commit.
 5. **One public write API.** Disk writes go through `ProjectRoot` from `path-guard`; do not
    re-export private `*Inside` helpers for tests—call `ProjectRoot` instead.
 6. **Keep helpers honest.** Throwaway projects use `tests/helpers/` (e.g. `suiteProjects`); put

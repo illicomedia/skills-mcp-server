@@ -18,7 +18,7 @@ import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
 import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
-import { PROJECT_MARKERS } from './markers/project-markers.js';
+import { PROJECT_MARKERS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
 
 /** A Makefile target named qa* or test*. */

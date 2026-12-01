@@ -1,3 +1,6 @@
-import { loadStackMarkers } from '../../markers/load.js';
+import { defineMarkers } from '../../project-marker.js';
 
-export const SHARED_MARKERS = loadStackMarkers('shared');
+/** Markers several stacks share. */
+export const SHARED_MARKERS = defineMarkers({
+  scriptedTests: { files: ['scripts/test.sh'], dirs: ['test', 'tests'] },
+});

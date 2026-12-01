@@ -1,6 +1,6 @@
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
-import { PROJECT_MARKERS } from '../markers/project-markers.js';
+import { PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult } from '../report.types.js';
 
 function checkAgentsMd(ctx: AuditContext): AuditCheckResult {

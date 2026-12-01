@@ -1,5 +1,5 @@
 import type { GitForge } from './context.types.js';
-import { PROJECT_MARKERS } from './markers/project-markers.js';
+import { PROJECT_MARKERS } from './project-markers.js';
 
 /** Pure signals behind the stack detection: no disk access (probes are passed in). */
 

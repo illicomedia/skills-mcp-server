@@ -1,6 +1,6 @@
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
-import { CI_WORKFLOWS, PROJECT_MARKERS } from '../markers/project-markers.js';
+import { CI_WORKFLOWS, PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult } from '../report.types.js';
 
 /** A CI folder (at the project or a parent) that holds at least one workflow file. */

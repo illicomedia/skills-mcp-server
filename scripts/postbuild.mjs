@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * Runs after `tsc`. Copies audit marker JSON catalogs into dist (tsc does not emit them), makes the
- * build owner-writable (some mounted file systems hand out read-only files, which breaks the next
- * build) and the CLI entry executable. No-op chmod on Windows, where npm creates .cmd shims instead.
+ * Runs after `tsc`. Copies the data files tsc does not emit into dist (the skills catalog, license
+ * keys), makes the build owner-writable (some mounted file systems hand out read-only files, which
+ * breaks the next build) and the CLI entry executable. No-op chmod on Windows, where npm creates
+ * .cmd shims instead.
  */
 
 import { chmodSync, copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
@@ -32,10 +33,9 @@ function listFiles(dir) {
   return out;
 }
 
-/** Ships non-TS assets next to compiled modules (audit and skill JSON, license keys and trust.json). */
+/** Ships non-TS assets next to compiled modules (skill JSON, license keys and trust.json). */
 function copyRuntimeAssets() {
   const patterns = [
-    { dir: join(SRC, 'audit'), match: (name) => name.endsWith('.json') },
     {
       dir: join(SRC, 'skills'),
       match: (name) => name.endsWith('.json') || name.endsWith('.sha3-512'),

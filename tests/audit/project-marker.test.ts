@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { ProjectMarker } from '../../../dist/audit/markers/project-marker.js';
+import { defineMarkers, ProjectMarker } from '../../dist/audit/project-marker.js';
 
 /** Probes over fixed paths: files at the root, files in a parent folder, folders. */
 function projectWith(existing: { files?: string[]; parentFiles?: string[]; dirs?: string[] }) {
@@ -15,7 +15,7 @@ function projectWith(existing: { files?: string[]; parentFiles?: string[]; dirs?
   };
 }
 
-describe('audit › markers › project-marker', () => {
+describe('audit › project-marker', () => {
   const marker = new ProjectMarker({
     files: ['app.lock'],
     parentFiles: ['root.lock'],
@@ -62,5 +62,24 @@ describe('audit › markers › project-marker', () => {
     const rootOnly = { fileExists: () => false, hasDir: () => false };
     assert.throws(() => marker.isFoundIn(rootOnly), /needs a parent-folder probe/u);
     assert.equal(new ProjectMarker({ files: ['a'], dirs: ['b'] }).isFoundIn(rootOnly), false);
+  });
+
+  test('a marker and its lists are frozen, and copied from what built them', () => {
+    const files = ['a'];
+    const built = new ProjectMarker({ files });
+    files.push('b');
+    assert.deepEqual(built.files, ['a']);
+    assert.ok(Object.isFrozen(built) && Object.isFrozen(built.files));
+    assert.throws(() => {
+      (built.files as string[]).push('c');
+    }, TypeError);
+  });
+
+  test('defineMarkers: one frozen ProjectMarker per name', () => {
+    const markers = defineMarkers({ lock: { files: ['a.lock'] }, tests: { dirs: ['tests'] } });
+    assert.deepEqual(Object.keys(markers), ['lock', 'tests']);
+    assert.ok(markers.lock instanceof ProjectMarker && markers.tests instanceof ProjectMarker);
+    assert.deepEqual(markers.tests.dirs, ['tests']);
+    assert.ok(Object.isFrozen(markers));
   });
 });

@@ -1,12 +1,17 @@
 import path from 'node:path';
 import process from 'node:process';
 import { PHP_SOURCES } from '../audit/languages/php/markers.js';
-import { loadStackMarkers } from '../audit/markers/load.js';
-import type { ProjectProbes } from '../audit/markers/project-marker.js';
+import type { ProjectProbes } from '../audit/project-marker.js';
 import { detectWebProject } from '../audit/stack-signals.js';
 import { exists, isDirectory, listDir, readProjectText } from '../security/path-guard.js';
-import type { PathGroup } from './stack-indicators.js';
-import { CORE_SKILL_IDS, STACK_SKILLS } from './stack-indicators.js';
+import {
+  BASH_SKILL,
+  CORE_SKILLS,
+  MCP_SKILL,
+  PHP_SKILL,
+  STACK_ROUTES,
+  WEB_SKILLS,
+} from './stack-skills.js';
 
 /** Whether a dependency block of package.json names an MCP SDK package. */
 function declaresMcpSdk(block: unknown): boolean {
@@ -55,14 +60,6 @@ function projectProbes(projectPath: string): ProjectProbes {
   };
 }
 
-function pathGroupPresent(projectPath: string, group: PathGroup): boolean {
-  const inProject = (rel: string) => path.join(projectPath, rel);
-  return (
-    group.files.some((file) => exists(inProject(file))) ||
-    group.dirs.some((dir) => exists(inProject(dir)))
-  );
-}
-
 function hasPhpSources(projectPath: string): boolean {
   return PHP_SOURCES.dirs.some((dir) =>
     namesIn(path.join(projectPath, dir)).some((name) => name.endsWith(PHP_SOURCES.extension)),
@@ -75,39 +72,27 @@ function addSkills(target: Set<string>, skills: readonly string[]): void {
   }
 }
 
-/** Skill IDs suggested by workspace files (always includes CORE_SKILL_IDS). */
+/** Skill IDs suggested by workspace files (always includes CORE_SKILLS). */
 function detectProjectSkills(projectPath: string = process.cwd()): string[] {
-  const detected = new Set<string>(CORE_SKILL_IDS);
+  const detected = new Set<string>(CORE_SKILLS);
   const probes = projectProbes(projectPath);
-  const inProject = (rel: string) => path.join(projectPath, rel);
-
-  for (const [stackId, route] of Object.entries(STACK_SKILLS.languages)) {
-    const marker = loadStackMarkers(stackId)[route.marker];
-    if (marker?.isFoundIn(probes)) {
+  for (const route of STACK_ROUTES) {
+    if (route.marker.isFoundIn(probes)) {
       addSkills(detected, route.skills);
     }
   }
-
   if (detectWebProject(probes.fileExists, probes.hasDir)) {
-    addSkills(detected, STACK_SKILLS.auditSignals.web);
+    addSkills(detected, WEB_SKILLS);
   }
-
-  for (const group of Object.values(STACK_SKILLS.pathGroups)) {
-    if (pathGroupPresent(projectPath, group)) {
-      addSkills(detected, group.skills);
-    }
-  }
-
-  if (packageJsonIndicatesMcp(inProject('package.json'))) {
-    detected.add(STACK_SKILLS.procedural.mcp);
+  if (packageJsonIndicatesMcp(path.join(projectPath, 'package.json'))) {
+    detected.add(MCP_SKILL);
   }
   if (hasPhpSources(projectPath)) {
-    detected.add(STACK_SKILLS.procedural.php);
+    detected.add(PHP_SKILL);
   }
   if (namesIn(projectPath).some((name) => name.endsWith('.sh') || name === 'scripts')) {
-    detected.add(STACK_SKILLS.procedural.bash);
+    detected.add(BASH_SKILL);
   }
-
   return Array.from(detected);
 }
 

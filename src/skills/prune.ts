@@ -12,7 +12,7 @@ import {
 import type { PruneSkillsOptions, PruneSkillsResult } from './prune.types.js';
 import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
-import { CORE_SKILL_IDS } from './stack-indicators.js';
+import { CORE_SKILLS } from './stack-skills.js';
 
 /** Format an unknown throw (exported for unit tests of both branches). */
 function errorMessage(error: unknown): string {
@@ -42,7 +42,7 @@ const ARCHIVE_DIR = ['.agents', '.archive'] as const;
 /** The skills a project keeps: those of its stacks, the core ones, and the ones asked for. */
 function neededSkills(root: string, keepSkills: unknown): Set<string> {
   const needed = new Set(detectProjectSkills(root));
-  for (const id of CORE_SKILL_IDS) {
+  for (const id of CORE_SKILLS) {
     needed.add(id);
   }
   if (Array.isArray(keepSkills)) {
