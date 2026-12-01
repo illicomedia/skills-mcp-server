@@ -11,8 +11,8 @@ const MINOR_HEADING = /^(?:added|changed)$/iu;
 
 const BREAKING_HEADING = /^breaking$/iu;
 
-/** Stamps trust.json `"releaseDate"`. */
-const RELEASE_DATE_JSON = /"releaseDate"\s*:\s*"[^"]+"/u;
+/** The release date line of src/license/trust.ts, which a release stamps. */
+const RELEASE_DATE_LINE = /^export const RELEASE_DATE = '[^'\n]*';$/mu;
 
 const UNRELEASED_HEADING = /^## \[?Unreleased\]?\s*$/iu;
 
@@ -98,12 +98,10 @@ export function stampChangelog(changelog, version, date) {
   return lines.join('\n');
 }
 
-/**
- * Stamps the build release date used for license version retention in trust.json.
- */
+/** Stamps the build's release date (license version retention) into trust.ts `source`. */
 export function stampReleaseDate(source, date) {
-  if (!RELEASE_DATE_JSON.test(source)) {
-    throw new Error('trust.json has no "releaseDate" field to stamp');
+  if (!RELEASE_DATE_LINE.test(source)) {
+    throw new Error('trust.ts has no RELEASE_DATE line to stamp');
   }
-  return source.replace(RELEASE_DATE_JSON, `"releaseDate": "${date}T00:00:00Z"`);
+  return source.replace(RELEASE_DATE_LINE, `export const RELEASE_DATE = '${date}T00:00:00Z';`);
 }

@@ -1,9 +1,0 @@
-{
-  "releaseDate": "2026-11-12T00:00:00Z",
-  "keys": {
-    "fredo-qa-2026-10": {
-      "file": "fredo-qa-2026-10.pem",
-      "fingerprint": "sha3-512:1df9ce9cb4051a47f0145dfa80965caf32470ac00bc876e954fa56abe2be9b9fa150d379c0f2dd41b5728f5ce48a5e2e2d8c540a02265b6ce7ef05b738496aea"
-    }
-  }
-}

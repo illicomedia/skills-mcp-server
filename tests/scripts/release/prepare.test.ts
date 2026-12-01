@@ -25,7 +25,7 @@ describe('scripts › release › prepare', () => {
       'pnpm run test:coverage',
       'pnpm pack',
       'npm install',
-      'git add package.json CHANGELOG.md',
+      'git add package.json CHANGELOG.md src/license/trust.ts',
       'git commit',
       'git tag -a v1.5.0',
       'git push --atomic origin main refs/tags/v1.5.0',
@@ -158,23 +158,25 @@ describe('scripts › release › prepare', () => {
     const listing = JSON.parse(files.get('/repo/server.json') as string);
     assert.strictEqual(listing.version, '1.5.0');
     assert.strictEqual(listing.packages[0].version, '1.5.0');
-    assert.ok(calls.includes('git add package.json CHANGELOG.md server.json'));
+    assert.ok(calls.includes('git add package.json CHANGELOG.md src/license/trust.ts server.json'));
   });
 
-  test('prepare: updates releaseDate in src/license/keys/trust.json when present', async () => {
+  test('prepare: stamps the release date in src/license/trust.ts and commits it', async () => {
     const world = fakeWorld();
-    const trustPath = path.join(PKG_DIR, 'src', 'license', 'keys', 'trust.json');
-    world.dirs.set(path.join(PKG_DIR, 'src', 'license'), ['keys']);
-    world.dirs.set(path.join(PKG_DIR, 'src', 'license', 'keys'), ['trust.json']);
-    world.files.set(trustPath, '{\n  "releaseDate": "2026-10-23T00:00:00Z",\n  "keys": {}\n}\n');
+    const trustPath = path.join(PKG_DIR, 'src', 'license', 'trust.ts');
     await prepare(world.ctx, PKG, { bump: 'minor', yes: true });
     assert.strictEqual(
       world.files.get(trustPath),
-      '{\n  "releaseDate": "2026-11-03T00:00:00Z",\n  "keys": {}\n}\n',
+      "export const RELEASE_DATE = '2026-11-03T00:00:00Z';\n",
     );
-    assert.ok(
-      world.calls.includes('git add package.json CHANGELOG.md src/license/keys/trust.json'),
-    );
+    assert.ok(world.calls.includes('git add package.json CHANGELOG.md src/license/trust.ts'));
+  });
+
+  test('prepare: a repository without trust.ts cannot release (no build without its date)', async () => {
+    const world = fakeWorld();
+    world.files.delete(path.join(PKG_DIR, 'src', 'license', 'trust.ts'));
+    await assert.rejects(prepare(world.ctx, PKG, { bump: 'minor', yes: true }));
+    assert.ok(!world.calls.some((call) => call.startsWith('git commit')));
   });
 
   test('prepare: a broken listing stops the release and restores it', async () => {
@@ -183,7 +185,9 @@ describe('scripts › release › prepare', () => {
       prepare(ctx, PKG, { bump: 'minor', yes: true }),
       /server\.json is not ready/u,
     );
-    assert.ok(calls.includes('git checkout -- package.json CHANGELOG.md server.json'));
+    assert.ok(
+      calls.includes('git checkout -- package.json CHANGELOG.md src/license/trust.ts server.json'),
+    );
     assert.ok(!has(calls, 'git commit'));
   });
 });

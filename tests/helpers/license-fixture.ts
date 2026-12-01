@@ -1,33 +1,14 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fingerprintOf } from '../../dist/assets/fingerprint.js';
 import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
 import { TrustAnchors } from '../../dist/license/keys.js';
 import { canonicalJson, type LicenseOptions } from '../../dist/license/license.js';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 
-/**
- * Trust anchors holding `publicKey` under `keyId`, released on 2026-10-07, loaded the way the
- * server loads its own: trust.json, a PEM file, its fingerprint, the OpenSSL checks.
- */
+/** Trust anchors holding `publicKey` under `keyId`, for a build released on 2026-10-07. */
 function testAnchors(keyId: string): TrustAnchors {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-trust-'));
-  try {
-    const file = `${keyId}.pem`;
-    fs.writeFileSync(path.join(dir, file), publicKey.export({ type: 'spki', format: 'pem' }));
-    const fingerprint = fingerprintOf(publicKey.export({ type: 'spki', format: 'der' }));
-    const keys = { [keyId]: { file, fingerprint } };
-    fs.writeFileSync(
-      path.join(dir, 'trust.json'),
-      JSON.stringify({ releaseDate: '2026-10-07T00:00:00Z', keys }),
-    );
-    return TrustAnchors.load(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  return TrustAnchors.of('2026-10-07T00:00:00Z', { [keyId]: pem });
 }
 
 export const TEST_KEY_ID = 'test-key-1';

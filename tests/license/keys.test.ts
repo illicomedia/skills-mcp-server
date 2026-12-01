@@ -1,23 +1,21 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 import { TRUST_ANCHORS, TrustAnchors } from '../../dist/license/keys.js';
+import { PUBLIC_KEYS, RELEASE_DATE } from '../../dist/license/trust.js';
 import { TrustedKey } from '../../dist/license/trusted-key.js';
-import { suiteProjects } from '../helpers/audit-fixture.ts';
-import { REPO_ROOT } from '../helpers/paths.ts';
 
 /**
- * The SHA3-512 fingerprint of the shipped key's DER SPKI, pinned here as well as in trust.json:
- * replacing the production key is a deliberate change in two places.
+ * The SHA3-512 fingerprint of each shipped key's DER SPKI: replacing or adding a production key is
+ * a deliberate change, made here and in trust.ts together.
  */
-const SHIPPED_FINGERPRINT =
-  // biome-ignore lint/security/noSecrets: the fingerprint of a public key, not a secret.
-  'sha3-512:1df9ce9cb4051a47f0145dfa80965caf32470ac00bc876e954fa56abe2be9b9fa150d379c0f2dd41b5728f5ce48a5e2e2d8c540a02265b6ce7ef05b738496aea';
+const SHIPPED_FINGERPRINTS = {
+  'fredo-qa-2026-10':
+    // biome-ignore lint/security/noSecrets: the fingerprint of a public key, not a secret.
+    'sha3-512:1df9ce9cb4051a47f0145dfa80965caf32470ac00bc876e954fa56abe2be9b9fa150d379c0f2dd41b5728f5ce48a5e2e2d8c540a02265b6ce7ef05b738496aea',
+};
 
-const SHIPPED_DIR = path.join(REPO_ROOT, 'src', 'license', 'keys');
-const SHIPPED_PEM = fs.readFileSync(path.join(SHIPPED_DIR, 'fredo-qa-2026-10.pem'), 'utf8');
+const SHIPPED_PEM = PUBLIC_KEYS['fredo-qa-2026-10'] as string;
 
 /** A key's SPKI PEM, as OpenSSL writes it. */
 function spkiPem(key: crypto.KeyObject): string {
@@ -39,51 +37,27 @@ const ED25519 = crypto.generateKeyPairSync('ed25519');
 const OTHER = crypto.generateKeyPairSync('ed25519');
 const PUBLIC_PEM = spkiPem(ED25519.publicKey);
 const OTHER_PEM = spkiPem(OTHER.publicKey);
+const DAY = '2026-01-01T00:00:00Z';
 
 /** What a license signature covers: some bytes, and ED25519's signature of them. */
 const PAYLOAD = Buffer.from('{"license_id":"LIC-1"}');
 const SIGNATURE = crypto.sign(null, PAYLOAD, ED25519.privateKey);
 
-/** A trust.json listing `pem` (written as test.pem) under the id "test-key". */
-function manifestFor(pem: string, fingerprint = fingerprintOf(pem)): object {
-  return {
-    releaseDate: '2026-01-01T00:00:00Z',
-    keys: { 'test-key': { file: 'test.pem', fingerprint } },
-  };
-}
-
 describe('license › keys', () => {
-  const { root } = suiteProjects('fqa-trust-');
-
-  /** Loads the trust anchors of a folder holding `manifest` (an object, or raw text) and files. */
-  function load(manifest: object | string, files: Record<string, string> = {}): TrustAnchors {
-    const dir = fs.mkdtempSync(path.join(root, 't-'));
-    const text = typeof manifest === 'string' ? manifest : JSON.stringify(manifest);
-    fs.writeFileSync(path.join(dir, 'trust.json'), text);
-    for (const [name, content] of Object.entries(files)) {
-      fs.writeFileSync(path.join(dir, name), content);
-    }
-    return TrustAnchors.load(dir);
-  }
-
-  test('the shipped anchors: one Ed25519 public key, pinned, and the release date', () => {
-    const trust = JSON.parse(fs.readFileSync(path.join(SHIPPED_DIR, 'trust.json'), 'utf8'));
-    assert.deepEqual(trust.keys, {
-      'fredo-qa-2026-10': { file: 'fredo-qa-2026-10.pem', fingerprint: SHIPPED_FINGERPRINT },
-    });
-    const key = crypto.createPublicKey(SHIPPED_PEM);
-    assert.equal(key.type, 'public');
-    assert.equal(key.asymmetricKeyType, 'ed25519');
-    assert.equal(fingerprintOf(SHIPPED_PEM), SHIPPED_FINGERPRINT);
+  test('the shipped anchors: the pinned Ed25519 keys, and the release date of trust.ts', () => {
+    assert.deepEqual(
+      Object.fromEntries(Object.entries(PUBLIC_KEYS).map(([id, pem]) => [id, fingerprintOf(pem)])),
+      SHIPPED_FINGERPRINTS,
+    );
+    assert.equal(crypto.createPublicKey(SHIPPED_PEM).asymmetricKeyType, 'ed25519');
     assert.ok(TRUST_ANCHORS.key('fredo-qa-2026-10') instanceof TrustedKey);
-    assert.equal(TRUST_ANCHORS.releaseDate, trust.releaseDate);
+    assert.equal(TRUST_ANCHORS.releaseDate, RELEASE_DATE);
+    assert.ok(Object.isFrozen(PUBLIC_KEYS));
   });
 
   test('a trusted key accepts exactly its own Ed25519 signature of exactly the payload', () => {
-    // A CRLF key file holds the same key.
-    const key = load(manifestFor(PUBLIC_PEM), {
-      'test.pem': PUBLIC_PEM.replace(/\n/gu, '\r\n'),
-    }).key('test-key');
+    // A key written with CRLF line ends is the same key.
+    const key = TrustAnchors.of(DAY, { k: PUBLIC_PEM.replace(/\n/gu, '\r\n') }).key('k');
     assert.ok(key instanceof TrustedKey);
     assert.equal(key.verifies(PAYLOAD, SIGNATURE), true);
     const changed = Buffer.from(SIGNATURE);
@@ -101,27 +75,18 @@ describe('license › keys', () => {
     }
   });
 
-  test('load: each key id gets its own key and the release date; no key at all is the free mode', () => {
-    const anchors = load(
-      {
-        releaseDate: '2026-01-01T00:00:00Z',
-        keys: {
-          'key-a': { file: 'a.pem', fingerprint: fingerprintOf(PUBLIC_PEM) },
-          'key-b': { file: 'b.pem', fingerprint: fingerprintOf(OTHER_PEM) },
-        },
-      },
-      { 'a.pem': PUBLIC_PEM, 'b.pem': OTHER_PEM },
-    );
-    assert.equal(anchors.releaseDate, '2026-01-01T00:00:00Z');
+  test('of: each key id gets its own key and the release date; no key at all is the free mode', () => {
+    const anchors = TrustAnchors.of(DAY, { 'key-a': PUBLIC_PEM, 'key-b': OTHER_PEM });
+    assert.equal(anchors.releaseDate, DAY);
     assert.equal(anchors.key('key-a')?.verifies(PAYLOAD, SIGNATURE), true);
     assert.equal(anchors.key('key-b')?.verifies(PAYLOAD, SIGNATURE), false);
     for (const id of ['key-c', 'constructor', '__proto__', 'toString', '']) {
       assert.equal(anchors.key(id), undefined, id);
     }
-    assert.equal(load({ releaseDate: '2026-01-01T00:00:00Z', keys: {} }).key('key-a'), undefined);
+    assert.equal(TrustAnchors.of(DAY, {}).key('key-a'), undefined);
   });
 
-  test('load: only one PEM public-key block, parsed by OpenSSL as an Ed25519 SPKI key, passes', () => {
+  test('of: only one PEM public-key block, parsed by OpenSSL as an Ed25519 SPKI key, passes', () => {
     const pkcs8 = ED25519.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
     const rsa = spkiPem(crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey);
     const ec = spkiPem(crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey);
@@ -154,51 +119,26 @@ describe('license › keys', () => {
       ['loose base64 (unused bits set)', SHIPPED_PEM.replace('fpU=', 'fpV='), /not strict base64/u],
     ];
     for (const [label, pem, reason] of refused) {
-      assert.throws(
-        () => load(manifestFor(pem, SHIPPED_FINGERPRINT), { 'test.pem': pem }),
-        reason,
-        label,
-      );
+      assert.throws(() => TrustAnchors.of(DAY, { 'test-key': pem }), reason, label);
     }
   });
 
-  test('load: a key that does not match its pinned fingerprint is refused', () => {
+  test('of: an error names the key that failed', () => {
     assert.throws(
-      () => load(manifestFor(PUBLIC_PEM, fingerprintOf(OTHER_PEM)), { 'test.pem': PUBLIC_PEM }),
-      /test\.pem does not match its pinned fingerprint/u,
+      () => TrustAnchors.of(DAY, { good: PUBLIC_PEM, 'bad-key': 'not a key' }),
+      /^Error: license trust: key bad-key is not one PEM public key$/u,
     );
   });
 
-  test('load: a trust.json of any other shape is refused', () => {
-    const entry = { file: 'test.pem', fingerprint: fingerprintOf(PUBLIC_PEM) };
-    const day = '2026-01-01T00:00:00Z';
-    const refused: [unknown, RegExp][] = [
-      ['not json', /not valid JSON/u],
-      [[], /must be a JSON object/u],
-      [{ releaseDate: day, keys: {}, extra: true }, /unknown field "extra"/u],
-      [{ releaseDate: 'yesterday', keys: {} }, /releaseDate/u],
-      [{ releaseDate: '2026-02-30T00:00:00Z', keys: {} }, /releaseDate/u],
-      [{ releaseDate: day, keys: [] }, /keys must be an object/u],
-      [{ releaseDate: day, keys: { 'Bad Id': entry } }, /key id "Bad Id"/u],
-      [{ releaseDate: day, keys: { k: 'test.pem' } }, /entry "k" must be an object/u],
-      [{ releaseDate: day, keys: { k: { ...entry, note: 'x' } } }, /unknown field "note"/u],
-      [{ releaseDate: day, keys: { k: { ...entry, file: '../test.pem' } } }, /file of "k"/u],
-      [
-        { releaseDate: day, keys: { k: { ...entry, fingerprint: 'sha256:abcd' } } },
-        /fingerprint of "k"/u,
-      ],
-    ];
-    for (const [manifest, reason] of refused) {
-      const raw = typeof manifest === 'string' ? manifest : JSON.stringify(manifest);
-      assert.throws(() => load(raw, { 'test.pem': PUBLIC_PEM }), reason, raw);
+  test('of: a release date that is not a real UTC instant stops the load', () => {
+    for (const date of [
+      'yesterday',
+      '2026-02-30T00:00:00Z',
+      '2026-01-01',
+      '2026-01-01T00:00:00.000Z',
+      '',
+    ]) {
+      assert.throws(() => TrustAnchors.of(date, {}), /release date .* is not a UTC instant/u, date);
     }
-  });
-
-  test('load: a key file that is missing stops the load', () => {
-    const manifest = {
-      releaseDate: '2026-01-01T00:00:00Z',
-      keys: { k: { file: 'missing.pem', fingerprint: fingerprintOf(PUBLIC_PEM) } },
-    };
-    assert.throws(() => load(manifest), /cannot read missing\.pem/u);
   });
 });

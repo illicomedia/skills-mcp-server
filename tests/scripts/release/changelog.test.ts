@@ -38,16 +38,20 @@ describe('scripts › release › changelog', () => {
     assert.throws(() => stampChangelog('# Changelog\n', '1.5.0', 'd'), /no notes/u);
   });
 
-  test('stampReleaseDate: replaces trust.json releaseDate with the target ISO date', () => {
-    const source = '{\n  "releaseDate": "2026-10-23T00:00:00Z",\n  "keys": {}\n}\n';
+  test('stampReleaseDate: replaces the RELEASE_DATE line of trust.ts, and only it', () => {
+    const source =
+      "/** Date. */\nexport const RELEASE_DATE = '2026-10-23T00:00:00Z';\n// RELEASE_DATE = 'x'\n";
     assert.strictEqual(
       stampReleaseDate(source, '2026-11-04'),
-      '{\n  "releaseDate": "2026-11-04T00:00:00Z",\n  "keys": {}\n}\n',
+      "/** Date. */\nexport const RELEASE_DATE = '2026-11-04T00:00:00Z';\n// RELEASE_DATE = 'x'\n",
     );
   });
 
-  test('stampReleaseDate: refuses a file without releaseDate', () => {
-    assert.throws(() => stampReleaseDate('{"keys":{}}', '2026-11-04'), /releaseDate/u);
+  test('stampReleaseDate: refuses a file without its RELEASE_DATE line', () => {
+    assert.throws(
+      () => stampReleaseDate("const RELEASE_DATE = '2026-10-23T00:00:00Z';\n", '2026-11-04'),
+      /RELEASE_DATE line/u,
+    );
   });
 
   test('stampChangelog: a release candidate copies the notes and leaves them for the final version', () => {

@@ -29,7 +29,7 @@ export interface LicenseValidationResult {
 
 /** Overrides for tests and embedded builds: the trust anchors, and where licenses are looked for. */
 export interface LicenseOptions {
-  /** The keys and release date licenses are checked against (TrustAnchors.load); the shipped ones by default. */
+  /** The keys and release date licenses are checked against (TrustAnchors.of); the shipped ones by default. */
   trust?: TrustAnchors;
   homeDir?: string;
   projectRoot?: string;

@@ -5,6 +5,10 @@ import { fakeWebAnswer } from './release-web.ts';
 import { settled } from './settled.ts';
 
 /** The fake release world shared by the release-step tests: a ReleaseContext over an in-memory repo, npm and GitHub. */
+
+/** The repository's trust.ts as a release finds it: the release date of the previous build. */
+const TRUST_TS = "export const RELEASE_DATE = '2026-10-23T00:00:00Z';\n";
+
 export const NAME = '@illicomedia/skills-mcp-server';
 export const PKG_DIR = '/repo';
 export const CHANGELOG = '# Changelog\n\n## Unreleased\n\n- Fix.\n\n## 1.4.0 - 2026-10-26\n';
@@ -82,6 +86,7 @@ export function fakeWorld(overrides: Partial<World> = {}) {
   const files = new Map<string, string>([
     [path.join(PKG_DIR, 'CHANGELOG.md'), CHANGELOG],
     [path.join(PKG_DIR, 'package.json'), '{}'],
+    [path.join(PKG_DIR, 'src', 'license', 'trust.ts'), TRUST_TS],
   ]);
   const calls: string[] = [];
   const logs: string[] = [];

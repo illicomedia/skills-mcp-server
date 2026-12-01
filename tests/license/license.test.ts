@@ -157,24 +157,10 @@ describe('license › license', () => {
     );
   });
 
-  test('License: release builds ship only public keys as PEM files, never in source', () => {
-    const keysDir = new URL('../../dist/license/keys/', import.meta.url);
-    const pems = fs.readdirSync(keysDir).filter((file) => file.endsWith('.pem'));
-    assert.ok(pems.length > 0);
-    const loaders = ['keys.js', 'trusted-key.js', 'license.js'].map((file) =>
-      fs.readFileSync(new URL(`../../dist/license/${file}`, import.meta.url), 'utf8'),
-    );
-    for (const file of pems) {
-      const pem = fs.readFileSync(new URL(file, keysDir), 'utf8');
-      assert.equal(crypto.createPublicKey(pem).asymmetricKeyType, 'ed25519', file);
-      assert.doesNotMatch(pem, /PRIVATE/u, file);
-      // Key material must not be compiled into JS — only loaded from keys/*.pem.
-      const body = pem.replace(/-----[^-]+-----|\s/gu, '');
-      assert.ok(body.length > 0);
-      for (const loader of loaders) {
-        assert.equal(loader.includes(body), false, file);
-      }
-    }
+  test('License: the build trusts public keys only, and holds no test key prefix', () => {
+    const trust = fs.readFileSync(new URL('../../dist/license/trust.js', import.meta.url), 'utf8');
+    assert.match(trust, /BEGIN PUBLIC KEY/u);
+    assert.doesNotMatch(trust, /PRIVATE/u);
     const license = fs.readFileSync(
       new URL('../../dist/license/license.js', import.meta.url),
       'utf8',
