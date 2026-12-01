@@ -51,6 +51,13 @@ describe('server › tools › annotations', () => {
     }
   });
 
+  test('modern: no tool is left to the spec defaults it would contradict (destructive, open world)', () => {
+    for (const tool of modernTools) {
+      const { readOnlyHint, destructiveHint } = tool.annotations;
+      assert.ok(readOnlyHint === true || destructiveHint !== undefined, `${tool.name}: say it`);
+    }
+  });
+
   test('modern: read-only and writing tools are exactly the expected sets', () => {
     const readOnly = modernTools.filter((t) => t.annotations?.readOnlyHint === true);
     assert.deepEqual(readOnly.map((t) => t.name).sort(), READ_ONLY);
@@ -66,7 +73,7 @@ describe('server › tools › annotations', () => {
     }
     for (const name of READS_WITHOUT_HINT) {
       const tool = modernTools.find((t) => t.name === name);
-      assert.deepEqual(tool?.annotations, { openWorldHint: false }, name);
+      assert.deepEqual(tool?.annotations, { destructiveHint: false, openWorldHint: false }, name);
     }
   });
 
