@@ -95,7 +95,15 @@ describe('server › tools › output-schema', () => {
         'seat, active',
         { license_key: signedSeat({ issued_at: iso(now), valid_until: iso(now + MONTH) }) },
       ],
-      ['seat, expired', { license_key: signedSeat() }],
+      [
+        'seat, expired',
+        {
+          license_key: signedSeat({
+            issued_at: iso(now - 2 * MONTH),
+            valid_until: iso(now - MONTH),
+          }),
+        },
+      ],
       [
         'seat, updates ended',
         {
