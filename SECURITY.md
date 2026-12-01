@@ -61,6 +61,7 @@ These follow from a license check that runs offline, on the user's machine. They
 
 - **Installed skills are plain files.** The license is checked when a skill is installed. Afterwards `.agents/skills/<id>/SKILL.md` is an ordinary file the license terms protect, not the server.
 - **The check runs client-side.** Whoever controls the installed package (its files in `node_modules` or the `npx` cache) can change it, including its trusted public key. Install from npm, where each release carries provenance (see *Verifying a Release*).
+- **Seat files are checked against this computer's clock.** A seat file (license format 2) works from its `issued_at` to its `valid_until`, at most 92 days. Setting the clock back keeps a lapsed seat working, and a member can share their own file. Seats are counted and removed on the website; the server enforces each file's validity, and the seat id in the provenance mark makes a shared file attributable.
 - **Version retention is permanent.** A license unlocks every release published up to its `updates_until` date, forever (as the terms of sale state), so an expired license keeps working with those older releases.
 - **The `LICENSE` start-up check is not a security control.** It only requires a non-empty `LICENSE` file next to the server.
 - **The catalog is public.** Skill names, tiers and short descriptions ship in the package; the skill files themselves do not.

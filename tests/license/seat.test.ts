@@ -200,4 +200,20 @@ describe('license › seat', () => {
     assert.equal(validateLicense(undefined, options).seatInactive, true);
     assert.equal(SEAT_NOW < VALID_UNTIL, true);
   });
+
+  test('installed copies name the seat: in the mark and the LICENSE, never a person', async () => {
+    const { ProvenanceWatermark } = await import('../../dist/license/watermark.js');
+    const { installedLicense, publishedLicenseOf } = await import(
+      '../../dist/license/templates.js'
+    );
+    const seat = validateLicense(signedSeat(), seatOptions());
+    const marked = ProvenanceWatermark.forLicense(seat, 'qa-security').applyTo('# rules\n');
+    assert.match(marked, /License=LIC-2026-000123\/SEAT-8F3K2M; Skill=qa-security;/u);
+    assert.equal(ProvenanceWatermark.removeFrom(marked), '# rules\n', 'still removed');
+    const meta = { id: 'qa-security', tier: 'pro' } as never;
+    const license = installedLicense(meta, seat, 'Terms\n');
+    assert.match(license, /Organization: ORG-4H7D9Q; Seat: SEAT-8F3K2M/u);
+    assert.equal(license.includes('Licensee:'), false);
+    assert.equal(publishedLicenseOf(license), 'Terms\n');
+  });
 });

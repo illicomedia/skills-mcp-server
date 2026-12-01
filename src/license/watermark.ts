@@ -95,8 +95,9 @@ class ProvenanceWatermark {
   }
 
   /**
-   * The mark of `skillId` under `license`, dated by the UTC day of `now`. It names the license id,
-   * or "community" without one.
+   * The mark of `skillId` under `license`, dated by the UTC day of `now`. It names the license id
+   * and, for a seat file, its seat ("<license>/<seat>": the format 3.x marks already accept, so
+   * their lines are still removed), or "community" without a license.
    */
   static forLicense(
     license: LicenseValidationResult,
@@ -104,7 +105,8 @@ class ProvenanceWatermark {
     now: Date = new Date(),
   ): ProvenanceWatermark {
     const day = now.toISOString().slice(0, ISO_DATE_LENGTH);
-    return new ProvenanceWatermark(license.licenseId || COMMUNITY, skillId, day);
+    const id = [license.licenseId, license.seatId].filter(Boolean).join('/');
+    return new ProvenanceWatermark(id || COMMUNITY, skillId, day);
   }
 
   /**
