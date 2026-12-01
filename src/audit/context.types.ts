@@ -61,8 +61,8 @@ export interface AuditContext {
   /** Whether `rel` exists at the project root (a file or a folder). */
   fileExists: (rel: string) => boolean;
   /**
-   * Whether `rel` exists in a folder above the project. The search stops at the first folder
-   * holding `.git`, else at the filesystem root.
+   * Whether `rel` exists in a folder above the project, up to the repository root (the nearest
+   * folder holding `.git`). Outside a repository nothing above the project counts.
    */
   parentFileExists: (rel: string) => boolean;
   /** The nearest `rel` from the project folder upward (stopping as parentFileExists does), or null. */

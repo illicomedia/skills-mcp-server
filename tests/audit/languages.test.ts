@@ -146,6 +146,7 @@ describe('audit › languages', () => {
     assert.deepEqual(ctx.readDir('missing'), []);
     assert.deepEqual(ctx.readDir('a'), ['b.txt']);
 
+    fs.mkdirSync(path.join(dir, '.git'));
     const child = path.join(dir, 'child');
     fs.mkdirSync(child);
     fs.mkdirSync(path.join(dir, 'parent-dir.txt'));
@@ -163,6 +164,31 @@ describe('audit › languages', () => {
     } finally {
       fs.chmodSync(path.join(dir, 'locked'), 0o755);
     }
+  });
+
+  test('context: outside a repository, nothing above the project counts (A21)', () => {
+    // A folder of loose files under a home or /tmp: their AGENTS.md, LICENSE or CI files are
+    // someone else's, and the audit must not read or credit them.
+    const outside = project('AGENTS.md', 'LICENSE', '.gitignore', '.github/workflows/ci.yml');
+    const inner = path.join(outside, 'project');
+    fs.mkdirSync(inner);
+    const ctx = createAuditContext(inner);
+    assert.equal(ctx.parentFileExists('AGENTS.md'), false);
+    assert.equal(ctx.readParentFile('.gitignore'), null);
+    assert.equal(ctx.findUp('LICENSE'), null);
+    assert.deepEqual(ctx.readFindUpDir('.github/workflows'), []);
+    fs.writeFileSync(path.join(inner, 'LICENSE'), 'MIT');
+    assert.equal(ctx.findUp('LICENSE'), path.join(inner, 'LICENSE'), 'the project itself counts');
+  });
+
+  test('context: a repository may hold the project in a sub-folder; its .git can be a file', () => {
+    const repo = project('.git', 'AGENTS.md');
+    const inner = path.join(repo, 'packages', 'app');
+    fs.mkdirSync(inner, { recursive: true });
+    assert.equal(createAuditContext(inner).parentFileExists('AGENTS.md'), true, 'a worktree');
+    const above = path.dirname(repo);
+    assert.equal(createAuditContext(inner).findUp(path.basename(repo)), null, 'never past it');
+    assert.ok(fs.existsSync(path.join(above, path.basename(repo))));
   });
 
   test('context: stops at the repository root, and tolerates a project that is not there', () => {

@@ -51,16 +51,35 @@ function readDirAt(dir: string): string[] {
 }
 
 /**
+ * The top of the upward search from `project`: the nearest folder holding `.git` (a folder, or a
+ * file in a worktree), or the project itself when no repository holds it. Loose files above a
+ * project (a home folder, /tmp) belong to someone else.
+ */
+function searchTop(project: string): string {
+  let dir = project;
+  while (!exists(path.join(dir, '.git'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      return project;
+    }
+    dir = parent;
+  }
+  return dir;
+}
+
+/**
  * One audited project: its root, detected stack, forge, and fail-soft filesystem probes.
  * Callers keep using the AuditContext shape; this class owns the root path as identity.
  */
 class ProjectAuditContext implements AuditContext {
   readonly resolvedPath: string;
+  readonly #searchTop: string;
   readonly stack: LanguageFlags & StackTraits;
   readonly detectedForge: GitForge;
 
   constructor(projectPath: string) {
     this.resolvedPath = path.resolve(projectPath);
+    this.#searchTop = searchTop(this.resolvedPath);
     const languages = this.#detectLanguages();
     this.stack = { ...languages, ...this.#detectTraits(languages) };
     this.detectedForge = this.#gitForge();
@@ -71,16 +90,14 @@ class ProjectAuditContext implements AuditContext {
   }
 
   findUp(rel: string): string | null {
-    let dir: string | null = this.resolvedPath;
-    while (dir !== null) {
-      const candidate = path.join(dir, rel);
-      if (exists(candidate)) {
-        return candidate;
+    let dir = this.resolvedPath;
+    while (!exists(path.join(dir, rel))) {
+      if (dir === this.#searchTop) {
+        return null;
       }
-      const parent = path.dirname(dir);
-      dir = parent === dir || exists(path.join(dir, '.git')) ? null : parent;
+      dir = path.dirname(dir);
     }
-    return null;
+    return path.join(dir, rel);
   }
 
   parentFileExists(rel: string): boolean {
