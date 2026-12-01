@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
+import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import type { JsonRpcRequest } from '../../dist/types.js';
 
 describe('server › server-protocol-errors', () => {
   test('MCP Protocol Negative: missing method returns code -32600', () => {

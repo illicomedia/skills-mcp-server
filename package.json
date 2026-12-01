@@ -3,14 +3,16 @@
   "mcpName": "io.github.illicomedia/skills-mcp-server",
   "version": "3.2.1",
   "description": "MCP server that gives AI coding agents QA skills and a local code audit: security, accessibility, performance, GDPR, DevOps and more.",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json"
+  },
   "bin": {
     "fredo-qa-mcp-server": "dist/index.js"
   },
   "type": "module",
   "files": [
     "dist",
+    "!dist/**/*.d.ts",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

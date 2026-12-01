@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import type { JsonRpcRequest } from '../../dist/types.js';
 import { SERVER_VERSION } from '../../dist/version.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';

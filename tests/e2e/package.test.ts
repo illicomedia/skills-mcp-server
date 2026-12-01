@@ -41,7 +41,7 @@ describe('e2e › package', () => {
       sortedText(['CHANGELOG.md', 'LICENSE', 'README.md', 'dist', 'package.json']),
     );
     assert.ok(packed.files.includes('dist/index.js'));
-    assert.ok(packed.files.includes('dist/index.d.ts'));
+    assert.ok(!packed.files.some((file) => file.endsWith('.d.ts')), 'no type declarations');
     assert.ok(!packed.files.some((file) => /\.test\.|^src\/|^tests\/|^scripts\//u.test(file)));
   });
 
@@ -82,6 +82,11 @@ describe('e2e › package', () => {
       'the MCP Registry checks mcpName in the published package',
     );
     assert.deepStrictEqual(manifest.dependencies ?? {}, {}, 'zero runtime dependencies');
+    assert.deepStrictEqual(
+      [manifest.exports, manifest.main, manifest.types],
+      [{ './package.json': './package.json' }, undefined, undefined],
+      'a command, not a library: no module can be imported from the package',
+    );
     const entry = fs.readFileSync(path.join(dir, 'package', 'dist', 'index.js'), 'utf8');
     assert.ok(entry.startsWith('#!/usr/bin/env node\n'), 'bin entry keeps its shebang');
   });
