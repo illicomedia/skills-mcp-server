@@ -76,6 +76,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
     "@types/node": "^26.6.6",
+    "ajv": "8.20.0",
     "jscpd": "5.4.3",
     "knip": "6.45.1",
     "publint": "0.3.25",

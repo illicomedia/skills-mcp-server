@@ -2,19 +2,19 @@
  * Catalog skill metadata (skills-catalog.json, read by skill-catalog.ts; APIs in catalog.ts).
  */
 
-export type SkillTier = 'free' | 'pro' | 'enterprise';
-
-/** @public */
-export type SkillCategory = 'core' | 'language' | 'quality' | 'compliance' | 'enterprise';
-
 /** One published version of a skill: its SemVer and the SHA3-512 of its SKILL.md and LICENSE. */
-export interface SkillVersion {
+interface SkillVersion {
   readonly version: string;
   /** "sha3-512:<hex>" of the published SKILL.md. */
   readonly skill: string;
   /** "sha3-512:<hex>" of the published LICENSE. */
   readonly license: string;
 }
+
+export type SkillTier = 'free' | 'pro' | 'enterprise';
+
+/** @public */
+export type SkillCategory = 'core' | 'language' | 'quality' | 'compliance' | 'enterprise';
 
 export interface SkillMetadata {
   readonly id: string;

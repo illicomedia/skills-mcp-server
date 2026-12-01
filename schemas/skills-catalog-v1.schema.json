@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://www.illicomedia.com/schemas/skills-catalog-v1.schema.json",
   "title": "Fredo QA skills catalog, version 1",
-  "description": "The skills an MCP server release knows, with the fingerprints of their published files. Written by the skills repository from its published manifests, imported with each MCP release, and verified when the server loads it: SHA3-512 pin (skills-catalog.json.sha3-512), then this schema. Ids are unique and versions newest first, checked by the server.",
+  "description": "The skills an MCP server release knows, with the fingerprints of their published files. Written by the skills repository from its published manifests, with a SHA3-512 pin of its bytes (skills-catalog.json.sha3-512), and checked against this schema when an MCP release imports it. Ids are unique and versions newest first, checked by the import too.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "skills"],

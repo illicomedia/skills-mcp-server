@@ -293,7 +293,6 @@ export {
   listDir,
   listDirEntries,
   ProjectRoot,
-  readBytesBounded,
   readProjectText,
   readText,
   readTextBounded,

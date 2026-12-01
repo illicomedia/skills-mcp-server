@@ -1,5 +1,5 @@
 {
-  "$schema": "./skills-catalog.schema.json",
+  "$schema": "https://www.illicomedia.com/schemas/skills-catalog-v1.schema.json",
   "schemaVersion": 1,
   "skills": [
     {
