@@ -21,8 +21,14 @@ export interface LicenseValidationResult {
   licenseId?: string;
   /** Last release date covered by the license (version retention), ISO-8601 UTC. */
   updatesUntil?: string;
+  /** A seat file's seat id (format 2). */
+  seatId?: string;
+  /** A seat file's last valid instant, ISO-8601 UTC (format 2). */
+  validUntil?: string;
   /** True when this build was released after `updatesUntil`. */
   isExpired: boolean;
+  /** True for a verified seat file outside its validity window: expired, or not valid yet. */
+  seatInactive?: boolean;
   fallbackMode: boolean;
   message: string;
 }
@@ -33,4 +39,6 @@ export interface LicenseOptions {
   trust?: TrustAnchors;
   homeDir?: string;
   projectRoot?: string;
+  /** The clock seat files are checked against, in milliseconds since the epoch: Date.now by default. */
+  now?: () => number;
 }

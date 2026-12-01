@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { FredoQaMcpServer } from '../../../dist/server/server.js';
 import { MODERN_TOOLS } from '../../../dist/server/tools/registry.js';
-import { signedLicense, TEST_LICENSE_OPTIONS } from '../../helpers/license-fixture.ts';
+import { signedLicense, signedSeat, TEST_LICENSE_OPTIONS } from '../../helpers/license-fixture.ts';
 import { withTempDir } from '../../helpers/mcp-fixture.ts';
 import { meta } from '../../helpers/modern-fixture.ts';
 import { FIXTURE_CATALOG, writeSkillSources } from '../../helpers/skill-fixture.ts';
@@ -80,6 +80,10 @@ describe('server › tools › output-schema', () => {
   });
 
   test('get_version and verify_license: every license state follows the schema', () => {
+    // The server reads the real clock here: seat dates are taken from it, never from literals.
+    const now = Date.now();
+    const MONTH = 30 * 86_400_000;
+    const iso = (ms: number): string => new Date(ms).toISOString();
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     assertConforms('get_version', call(server, 'get_version', {}), 'get_version');
     const licenses: [string, Record<string, unknown>][] = [
@@ -87,6 +91,22 @@ describe('server › tools › output-schema', () => {
       ['active', { license_key: signedLicense() }],
       ['updates ended', { license_key: signedLicense({ updates_until: '2026-01-01T00:00:00Z' }) }],
       ['not a license', { license_key: '{"not":"a license"}' }],
+      [
+        'seat, active',
+        { license_key: signedSeat({ issued_at: iso(now), valid_until: iso(now + MONTH) }) },
+      ],
+      ['seat, expired', { license_key: signedSeat() }],
+      [
+        'seat, updates ended',
+        {
+          license_key: signedSeat({
+            issued_at: iso(now),
+            valid_until: iso(now + MONTH),
+            updates_until: '2026-01-01T00:00:00Z',
+          }),
+        },
+      ],
+      ['seat, over 92 days', { license_key: signedSeat({ valid_until: '2027-12-20T09:30:00Z' }) }],
     ];
     for (const [label, args] of licenses) {
       assertConforms('verify_license', call(server, 'verify_license', args), label);

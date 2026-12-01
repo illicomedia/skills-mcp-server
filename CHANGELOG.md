@@ -8,6 +8,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Added
 
+- Seat licenses (license format 2, `schemas/qa-license-v2.schema.json`): an organization's seated member holds a personal seat file with opaque ids only (license, organization, team, seat), no name, email or device data. It unlocks its tier while it is current by this computer's clock: from `issued_at` (5 minutes of clock tolerance) to `valid_until`, at most 92 days. Outside that window it falls back to the free tier with a message saying how to renew; a format 2 file keeps no retention of past builds. Format 1 files keep working exactly as before. `verify_license` reports `seatId`, `validUntil` and the new status `SEAT_INACTIVE`, and a seat's organization id as `customer`. A license file named by path gives its reason only once its signature verified: an unverified file's content is never shown back.
 - MCP 2026-07-28, beside the 2024-11-05 handshake: one server serves both eras, in one process, in any order. A request whose `_meta` carries `io.modelcontextprotocol/protocolVersion` or `io.modelcontextprotocol/clientCapabilities`, or `server/discover`, is served statelessly from that request alone; `initialize` keeps the legacy behaviour, so today's clients work unchanged.
   - `server/discover` answers the modern revisions, the capabilities and the server identity, with a one-hour public cache hint (as `tools/list` does).
   - Every modern result carries `resultType: "complete"` and `_meta["io.modelcontextprotocol/serverInfo"]`.

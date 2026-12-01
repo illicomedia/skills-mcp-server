@@ -4,10 +4,11 @@ import process from 'node:process';
 import { errorMessage } from '../error-message.js';
 import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
-import { parseLicense } from './format.js';
-import type { LicenseDocument } from './format.types.js';
+import { parseLicense, SEAT_SCHEMA_VERSION } from './format.js';
+import type { LicenseDocument, LicenseV1, SeatLicense } from './format.types.js';
 import { TRUST_ANCHORS, type TrustAnchors } from './keys.js';
 import type { LicenseOptions, LicenseValidationResult } from './license.types.js';
+import { seatProblem } from './seat.js';
 
 /** 64 KiB: a license file is a few hundred bytes. */
 const MAX_LICENSE_BYTES = 65_536;
@@ -44,6 +45,11 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** What a paid tier unlocks, in words. */
+function scopeOf(tier: 'pro' | 'enterprise'): string {
+  return tier === 'enterprise' ? 'Pro and Enterprise' : 'Pro';
+}
+
 function freeTier(
   message: string,
   extra: Partial<LicenseValidationResult> = {},
@@ -67,11 +73,13 @@ class LicenseValidator {
   readonly #trust: TrustAnchors;
   readonly #homeDir: string;
   readonly #projectRoot: string;
+  readonly #now: () => number;
 
   constructor(options: LicenseOptions = {}) {
     this.#trust = options.trust ?? TRUST_ANCHORS;
     this.#homeDir = options.homeDir ?? os.homedir();
     this.#projectRoot = options.projectRoot ?? process.cwd();
+    this.#now = options.now ?? Date.now;
   }
 
   /**
@@ -80,17 +88,16 @@ class LicenseValidator {
    * discovered from ~/.config/fredo-qa/license.json, then .qa-license.json at the project root.
    * Any failure degrades to the free tier.
    *
-   * A path given by the caller can name any file, so its failures all get one message: the answer
-   * never tells whether that file exists, is a folder or a device, is JSON or looks like a
-   * license. Inline JSON (content the caller holds) and the fixed locations keep the reason.
+   * A path given by the caller can name any file, so its failures get one message unless the file
+   * is a license whose signature verified: the answer never tells whether that file exists, is a
+   * folder or a device, is JSON or looks like a license. Inline JSON (content the caller holds) and
+   * the fixed locations keep the reason.
    */
   validate(source?: string): LicenseValidationResult {
     const result = this.#validateDetailed(source);
     const trimmed = source?.trim() ?? '';
     const callerPath = trimmed !== '' && !trimmed.startsWith('{');
-    return callerPath && !result.valid && !result.isExpired
-      ? freeTier(UNUSABLE_PATH_MESSAGE)
-      : result;
+    return callerPath && result.keyType !== 'signed' ? freeTier(UNUSABLE_PATH_MESSAGE) : result;
   }
 
   #validateDetailed(source?: string): LicenseValidationResult {
@@ -107,6 +114,14 @@ class LicenseValidator {
       return freeTier(`Invalid license: ${signatureError}. Free tier active.`);
     }
 
+    return doc.schema_version === SEAT_SCHEMA_VERSION ? this.#seatResult(doc) : this.#v1Result(doc);
+  }
+
+  /**
+   * A verified format 1 license: it unlocks every build released up to its updates_until, for
+   * ever (version retention). The clock plays no part.
+   */
+  #v1Result(doc: LicenseV1): LicenseValidationResult {
     const identity = {
       keyType: 'signed' as const,
       customerName: doc.licensee,
@@ -120,13 +135,47 @@ class LicenseValidator {
         { ...identity, isExpired: true },
       );
     }
-    const scope = doc.tier === 'enterprise' ? 'Pro and Enterprise' : 'Pro';
     return {
       valid: true,
       tier: doc.tier,
       isExpired: false,
       fallbackMode: false,
-      message: `Signed ${doc.tier} license ${doc.license_id} verified for ${doc.licensee}. ${scope} skills unlocked.`,
+      message: `Signed ${doc.tier} license ${doc.license_id} verified for ${doc.licensee}. ${scopeOf(doc.tier)} skills unlocked.`,
+      ...identity,
+    };
+  }
+
+  /**
+   * A verified seat file (format 2): it unlocks its tier only while the seat is current by this
+   * computer's clock, and for builds released up to its updates_until. It names no person: the
+   * organization and the seat are opaque ids.
+   */
+  #seatResult(doc: SeatLicense): LicenseValidationResult {
+    const identity = {
+      keyType: 'signed' as const,
+      customerName: doc.org_id,
+      licenseId: doc.license_id,
+      seatId: doc.seat_id,
+      validUntil: doc.valid_until,
+      updatesUntil: doc.updates_until,
+    };
+    const problem = seatProblem(doc, this.#now());
+    if (problem !== null) {
+      return freeTier(problem.message, { ...identity, seatInactive: problem.inactive });
+    }
+    const { releaseDate } = this.#trust;
+    if (Date.parse(releaseDate) > Date.parse(doc.updates_until)) {
+      return freeTier(
+        `Seat ${doc.seat_id} of license ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${releaseDate}. Free tier active. To renew updates, visit ${PRICING_URL}`,
+        { ...identity, isExpired: true },
+      );
+    }
+    return {
+      valid: true,
+      tier: doc.tier,
+      isExpired: false,
+      fallbackMode: false,
+      message: `Signed ${doc.tier} seat ${doc.seat_id} of organization ${doc.org_id} verified, valid until ${doc.valid_until}. ${scopeOf(doc.tier)} skills unlocked.`,
       ...identity,
     };
   }

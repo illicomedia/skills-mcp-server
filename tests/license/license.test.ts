@@ -172,9 +172,9 @@ describe('license › license', () => {
     const { schema_version: _omitted, ...withoutVersion } = licenseBody();
     const missing = validateLicense(signLicense(withoutVersion), TEST_LICENSE_OPTIONS);
     assert.equal(missing.valid, false);
-    assert.match(missing.message, /schema_version must be 1/u);
+    assert.match(missing.message, /schema_version must be 1 or 2/u);
 
-    const future = validateLicense(signedLicense({ schema_version: 2 }), TEST_LICENSE_OPTIONS);
+    const future = validateLicense(signedLicense({ schema_version: 3 }), TEST_LICENSE_OPTIONS);
     assert.equal(future.valid, false);
     assert.match(future.message, /license format requires a newer MCP server/u);
 

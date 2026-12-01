@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
+import {
+  LICENSE_SCHEMA_URL,
+  LICENSE_SCHEMA_VERSION,
+  SEAT_SCHEMA_URL,
+  SEAT_SCHEMA_VERSION,
+} from '../../dist/license/format.js';
 import { TrustAnchors } from '../../dist/license/keys.js';
 import { canonicalJson, type LicenseOptions } from '../../dist/license/license.js';
 
@@ -46,4 +51,35 @@ export function signLicense(
 
 export function signedLicense(overrides: Record<string, unknown> = {}): string {
   return signLicense(licenseBody(overrides));
+}
+
+/** The instant the seat tests run at: an injected clock, never the day the tests run. */
+export const SEAT_NOW = Date.parse('2026-11-20T12:00:00Z');
+
+/** The test trust anchors, checked at SEAT_NOW (or at `now`). */
+export function seatOptions(now: number = SEAT_NOW): LicenseOptions {
+  return { ...TEST_LICENSE_OPTIONS, now: () => now };
+}
+
+/** A seat file's fields (format 2): issued at 09:30 on SEAT_NOW's day for 30 days, the spec example. */
+export function seatBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    $schema: SEAT_SCHEMA_URL,
+    schema_version: SEAT_SCHEMA_VERSION,
+    license_id: 'LIC-2026-000123',
+    org_id: 'ORG-4H7D9Q',
+    team_id: 'TEAM-2B6C1X',
+    seat_id: 'SEAT-8F3K2M',
+    tier: 'pro',
+    issued_at: '2026-11-20T09:30:00Z',
+    valid_until: '2026-12-20T09:30:00Z',
+    updates_until: '2027-11-20T00:00:00Z',
+    key_id: TEST_KEY_ID,
+    ...overrides,
+  };
+}
+
+/** A seat file signed by the test key, with `overrides` applied before signing. */
+export function signedSeat(overrides: Record<string, unknown> = {}): string {
+  return signLicense(seatBody(overrides));
 }
