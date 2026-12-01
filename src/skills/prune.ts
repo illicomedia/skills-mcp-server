@@ -1,5 +1,6 @@
 import path from 'node:path';
 import process from 'node:process';
+import { errorMessage } from '../error-message.js';
 import {
   exists,
   isDirectory,
@@ -13,11 +14,6 @@ import type { PruneSkillsOptions, PruneSkillsResult } from './prune.types.js';
 import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
 import { CORE_SKILLS } from './stack-skills.js';
-
-/** Format an unknown throw (exported for unit tests of both branches). */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** A folder, or a link to a safe folder, that holds a skill. An unreadable entry is not a skill. */
 function isInstalledSkill(skillsDir: string, name: string, catalog: SkillCatalog): boolean {
@@ -243,5 +239,4 @@ function pruneSkills(
   return new PrunePlan(root, installed, needed).carryOut(Boolean(options?.confirm));
 }
 
-/** @public Test helper for failure-message branches. */
-export { errorMessage, pruneSkills };
+export { pruneSkills };

@@ -3,13 +3,11 @@
  * (returned by validateLicense in license.ts).
  */
 
+import type { SkillTier } from '../skills/catalog.types.js';
 import type { TrustAnchors } from './keys.js';
 
 /** How the tier was established: a verified signature, or free-tier fallback. */
 export type LicenseKeyType = 'none' | 'signed';
-
-/** @public Unlocked skill tier for this build (mirrors SkillTier; kept local to avoid import cycles). */
-export type LicenseTier = 'free' | 'pro' | 'enterprise';
 
 /**
  * What validateLicense decided for this build: the unlocked tier, identity fields when signed,
@@ -17,7 +15,7 @@ export type LicenseTier = 'free' | 'pro' | 'enterprise';
  */
 export interface LicenseValidationResult {
   valid: boolean;
-  tier: LicenseTier;
+  tier: SkillTier;
   keyType: LicenseKeyType;
   customerName?: string;
   licenseId?: string;

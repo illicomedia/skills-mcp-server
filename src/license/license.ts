@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { errorMessage } from '../error-message.js';
 import { PRICING_URL } from '../links.js';
 import { exists, readTextBounded } from '../security/path-guard.js';
 import { parseLicense } from './format.js';
@@ -149,8 +150,7 @@ class LicenseValidator {
       }
       return readTextBounded(file, MAX_LICENSE_BYTES);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      return freeTier(`License file could not be read (${reason}). Free tier active.`);
+      return freeTier(`License file could not be read (${errorMessage(error)}). Free tier active.`);
     }
   }
 

@@ -11,10 +11,9 @@ interface SkillVersion {
   readonly license: string;
 }
 
-export type SkillTier = 'free' | 'pro' | 'enterprise';
+type SkillCategory = 'core' | 'language' | 'quality' | 'compliance' | 'enterprise';
 
-/** @public */
-export type SkillCategory = 'core' | 'language' | 'quality' | 'compliance' | 'enterprise';
+export type SkillTier = 'free' | 'pro' | 'enterprise';
 
 export interface SkillMetadata {
   readonly id: string;

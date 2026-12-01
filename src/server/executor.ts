@@ -25,6 +25,4 @@ const ToolExecutor = {
   },
 };
 
-/** @public */
-export type { ToolSession } from './executor.types.js';
 export { ToolExecutor };

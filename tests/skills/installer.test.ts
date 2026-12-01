@@ -5,7 +5,7 @@ import path from 'node:path';
 import test, { describe } from 'node:test';
 import { validateLicense } from '../../dist/license/license.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import { errorMessage, installSkill } from '../../dist/skills/installer.js';
+import { installSkill } from '../../dist/skills/installer.js';
 import { makeProject, suiteProjects } from '../helpers/audit-fixture.ts';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, withTempDir } from '../helpers/mcp-fixture.ts';
@@ -18,11 +18,6 @@ import {
 
 describe('skills › installer', () => {
   const { root, project } = suiteProjects('fqa-installer-');
-
-  test('errorMessage: Error.message and String(non-Error)', () => {
-    assert.equal(errorMessage(new Error('boom')), 'boom');
-    assert.equal(errorMessage('raw'), 'raw');
-  });
 
   test('MCP Server: install_skill allows free skills without license key', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // no license key

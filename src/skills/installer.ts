@@ -1,5 +1,6 @@
 import path from 'node:path';
 import process from 'node:process';
+import { errorMessage } from '../error-message.js';
 import { validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { installedLicense } from '../license/templates.js';
@@ -34,11 +35,6 @@ const PAID_TIERS: Partial<Record<SkillTier, PaidTier>> = {
     contact: 'Contact enterprise licensing at',
   },
 };
-
-/** Format an unknown throw for install failures (exported for unit tests of both branches). */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function failure(skillId: string, error: unknown): InstallSkillResult {
   return {
@@ -206,5 +202,4 @@ function installSkill(
 }
 
 export type { InstallSkillResult } from './installer.types.js';
-/** @public Test helper for failure-message branches. */
-export { errorMessage, installSkill };
+export { installSkill };

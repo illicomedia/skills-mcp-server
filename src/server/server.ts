@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { errorMessage } from '../error-message.js';
 import type { LicenseOptions } from '../license/license.js';
 import { SKILL_CATALOG, type SkillCatalog } from '../skills/skill-catalog.js';
 import { ToolExecutor } from './executor.js';
@@ -114,7 +115,7 @@ class FredoQaMcpServer {
       const response = this.handleRequest(parsed);
       return parsed.id === undefined ? null : JSON.stringify(response);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       return parseErrorLine(`Parse error: ${message}`);
     }
   }
@@ -144,7 +145,7 @@ class FredoQaMcpServer {
       });
       return textResult(id, text);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       return textResult(id, `Error executing tool '${toolName}': ${message}`, true);
     }
   }

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable, Writable } from 'node:stream';
-import type { ToolSession } from '../../dist/server/executor.js';
+import type { ToolSession } from '../../dist/server/executor.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
