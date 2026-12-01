@@ -17,7 +17,7 @@ import {
   parseErrorLine,
   textResult,
 } from './protocol.js';
-import { findToolDefinition, MCP_TOOLS } from './tools/registry.js';
+import { findTool, MCP_TOOLS } from './tools/registry.js';
 import { validateToolParams } from './tools/validate.js';
 
 /** 1 MiB: a DoS guard per JSON-RPC frame. */
@@ -120,24 +120,37 @@ class FredoQaMcpServer {
     }
   }
 
-  /** tools/call: an unknown tool or invalid arguments are protocol errors; a failing tool is not. */
+  /**
+   * tools/call: a malformed call, an unknown tool or invalid arguments are protocol errors
+   * (-32602); a tool that fails is a result flagged isError.
+   */
   private callTool(id: JsonRpcId | undefined, params: JsonRpcRequest['params']): JsonRpcResponse {
-    const toolName = params?.name as string;
-    const toolArgs = (params?.arguments || {}) as Record<string, unknown>;
-    const toolDef = findToolDefinition(toolName);
-    if (!toolDef) {
-      return errorResponse(id, METHOD_NOT_FOUND, `Tool not found: '${toolName}'`);
+    const name = params?.name;
+    if (typeof name !== 'string') {
+      return errorResponse(
+        id,
+        INVALID_PARAMS,
+        'Invalid params: name must be a tool name (a string).',
+      );
     }
-    const validationError = validateToolParams(toolDef, toolArgs);
+    const args = params?.arguments === undefined ? {} : params.arguments;
+    if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+      return errorResponse(id, INVALID_PARAMS, 'Invalid params: arguments must be an object.');
+    }
+    const tool = findTool(name);
+    if (tool === undefined) {
+      return errorResponse(id, INVALID_PARAMS, `Unknown tool: ${name}`);
+    }
+    const validationError = validateToolParams(tool.definition, args as Record<string, unknown>);
     if (validationError) {
       return errorResponse(
         id,
         INVALID_PARAMS,
-        `Invalid params for tool '${toolName}': ${validationError}`,
+        `Invalid params for tool '${name}': ${validationError}`,
       );
     }
     try {
-      const text = ToolExecutor.execute(toolName, toolArgs, {
+      const text = ToolExecutor.execute(name, args as Record<string, unknown>, {
         licenseKey: this.licenseKey,
         setLicenseKey: (key) => this.setLicenseKey(key),
         licenseOptions: this.licenseOptions,
@@ -146,7 +159,7 @@ class FredoQaMcpServer {
       return textResult(id, text);
     } catch (error) {
       const message = errorMessage(error);
-      return textResult(id, `Error executing tool '${toolName}': ${message}`, true);
+      return textResult(id, `Error executing tool '${name}': ${message}`, true);
     }
   }
 }

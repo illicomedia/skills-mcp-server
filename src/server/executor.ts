@@ -1,6 +1,6 @@
 import { validateLicense } from '../license/license.js';
 import type { ToolArguments, ToolSession } from './executor.types.js';
-import { findToolHandler } from './tools/registry.js';
+import { findTool } from './tools/registry.js';
 
 /**
  * Dispatches a tools/call to the matching handler. Stateless object (not a class): session
@@ -17,7 +17,7 @@ const ToolExecutor = {
       session.setLicenseKey(providedKey);
     }
 
-    const handler = findToolHandler(name);
+    const handler = findTool(name);
     if (!handler) {
       throw new Error(`Unsupported tool: ${name}`);
     }

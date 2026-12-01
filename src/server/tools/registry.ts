@@ -1,6 +1,4 @@
-/**
- * Tool registry: every MCP tool's definition and run handler, derived from one list.
- */
+/** The tool registry: every MCP tool, its definition and its handler, from one list. */
 
 import type { McpTool } from '../tools.types.js';
 import { getSkillRules } from './get-skill-rules.js';
@@ -14,8 +12,8 @@ import { syncWorkspaceSkills } from './sync-workspace-skills.js';
 import type { ToolHandler } from './types.js';
 import { verifyLicense } from './verify-license.js';
 
-/** All handlers in tools/list order. */
-const HANDLER_LIST: readonly ToolHandler[] = Object.freeze([
+/** Every tool, in tools/list order. */
+const TOOLS: readonly ToolHandler[] = [
   listSkills,
   getSkillRules,
   installSkill,
@@ -25,22 +23,19 @@ const HANDLER_LIST: readonly ToolHandler[] = Object.freeze([
   verifyLicense,
   quickCheck,
   getVersion,
-]);
+];
 
-/** Lookup by tool name (same names as definition.name). */
-const HANDLERS: Readonly<Record<string, ToolHandler>> = Object.freeze(
-  Object.fromEntries(HANDLER_LIST.map((handler) => [handler.definition.name, handler])),
+/** The tools by name: a Map, so no inherited name (`constructor`, `__proto__`) is ever a tool. */
+const BY_NAME: ReadonlyMap<string, ToolHandler> = new Map(
+  TOOLS.map((tool) => [tool.definition.name, tool]),
 );
 
-/** Catalog advertised by tools/list (derived from handlers — no separate schema list). */
-const MCP_TOOLS: McpTool[] = HANDLER_LIST.map((handler) => handler.definition);
+/** What tools/list advertises. */
+const MCP_TOOLS: readonly McpTool[] = Object.freeze(TOOLS.map((tool) => tool.definition));
 
-function findToolDefinition(name: string): McpTool | undefined {
-  return HANDLERS[name]?.definition;
+/** The tool `name` names, or undefined: only a string can name one. */
+function findTool(name: unknown): ToolHandler | undefined {
+  return typeof name === 'string' ? BY_NAME.get(name) : undefined;
 }
 
-function findToolHandler(name: string): ToolHandler | undefined {
-  return HANDLERS[name];
-}
-
-export { findToolDefinition, findToolHandler, HANDLER_LIST, HANDLERS, MCP_TOOLS };
+export { findTool, MCP_TOOLS };

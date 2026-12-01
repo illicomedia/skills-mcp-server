@@ -8,6 +8,8 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Breaking
 
+- `tools/call` with an unknown tool name answers `-32602` with `Unknown tool: <name>`, as the MCP specification says; it was `-32601` with `Tool not found`. A `name` that is not a string, or `arguments` that are not an object (`null`, an array, a string), are `-32602` too: an array name such as `["verify_license"]` used to reach the tool of that name.
+- A line that is JSON but not a JSON-RPC 2.0 request answers `-32600 Invalid Request`: `null`, a batch (an array), a number or a string, a `jsonrpc` other than `"2.0"`, a missing or empty `method`, an `id` that is neither a string nor a number, or `params` that are not an object.
 - The package is a command, not a library: `package.json` declares `"exports": { "./package.json": "./package.json" }` and no `main` or `types`, and the tarball ships no type declarations. Running the server (`npx @illicomedia/skills-mcp-server`, the `fredo-qa-mcp-server` bin, or `node <package>/dist/index.js`) is unchanged; importing a module of `dist/` no longer works.
 
 ### Changed
