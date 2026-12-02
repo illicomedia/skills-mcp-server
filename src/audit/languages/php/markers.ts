@@ -2,6 +2,14 @@ import { defineMarkers } from '../../project-marker.js';
 
 export const PHP_MARKERS = defineMarkers({
   manifest: { files: ['composer.json'] },
+  /** A PHP project: composer.json, or PHP files in the usual folders ('.' is the project). */
+  project: {
+    files: ['composer.json'],
+    sources: {
+      dirs: ['.', 'api', 'public/api', 'src', 'tests/php', 'website/public/api'],
+      extension: '.php',
+    },
+  },
   qaConfig: {
     files: [
       '.php-cs-fixer.dist.php',
@@ -16,10 +24,4 @@ export const PHP_MARKERS = defineMarkers({
   },
   tests: { files: ['pest.php', 'phpunit.xml', 'phpunit.xml.dist'], dirs: ['test', 'tests'] },
   lockfile: { files: ['composer.lock'] },
-});
-
-/** Folders whose PHP files make a project PHP without composer.json ('.' is the project). */
-export const PHP_SOURCES = Object.freeze({
-  dirs: Object.freeze(['.', 'api', 'public/api', 'src', 'tests/php', 'website/public/api']),
-  extension: '.php',
 });

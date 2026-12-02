@@ -14,30 +14,49 @@ interface MarkerPaths {
   readonly parentFiles?: readonly string[];
   /** Folders at the project root. */
   readonly dirs?: readonly string[];
+  /** Folders whose files of one extension mark the project ('.' is the project itself). */
+  readonly sources?: SourceFiles;
+}
+
+/** Files of an extension in some folders: `.php` files in `api/`, `.sh` files at the root. */
+interface SourceFiles {
+  readonly dirs: readonly string[];
+  readonly extension: string;
 }
 
 /**
  * How a marker looks at a project: the audit context, or the probes it is built from. The
- * parent-folder probe is needed only by a marker that lists parent-folder files.
+ * parent-folder probe is needed only by a marker that lists parent-folder files, the folder
+ * listing only by a marker that lists sources.
  */
 type ProjectProbes = Pick<AuditContext, 'fileExists' | 'hasDir'> &
-  Partial<Pick<AuditContext, 'parentFileExists'>>;
+  Partial<Pick<AuditContext, 'parentFileExists' | 'readDir'>>;
 
 class ProjectMarker {
   readonly files: readonly string[];
   readonly parentFiles: readonly string[];
   readonly dirs: readonly string[];
+  readonly sources: SourceFiles | undefined;
 
-  constructor({ files = [], parentFiles = [], dirs = [] }: MarkerPaths) {
+  constructor({ files = [], parentFiles = [], dirs = [], sources }: MarkerPaths) {
     this.files = Object.freeze([...files]);
     this.parentFiles = Object.freeze([...parentFiles]);
     this.dirs = Object.freeze([...dirs]);
+    this.sources =
+      sources === undefined
+        ? undefined
+        : Object.freeze({ dirs: Object.freeze([...sources.dirs]), extension: sources.extension });
     Object.freeze(this);
   }
 
   /** True when the project holds any of these files or folders. */
   isFoundIn(project: ProjectProbes): boolean {
-    return this.#hasFile(project) || this.#hasParentFile(project) || this.#hasDir(project);
+    return (
+      this.#hasFile(project) ||
+      this.#hasParentFile(project) ||
+      this.#hasDir(project) ||
+      this.#hasSources(project)
+    );
   }
 
   #hasFile(project: ProjectProbes): boolean {
@@ -57,6 +76,19 @@ class ProjectMarker {
 
   #hasDir(project: ProjectProbes): boolean {
     return this.dirs.some((dir) => project.hasDir(dir));
+  }
+
+  #hasSources(project: ProjectProbes): boolean {
+    if (this.sources === undefined) {
+      return false;
+    }
+    const { dirs, extension } = this.sources;
+    if (project.readDir === undefined) {
+      throw new Error('This marker lists sources: it needs a folder listing probe.');
+    }
+    // Bound to the project: a class method loses `this` when taken off its object.
+    const readDir = project.readDir.bind(project);
+    return dirs.some((dir) => readDir(dir).some((name) => name.endsWith(extension)));
   }
 }
 

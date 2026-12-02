@@ -82,4 +82,27 @@ describe('audit › project-marker', () => {
     assert.deepEqual(markers.tests.dirs, ['tests']);
     assert.ok(Object.isFrozen(markers));
   });
+
+  test('sources: files of an extension in listed folders mark the project; "." is the project', () => {
+    const sourced = new ProjectMarker({ sources: { dirs: ['.', 'api'], extension: '.php' } });
+    const probes = (entries: Record<string, string[]>) => ({
+      fileExists: () => false,
+      hasDir: () => false,
+      readDir: (rel: string) => entries[rel] ?? [],
+    });
+    assert.equal(sourced.isFoundIn(probes({ '.': ['index.php'] })), true);
+    assert.equal(sourced.isFoundIn(probes({ api: ['users.php'] })), true);
+    assert.equal(sourced.isFoundIn(probes({ src: ['a.php'], '.': ['a.phpx', 'php'] })), false);
+    assert.deepEqual(sourced.sources, { dirs: ['.', 'api'], extension: '.php' });
+    assert.ok(Object.isFrozen(sourced.sources) && Object.isFrozen(sourced.sources?.dirs));
+  });
+
+  test('sources need a folder probe; a marker without them does not', () => {
+    const sourced = new ProjectMarker({ sources: { dirs: ['.'], extension: '.sh' } });
+    assert.throws(
+      () => sourced.isFoundIn({ fileExists: () => false, hasDir: () => false }),
+      /needs a folder listing probe/u,
+    );
+    assert.equal(new ProjectMarker({ files: ['a'] }).sources, undefined);
+  });
 });

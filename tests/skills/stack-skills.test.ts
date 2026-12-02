@@ -5,7 +5,6 @@ import {
   BASH_SKILL,
   CORE_SKILLS,
   MCP_SKILL,
-  PHP_SKILL,
   STACK_ROUTES,
   WEB_SKILLS,
 } from '../../dist/skills/stack-skills.js';
@@ -16,7 +15,6 @@ describe('skills › stack-skills', () => {
     ...WEB_SKILLS,
     BASH_SKILL,
     MCP_SKILL,
-    PHP_SKILL,
     ...STACK_ROUTES.flatMap((route) => route.skills),
   ];
 

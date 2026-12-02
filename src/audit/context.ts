@@ -15,10 +15,10 @@ import { JAVA_MARKERS } from './languages/java/markers.js';
 import { MAKEFILE_MARKERS } from './languages/makefile/markers.js';
 import { declaresTarget, makefileTargets } from './languages/makefile/targets.js';
 import { NODE_MARKERS } from './languages/node/markers.js';
-import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
+import { PHP_MARKERS } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
-import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
+import { SHELL_MARKERS } from './languages/shell/markers.js';
 import { PROJECT_MARKERS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
 
@@ -161,10 +161,6 @@ class ProjectAuditContext implements AuditContext {
     return found !== null && path.dirname(found) !== this.resolvedPath ? found : null;
   }
 
-  #hasSources({ dirs, extension }: { dirs: readonly string[]; extension: string }): boolean {
-    return dirs.some((dir) => this.readDir(dir).some((name) => name.endsWith(extension)));
-  }
-
   #detectLanguages(): LanguageFlags {
     const isRust = RUST_MARKERS.manifest.isFoundIn(this);
     const isGo = GO_MARKERS.manifest.isFoundIn(this);
@@ -172,10 +168,10 @@ class ProjectAuditContext implements AuditContext {
     const isPython = PYTHON_MARKERS.project.isFoundIn(this);
     const isJava = JAVA_MARKERS.project.isFoundIn(this);
     const isCpp = CPP_MARKERS.project.isFoundIn(this);
-    const isPhp = PHP_MARKERS.manifest.isFoundIn(this) || this.#hasSources(PHP_SOURCES);
+    const isPhp = PHP_MARKERS.project.isFoundIn(this);
     const isBash =
       !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-      (this.#hasSources(SHELL_SOURCES) || SHELL_MARKERS.tooling.isFoundIn(this));
+      SHELL_MARKERS.project.isFoundIn(this);
     return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
   }
 

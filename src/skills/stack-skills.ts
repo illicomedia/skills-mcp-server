@@ -32,7 +32,7 @@ const WEB_SKILLS: readonly string[] = Object.freeze([
   'qa-seo-website',
 ]);
 
-/** Skills found by reading the project, not by a path: see stack-detection.ts. */
+/** Skills found by reading the project, not by a path (stack-detection.ts), and the PHP skill. */
 const BASH_SKILL = 'qa-bash';
 const MCP_SKILL = 'qa-mcp';
 const PHP_SKILL = 'qa-php';
@@ -56,7 +56,7 @@ const STACK_ROUTES: readonly SkillRoute[] = Object.freeze([
   { marker: GO_MARKERS.manifest, skills: ['qa-go'] },
   { marker: JAVA_MARKERS.project, skills: ['qa-java'] },
   { marker: NODE_MARKERS.manifest, skills: ['qa-javascript-typescript'] },
-  { marker: PHP_MARKERS.manifest, skills: [PHP_SKILL] },
+  { marker: PHP_MARKERS.project, skills: [PHP_SKILL] },
   { marker: PYTHON_MARKERS.project, skills: ['qa-python'] },
   { marker: RUST_MARKERS.manifest, skills: ['qa-rust'] },
   { marker: SKILL_PATHS.devops, skills: ['qa-devops', 'qa-security'] },
@@ -68,4 +68,4 @@ const STACK_ROUTES: readonly SkillRoute[] = Object.freeze([
   { marker: SKILL_PATHS.wellKnown, skills: ['qa-well-known'] },
 ]);
 
-export { BASH_SKILL, CORE_SKILLS, MCP_SKILL, PHP_SKILL, STACK_ROUTES, WEB_SKILLS };
+export { BASH_SKILL, CORE_SKILLS, MCP_SKILL, STACK_ROUTES, WEB_SKILLS };

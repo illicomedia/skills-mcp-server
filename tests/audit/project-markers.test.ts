@@ -14,7 +14,7 @@ import { sortedText } from '../helpers/sort.ts';
  */
 const PINNED_MARKERS_SHA3_512 =
   // biome-ignore lint/security/noSecrets: a public digest of the marker data, not a secret.
-  'faa4dd3bc91398173807d0b53267ebb031197dc52ad457daa8750cf9ccc06040180e5009abebd89070aa52c2fb78aec6fb21d59522355c29c4502c85a5288ed4';
+  '6fe0bf708f1ee5aef07ae54e4963092830f31fa61dc191d1113b99bd0d451392b0657178bcecc4f517b1e1de5ff13fdbefc6555326660d2e60936e28370a0972';
 
 const SRC = path.join(REPO_ROOT, 'src');
 const AUDIT_DIST = path.join(REPO_ROOT, 'dist', 'audit');
@@ -64,9 +64,12 @@ function allMarkers(): [string, ProjectMarker][] {
 /** Every list in `value`, by its path: any array, and the lists a marker declares. */
 function listsIn(name: string, value: unknown): [string, readonly string[]][] {
   if (value instanceof ProjectMarker) {
-    return (['files', 'parentFiles', 'dirs'] as const)
+    const lists = (['files', 'parentFiles', 'dirs'] as const)
       .filter((field) => value[field].length > 0)
       .map((field): [string, readonly string[]] => [`${name}.${field}`, value[field]]);
+    return value.sources === undefined
+      ? lists
+      : [...lists, [`${name}.sources.dirs`, value.sources.dirs]];
   }
   if (Array.isArray(value)) {
     return [[name, value]];
@@ -159,7 +162,9 @@ describe('audit › project-markers', () => {
     for (const [name, marker] of markers) {
       assert.ok(marker instanceof ProjectMarker, name);
       assert.ok(Object.isFrozen(marker), name);
-      assert.ok(marker.files.length + marker.parentFiles.length + marker.dirs.length > 0, name);
+      const paths = marker.files.length + marker.parentFiles.length + marker.dirs.length;
+      assert.ok(paths > 0 || marker.sources !== undefined, name);
+      assert.ok(marker.sources === undefined || /^\.[a-z]+$/u.test(marker.sources.extension), name);
     }
   });
 

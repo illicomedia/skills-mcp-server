@@ -1,18 +1,10 @@
 import path from 'node:path';
 import process from 'node:process';
-import { PHP_SOURCES } from '../audit/languages/php/markers.js';
 import type { ProjectProbes } from '../audit/project-marker.js';
 import { detectWebProject } from '../audit/stack-signals.js';
 import { isObject } from '../json.js';
 import { exists, isDirectory, listDir, readProjectText } from '../security/path-guard.js';
-import {
-  BASH_SKILL,
-  CORE_SKILLS,
-  MCP_SKILL,
-  PHP_SKILL,
-  STACK_ROUTES,
-  WEB_SKILLS,
-} from './stack-skills.js';
+import { BASH_SKILL, CORE_SKILLS, MCP_SKILL, STACK_ROUTES, WEB_SKILLS } from './stack-skills.js';
 
 /** Whether a dependency block of package.json names an MCP SDK package. */
 function declaresMcpSdk(block: unknown): boolean {
@@ -56,13 +48,8 @@ function projectProbes(projectPath: string): ProjectProbes {
   return {
     fileExists: (rel) => exists(path.join(projectPath, rel)),
     hasDir: (rel) => isDirectory(path.join(projectPath, rel)),
+    readDir: (rel) => namesIn(path.join(projectPath, rel)),
   };
-}
-
-function hasPhpSources(projectPath: string): boolean {
-  return PHP_SOURCES.dirs.some((dir) =>
-    namesIn(path.join(projectPath, dir)).some((name) => name.endsWith(PHP_SOURCES.extension)),
-  );
 }
 
 function addSkills(target: Set<string>, skills: readonly string[]): void {
@@ -85,9 +72,6 @@ function detectProjectSkills(projectPath: string = process.cwd()): string[] {
   }
   if (packageJsonIndicatesMcp(path.join(projectPath, 'package.json'))) {
     detected.add(MCP_SKILL);
-  }
-  if (hasPhpSources(projectPath)) {
-    detected.add(PHP_SKILL);
   }
   if (namesIn(projectPath).some((name) => name.endsWith('.sh') || name === 'scripts')) {
     detected.add(BASH_SKILL);
