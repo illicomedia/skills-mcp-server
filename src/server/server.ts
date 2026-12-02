@@ -1,11 +1,11 @@
 import process from 'node:process';
 import { errorMessage } from '../error-message.js';
+import { isObject } from '../json.js';
 import type { LicenseOptions } from '../license/license.js';
 import { SKILL_CATALOG, type SkillCatalog } from '../skills/skill-catalog.js';
 import { type ConfirmationContext, confirmationGate } from './confirmation.js';
 import { ToolExecutor } from './executor.js';
 import { LineFramer } from './framing.js';
-import { isObject } from './json.js';
 import {
   cacheableResult,
   completeResult,
@@ -46,10 +46,10 @@ function oversizeError(): string {
 
 /** Best-effort id from a parsed value that failed `isJsonRpcRequest`. */
 function idFromUnknown(value: unknown): JsonRpcId | null {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isObject(value)) {
     return null;
   }
-  const { id } = value as { id?: unknown };
+  const { id } = value;
   return typeof id === 'string' || typeof id === 'number' ? id : null;
 }
 

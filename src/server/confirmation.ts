@@ -7,9 +7,9 @@
  */
 
 import path from 'node:path';
+import { isObject, type JsonObject, own } from '../json.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
 import type { SkillCatalog } from '../skills/skill-catalog.js';
-import { isObject, type JsonObject, own } from './json.js';
 import { INVALID_PARAMS } from './protocol.js';
 import type { JsonRpcError } from './protocol.types.js';
 import { projectPathOf } from './tools/context.js';

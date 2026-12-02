@@ -4,8 +4,8 @@
  * and is served from them alone. Every result carries `resultType` and the server's identity.
  */
 
+import { isObject, type JsonObject, own } from '../json.js';
 import type { ConfirmationContext } from './confirmation.js';
-import { isObject, type JsonObject, own } from './json.js';
 import { INVALID_PARAMS, MODERN_PROTOCOL_VERSIONS, serverInfo } from './protocol.js';
 import type { JsonRpcError } from './protocol.types.js';
 

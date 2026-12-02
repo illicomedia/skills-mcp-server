@@ -3,6 +3,7 @@
  * standard error codes, the server's identity, and response builders.
  */
 
+import { isObject } from '../json.js';
 import { SERVER_VERSION } from '../version.js';
 import type { JsonRpcId, JsonRpcRequest, JsonRpcResponse } from './protocol.types.js';
 
@@ -63,10 +64,10 @@ function serverCapabilities(): Record<string, unknown> {
 
 /** True when `value` is a JSON-RPC 2.0 Request (notifications may omit `id`). */
 function isJsonRpcRequest(value: unknown): value is JsonRpcRequest {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isObject(value)) {
     return false;
   }
-  const record = value as Record<string, unknown>;
+  const record = value;
   if (record.jsonrpc !== '2.0') {
     return false;
   }
@@ -76,13 +77,7 @@ function isJsonRpcRequest(value: unknown): value is JsonRpcRequest {
   if (record.id !== undefined && typeof record.id !== 'string' && typeof record.id !== 'number') {
     return false;
   }
-  if (
-    record.params !== undefined &&
-    (record.params === null || typeof record.params !== 'object' || Array.isArray(record.params))
-  ) {
-    return false;
-  }
-  return true;
+  return record.params === undefined || isObject(record.params);
 }
 
 /** A parse-error response line (id is always null: the request id may be unknown). */

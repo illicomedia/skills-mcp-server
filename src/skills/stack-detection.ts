@@ -3,6 +3,7 @@ import process from 'node:process';
 import { PHP_SOURCES } from '../audit/languages/php/markers.js';
 import type { ProjectProbes } from '../audit/project-marker.js';
 import { detectWebProject } from '../audit/stack-signals.js';
+import { isObject } from '../json.js';
 import { exists, isDirectory, listDir, readProjectText } from '../security/path-guard.js';
 import {
   BASH_SKILL,
@@ -16,9 +17,7 @@ import {
 /** Whether a dependency block of package.json names an MCP SDK package. */
 function declaresMcpSdk(block: unknown): boolean {
   return (
-    typeof block === 'object' &&
-    block !== null &&
-    Object.keys(block).some((name) => name.startsWith('@modelcontextprotocol/'))
+    isObject(block) && Object.keys(block).some((name) => name.startsWith('@modelcontextprotocol/'))
   );
 }
 

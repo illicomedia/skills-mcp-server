@@ -1,9 +1,6 @@
 /** What the audit reads in a package.json: the names of the scripts that have a command. */
 
-/** Whether `value` is a plain JSON object (not null, not an array). */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isObject } from '../../../json.js';
 
 /**
  * The scripts `text` (a package.json, or null when there is none) declares with a command. Text

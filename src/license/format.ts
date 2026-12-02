@@ -7,6 +7,7 @@
  */
 
 import { isRealInstant } from '../dates.js';
+import { isObject } from '../json.js';
 import type { LicenseDocument } from './format.types.js';
 
 const BYTE_ORDER_MARK = /^\uFEFF/u;
@@ -63,10 +64,7 @@ const V1: Format = {
       return 'license seats must be a positive integer';
     }
     const { binding } = record;
-    const kind =
-      binding !== null && typeof binding === 'object' && !Array.isArray(binding)
-        ? (binding as { kind?: unknown }).kind
-        : undefined;
+    const kind = isObject(binding) ? binding.kind : undefined;
     return kind === 'none' ? null : "license binding kind must be 'none' in this build";
   },
 };
@@ -106,9 +104,7 @@ function parseJsonObject(text: string): Fields | string {
   } catch {
     return 'license file is not valid JSON';
   }
-  return data !== null && typeof data === 'object' && !Array.isArray(data)
-    ? (data as Fields)
-    : 'license file must contain a JSON object';
+  return isObject(data) ? data : 'license file must contain a JSON object';
 }
 
 /** The declared format, or why it cannot be read. */
