@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { RELEASE_DATE } from '../../license/trust.js';
 import { HELP_URL } from '../../links.js';
-import { SERVER_VERSION } from '../../version.js';
+import { PACKAGE_NAME, SERVER_VERSION } from '../../version.js';
 import { releasedOn } from '../freshness.js';
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from '../protocol.js';
 import { adviceOf } from './advice.js';
@@ -38,7 +38,7 @@ const outputSchema = objectOf(
 function run({ license, catalog }: Parameters<ToolHandler['run']>[0]) {
   return {
     version: SERVER_VERSION,
-    package: '@illicomedia/skills-mcp-server',
+    package: PACKAGE_NAME,
     protocolVersion: LATEST_PROTOCOL_VERSION,
     supportedProtocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
     nodeVersion: process.version,

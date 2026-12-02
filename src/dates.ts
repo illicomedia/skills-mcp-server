@@ -14,6 +14,9 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 const DAY_LENGTH = 10;
 const SECONDS_LENGTH = 19;
 
+/** The milliseconds of a day. */
+const DAY_MS = 86_400_000;
+
 /** Whether `value` parses and reads back the same up to its first `length` characters. */
 function readsBack(value: string, length: number): boolean {
   const time = Date.parse(value);
@@ -23,11 +26,18 @@ function readsBack(value: string, length: number): boolean {
 }
 
 /** Whether `value` is a real calendar day, written YYYY-MM-DD. */
-export function isRealDay(value: string): boolean {
+function isRealDay(value: string): boolean {
   return DAY.test(value) && readsBack(value, DAY_LENGTH);
 }
 
 /** Whether `value` is a real UTC instant, written YYYY-MM-DDTHH:MM:SS[.fraction]Z. */
-export function isRealInstant(value: string): boolean {
+function isRealInstant(value: string): boolean {
   return INSTANT.test(value) && readsBack(value, SECONDS_LENGTH);
 }
+
+/** The UTC day (YYYY-MM-DD) of an ISO-8601 UTC instant. */
+function dayOf(instant: string): string {
+  return instant.slice(0, DAY_LENGTH);
+}
+
+export { DAY_MS, dayOf, INSTANT, isRealDay, isRealInstant };

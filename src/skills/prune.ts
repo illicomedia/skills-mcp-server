@@ -10,6 +10,7 @@ import {
   realPath,
   validateSafeProjectPath,
 } from '../security/path-guard.js';
+import { ARCHIVE_DIR, SKILLS_DIR } from './paths.js';
 import type { PruneSkillsOptions, PruneSkillsResult } from './prune.types.js';
 import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 import { detectProjectSkills } from './stack-detection.js';
@@ -32,8 +33,6 @@ function isInstalledSkill(skillsDir: string, name: string, catalog: SkillCatalog
 }
 
 /** Where installed skills live, and where a prune moves them, under the project. */
-const SKILLS_DIR = ['.agents', 'skills'] as const;
-const ARCHIVE_DIR = ['.agents', '.archive'] as const;
 
 /** The skills a project keeps: those of its stacks, the core ones, and the ones asked for. */
 function neededSkills(root: string, keepSkills: unknown): Set<string> {

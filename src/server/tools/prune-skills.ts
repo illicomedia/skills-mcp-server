@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { ARCHIVE_DIR } from '../../skills/paths.js';
 import { pruneSkills as pruneProjectSkills } from '../../skills/prune.js';
 import { quoted, quotedList, skillsDir } from '../confirmation.js';
 import type { ToolArguments } from '../executor.types.js';
@@ -43,7 +44,7 @@ function run({ args, catalog }: Parameters<ToolHandler['run']>[0]): string {
 
 /** What the user is asked before skill folders are moved (modern clients that can show a form). */
 function question(project: string, args: ToolArguments): string {
-  const archive = path.join(project, '.agents', '.archive');
+  const archive = path.join(project, ...ARCHIVE_DIR);
   const kept = quotedList(args.keep_skills, 'the skills detected for this project');
   return `Allow "prune_skills" to move skill folders not needed by this project from ${quoted(skillsDir(project))} to ${quoted(archive)}? Kept: ${kept}.`;
 }

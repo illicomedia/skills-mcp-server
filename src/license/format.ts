@@ -6,14 +6,11 @@
  * name any file.
  */
 
-import { isRealInstant } from '../dates.js';
+import { INSTANT, isRealInstant } from '../dates.js';
 import { isObject } from '../json.js';
 import type { LicenseDocument } from './format.types.js';
 
 const BYTE_ORDER_MARK = /^\uFEFF/u;
-
-/** Format 1's instants: an ISO-8601 UTC shape that Date.parse reads (kept as published, D21). */
-const V1_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 
 /** An opaque id of a seat file: it ends up in comments and files, so no space, markup or break. */
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
@@ -56,7 +53,8 @@ const V1: Format = {
   url: LICENSE_SCHEMA_URL,
   strings: ['license_id', 'licensee', 'contact', ...SIGNED],
   instants: ['issued_at', 'updates_until'],
-  isInstant: (value) => V1_INSTANT.test(value) && !Number.isNaN(Date.parse(value)),
+  // Format 1 keeps its published rule (D21): the instant's shape, and any day Date.parse reads.
+  isInstant: (value) => INSTANT.test(value) && !Number.isNaN(Date.parse(value)),
   identifiers: [],
   others: ['tier', 'seats', 'binding'],
   last: (record) => {

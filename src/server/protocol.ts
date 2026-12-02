@@ -4,7 +4,7 @@
  */
 
 import { isObject } from '../json.js';
-import { SERVER_VERSION } from '../version.js';
+import { PACKAGE_NAME, SERVER_VERSION } from '../version.js';
 import type { JsonRpcId, JsonRpcRequest, JsonRpcResponse } from './protocol.types.js';
 
 /**
@@ -51,7 +51,7 @@ function negotiateProtocolVersion(requested: unknown): string {
 /** Who answers: `serverInfo` of `initialize`, and the `_meta` serverInfo of every modern result. */
 function serverInfo(): Record<string, string> {
   return {
-    name: '@illicomedia/skills-mcp-server',
+    name: PACKAGE_NAME,
     version: SERVER_VERSION,
     description: 'Official Fredo QA Skills Model Context Protocol Server',
   };

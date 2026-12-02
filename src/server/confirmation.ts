@@ -9,6 +9,7 @@
 import path from 'node:path';
 import { isObject, type JsonObject, own } from '../json.js';
 import { validateSafeProjectPath } from '../security/path-guard.js';
+import { SKILLS_DIR } from '../skills/paths.js';
 import type { SkillCatalog } from '../skills/skill-catalog.js';
 import { INVALID_PARAMS } from './protocol.js';
 import type { JsonRpcError } from './protocol.types.js';
@@ -46,7 +47,7 @@ function quotedList(values: unknown, fallback: string): string {
 
 /** Where the skills of `project` are installed. */
 function skillsDir(project: string): string {
-  return path.join(project, '.agents', 'skills');
+  return path.join(project, ...SKILLS_DIR);
 }
 
 /**

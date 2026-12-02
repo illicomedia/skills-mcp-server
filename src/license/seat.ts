@@ -4,10 +4,9 @@
  * seat: a signed file's ids come from the issuer, never from a file a caller made up.
  */
 
+import { DAY_MS } from '../dates.js';
 import { PRICING_URL } from '../links.js';
 import type { SeatLicense } from './format.types.js';
-
-const DAY_MS = 86_400_000;
 
 /** The longest validity a seat file may claim: bounds the delay before a removed seat stops. */
 const MAX_VALIDITY_DAYS = 92;

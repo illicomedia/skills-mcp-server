@@ -6,17 +6,13 @@
  * then updates on its next start. Pure functions: the clock and the hints are passed in.
  */
 
-const PACKAGE = '@illicomedia/skills-mcp-server';
+import { DAY_MS, dayOf } from '../dates.js';
+import { PACKAGE_NAME } from '../version.js';
 
 const PREFIX = '[fredo-qa-mcp-server]';
 
-const DAY_MS = 86_400_000;
-
 /** How old a build may be before it advises an update. */
 const STALE_AFTER_DAYS = 90;
-
-/** Characters of "YYYY-MM-DD". */
-const DAY_LENGTH = 10;
 
 /** Update hints signed into a seat file by the website (strict x.y.z versions, format.ts). */
 interface UpdateHints {
@@ -26,7 +22,7 @@ interface UpdateHints {
 
 /** The release day of a build (YYYY-MM-DD). */
 function releasedOn(releaseDate: string): string {
-  return releaseDate.slice(0, DAY_LENGTH);
+  return dayOf(releaseDate);
 }
 
 /**
@@ -51,7 +47,7 @@ function isNewer(hint: string, version: string): boolean {
 /** The exact update commands, with the range of the version to reach (^4 never reaches 5.0.0). */
 function commands(target: string): string {
   const [major] = target.split('.');
-  return `with npx, start it through "npx -y ${PACKAGE}@^${major}" (the newest ${major}.x on each start); with a global install, run "npm install -g ${PACKAGE}@^${major}".`;
+  return `with npx, start it through "npx -y ${PACKAGE_NAME}@^${major}" (the newest ${major}.x on each start); with a global install, run "npm install -g ${PACKAGE_NAME}@^${major}".`;
 }
 
 /**

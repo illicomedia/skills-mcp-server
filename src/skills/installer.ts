@@ -11,6 +11,7 @@ import { loadSkillFiles } from './catalog.js';
 import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
 import type { InstallSkillOptions, InstallSkillResult } from './installer.types.js';
 import { updateNotice } from './integrity.js';
+import { SKILLS_DIR } from './paths.js';
 import { SKILL_CATALOG } from './skill-catalog.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
@@ -166,7 +167,7 @@ function installSkill(
   if (refusal) {
     return refusal;
   }
-  const targetDir = root.join('.agents', 'skills', skillId);
+  const targetDir = root.join(...SKILLS_DIR, skillId);
   const plan: InstallPlan = {
     meta,
     targetDir,
