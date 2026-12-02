@@ -185,8 +185,7 @@ describe('license › seat', () => {
     assert.equal(found.seatId, 'SEAT-8F3K2M');
   });
 
-  test('discovery order: an expired seat in the home folder shadows a current project file', () => {
-    // Pinned as it is (open point for the owner): the home file is read first, even when it lapsed.
+  test('discovery: a home license that unlocks nothing falls back to the project file (owner, 2026-12-02)', () => {
     const home = fs.mkdtempSync(path.join(dir, 'home-'));
     const project = fs.mkdtempSync(path.join(dir, 'project-'));
     fs.mkdirSync(path.join(home, '.config', 'fredo-qa'), { recursive: true });
@@ -197,8 +196,18 @@ describe('license › seat', () => {
     });
     fs.writeFileSync(path.join(project, '.qa-license.json'), current);
     const options = { ...seatOptions(VALID_UNTIL + 1), homeDir: home, projectRoot: project };
-    assert.equal(validateLicense(undefined, options).seatInactive, true);
-    assert.equal(SEAT_NOW < VALID_UNTIL, true);
+    const found = validateLicense(undefined, options);
+    assert.equal(found.valid, true, 'the current project file');
+    assert.equal(found.validUntil, iso(VALID_UNTIL + 30 * DAY_MS));
+    // Neither unlocks: the home file, found first, says why.
+    fs.rmSync(path.join(project, '.qa-license.json'));
+    fs.writeFileSync(path.join(project, '.qa-license.json'), '{"not":"a license"}');
+    const neither = validateLicense(undefined, options);
+    assert.equal(neither.seatInactive, true);
+    assert.match(neither.message, /expired on 2026-12-20/u);
+    // A current home license is used as before, whatever the project holds.
+    const atHome = validateLicense(undefined, { ...options, now: () => SEAT_NOW });
+    assert.equal(atHome.validUntil, '2026-12-20T09:30:00Z');
   });
 
   test('installed copies name the seat: in the mark and the LICENSE, never a person', async () => {

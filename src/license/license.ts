@@ -25,6 +25,8 @@ const PROJECT_LICENSE_FILE = '.qa-license.json';
  */
 const LICENSE_HOW_TO = `a signed license file at ~/.config/fredo-qa/license.json or ${PROJECT_LICENSE_FILE} in the project, or the license_key argument of a tool that takes one (clients that use the initialize handshake can also call 'set_license_key')`;
 
+const NO_LICENSE_MESSAGE = `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, provide ${LICENSE_HOW_TO}.`;
+
 const UNUSABLE_PATH_MESSAGE =
   'License file could not be used: the path is missing, unreadable, or not a valid signed license. Free tier active. To see the exact reason, place the file at ~/.config/fredo-qa/license.json or pass its JSON content instead of its path.';
 
@@ -71,6 +73,23 @@ function freeTier(
   };
 }
 
+/** The license text (inline JSON, or a path to read), or the free tier when it cannot be read. */
+function licenseText(source: string | undefined): string | LicenseValidationResult {
+  const trimmed = source?.trim();
+  try {
+    if (trimmed?.startsWith('{')) {
+      // The same cap as for a file, measured on what the caller sent (before trimming).
+      if (Buffer.byteLength(source as string, 'utf8') > MAX_LICENSE_BYTES) {
+        throw new Error(`file exceeds ${MAX_LICENSE_BYTES} bytes`);
+      }
+      return trimmed;
+    }
+    return readTextBounded(path.resolve(trimmed as string), MAX_LICENSE_BYTES);
+  } catch (error) {
+    return freeTier(`License file could not be read (${errorMessage(error)}). Free tier active.`);
+  }
+}
+
 /**
  * Verifies Ed25519-signed licenses against one set of trust anchors (keys and release date) and
  * search roots. Stateless helpers (canonicalJson, parseLicense) stay as functions.
@@ -91,7 +110,8 @@ class LicenseValidator {
   /**
    * Verifies a license and returns the tier it unlocks for this build.
    * `source` is the license JSON itself or a path to it; when omitted, the license file is
-   * discovered from ~/.config/fredo-qa/license.json, then .qa-license.json at the project root.
+   * discovered from ~/.config/fredo-qa/license.json, then .qa-license.json at the project root
+   * (see #discover).
    * Any failure degrades to the free tier.
    *
    * A path given by the caller can name any file, so its failures get one message unless the file
@@ -100,14 +120,17 @@ class LicenseValidator {
    * the fixed locations keep the reason.
    */
   validate(source?: string): LicenseValidationResult {
-    const result = this.#validateDetailed(source);
     const trimmed = source?.trim() ?? '';
-    const callerPath = trimmed !== '' && !trimmed.startsWith('{');
+    if (trimmed === '') {
+      return this.#discover();
+    }
+    const result = this.#validateDetailed(source);
+    const callerPath = !trimmed.startsWith('{');
     return callerPath && result.keyType !== 'signed' ? freeTier(UNUSABLE_PATH_MESSAGE) : result;
   }
 
   #validateDetailed(source?: string): LicenseValidationResult {
-    const text = this.#licenseText(source);
+    const text = licenseText(source);
     if (typeof text !== 'string') {
       return text;
     }
@@ -188,36 +211,20 @@ class LicenseValidator {
     };
   }
 
-  /** The license text (inline JSON, a path, or the discovered file), or the free tier without one. */
-  #licenseText(source: string | undefined): string | LicenseValidationResult {
-    const trimmed = source?.trim();
-    try {
-      if (trimmed?.startsWith('{')) {
-        // The same cap as for a file, measured on what the caller sent (before trimming).
-        if (Buffer.byteLength(source as string, 'utf8') > MAX_LICENSE_BYTES) {
-          throw new Error(`file exceeds ${MAX_LICENSE_BYTES} bytes`);
-        }
-        return trimmed;
-      }
-      const file = trimmed ? path.resolve(trimmed) : this.#discoverLicenseFile();
-      if (!file) {
-        return freeTier(
-          `No license file found. Free tier active: all MIT skills are available. To unlock Pro or Enterprise skills, provide ${LICENSE_HOW_TO}.`,
-        );
-      }
-      return readTextBounded(file, MAX_LICENSE_BYTES);
-    } catch (error) {
-      return freeTier(`License file could not be read (${errorMessage(error)}). Free tier active.`);
-    }
-  }
-
-  #discoverLicenseFile(): string | undefined {
-    // Fixed locations only: the server reads no environment variable (decision D17).
-    const candidates = [
+  /**
+   * The license of the fixed locations, in order: the user's, then the project's. The first that
+   * unlocks a tier is used; when none does, the first one found says why (an expired seat in the
+   * home folder no longer hides a current project file). Fixed locations only: the server reads no
+   * environment variable (decision D17).
+   */
+  #discover(): LicenseValidationResult {
+    const results = [
       path.join(this.#homeDir, ...USER_LICENSE_PATH),
       path.join(this.#projectRoot, PROJECT_LICENSE_FILE),
-    ];
-    return candidates.find((file) => exists(file));
+    ]
+      .filter((file) => exists(file))
+      .map((file) => this.#validateDetailed(file));
+    return results.find((result) => result.valid) ?? results[0] ?? freeTier(NO_LICENSE_MESSAGE);
   }
 
   /** Why `doc`'s signature is not valid under the trust anchors, or null when it is. */
