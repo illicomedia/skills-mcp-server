@@ -157,21 +157,11 @@ class LicenseValidator {
       licenseId: doc.license_id,
       updatesUntil: doc.updates_until,
     };
-    const { releaseDate } = this.#trust;
-    if (Date.parse(releaseDate) > Date.parse(doc.updates_until)) {
-      return freeTier(
-        `License ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${releaseDate}. Free tier active. Earlier builds stay unlocked. To renew updates, visit ${PRICING_URL}`,
-        { ...identity, isExpired: true },
-      );
-    }
-    return {
-      valid: true,
-      tier: doc.tier,
-      isExpired: false,
-      fallbackMode: false,
-      message: `Signed ${doc.tier} license ${doc.license_id} verified for ${doc.licensee}. ${scopeOf(doc.tier)} skills unlocked.`,
-      ...identity,
-    };
+    return this.#within(doc, identity, {
+      holder: `License ${doc.license_id}`,
+      retention: 'Earlier builds stay unlocked. ',
+      verified: `Signed ${doc.tier} license ${doc.license_id} verified for ${doc.licensee}`,
+    });
   }
 
   /**
@@ -187,44 +177,69 @@ class LicenseValidator {
       seatId: doc.seat_id,
       validUntil: doc.valid_until,
       updatesUntil: doc.updates_until,
-      ...(doc.server_latest === undefined ? {} : { serverLatest: doc.server_latest }),
-      ...(doc.server_minimum === undefined ? {} : { serverMinimum: doc.server_minimum }),
+      serverLatest: doc.server_latest,
+      serverMinimum: doc.server_minimum,
     };
     const problem = seatProblem(doc, this.#now());
     if (problem !== null) {
       return freeTier(problem.message, { ...identity, seatInactive: problem.inactive });
     }
+    return this.#within(doc, identity, {
+      holder: `Seat ${doc.seat_id} of license ${doc.license_id}`,
+      retention: '',
+      verified: `Signed ${doc.tier} seat ${doc.seat_id} of organization ${doc.org_id} verified, valid until ${doc.valid_until}`,
+    });
+  }
+
+  /**
+   * A verified license, under the one rule both formats share: it unlocks its tier for this build
+   * when the build was released up to its updates_until. `words` are the format's own: who holds
+   * it, what it keeps of earlier builds, and how it was verified.
+   */
+  #within(
+    doc: LicenseDocument,
+    identity: Partial<LicenseValidationResult>,
+    words: { holder: string; retention: string; verified: string },
+  ): LicenseValidationResult {
     const { releaseDate } = this.#trust;
     if (Date.parse(releaseDate) > Date.parse(doc.updates_until)) {
       return freeTier(
-        `Seat ${doc.seat_id} of license ${doc.license_id} covers releases up to ${doc.updates_until}; this build was released on ${releaseDate}. Free tier active. To renew updates, visit ${PRICING_URL}`,
+        `${words.holder} covers releases up to ${doc.updates_until}; this build was released on ${releaseDate}. Free tier active. ${words.retention}To renew updates, visit ${PRICING_URL}`,
         { ...identity, isExpired: true },
       );
     }
     return {
+      ...identity,
       valid: true,
       tier: doc.tier,
+      keyType: 'signed',
       isExpired: false,
       fallbackMode: false,
-      message: `Signed ${doc.tier} seat ${doc.seat_id} of organization ${doc.org_id} verified, valid until ${doc.valid_until}. ${scopeOf(doc.tier)} skills unlocked.`,
-      ...identity,
+      message: `${words.verified}. ${scopeOf(doc.tier)} skills unlocked.`,
     };
   }
 
   /**
    * The license of the fixed locations, in order: the user's, then the project's. The first that
-   * unlocks a tier is used; when none does, the first one found says why (an expired seat in the
-   * home folder no longer hides a current project file). Fixed locations only: the server reads no
-   * environment variable (decision D17).
+   * unlocks a tier is used, and the next one is not read; when none does, the first one found
+   * says why (an expired seat in the home folder does not hide a current project file). Fixed
+   * locations only: the server reads no environment variable (decision D17).
    */
   #discover(): LicenseValidationResult {
-    const results = [
+    let first: LicenseValidationResult | undefined;
+    for (const file of [
       path.join(this.#homeDir, ...USER_LICENSE_PATH),
       path.join(this.#projectRoot, PROJECT_LICENSE_FILE),
-    ]
-      .filter((file) => exists(file))
-      .map((file) => this.#validateDetailed(file));
-    return results.find((result) => result.valid) ?? results[0] ?? freeTier(NO_LICENSE_MESSAGE);
+    ]) {
+      if (exists(file)) {
+        const result = this.#validateDetailed(file);
+        if (result.valid) {
+          return result;
+        }
+        first ??= result;
+      }
+    }
+    return first ?? freeTier(NO_LICENSE_MESSAGE);
   }
 
   /** Why `doc`'s signature is not valid under the trust anchors, or null when it is. */
@@ -252,5 +267,5 @@ function validateLicense(source?: string, options: LicenseOptions = {}): License
   return new LicenseValidator(options).validate(source);
 }
 
-export type { LicenseKeyType, LicenseOptions, LicenseValidationResult } from './license.types.js';
+export type { LicenseOptions, LicenseValidationResult } from './license.types.js';
 export { canonicalJson, LICENSE_HOW_TO, PROJECT_LICENSE_FILE, validateLicense };

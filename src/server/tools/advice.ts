@@ -10,9 +10,7 @@ import { updateAdvice } from '../freshness.js';
  * file signed by the website) or by its age now; nothing otherwise.
  */
 export function adviceOf(license: LicenseValidationResult): { updateAdvice?: string } {
-  const advice = updateAdvice(SERVER_VERSION, RELEASE_DATE, Date.now(), {
-    ...(license.serverLatest === undefined ? {} : { serverLatest: license.serverLatest }),
-    ...(license.serverMinimum === undefined ? {} : { serverMinimum: license.serverMinimum }),
-  });
+  // The license carries the hints a seat file signed (serverLatest, serverMinimum), if any.
+  const advice = updateAdvice(SERVER_VERSION, RELEASE_DATE, Date.now(), license);
   return advice === undefined ? {} : { updateAdvice: advice };
 }

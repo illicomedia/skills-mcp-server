@@ -90,8 +90,6 @@ const FORMATS: ReadonlyMap<unknown, Format> = new Map([
   [SEAT_SCHEMA_VERSION, V2],
 ]);
 
-const NEWEST = SEAT_SCHEMA_VERSION;
-
 /** The license text as a JSON object, or why it is not one. */
 function parseJsonObject(text: string): Fields | string {
   let data: unknown;
@@ -112,9 +110,10 @@ function formatOf(record: Fields): Format | string {
   if (format !== undefined) {
     return format;
   }
-  return Number.isInteger(version) && (version as number) > NEWEST
-    ? 'license format requires a newer MCP server (this build reads versions 1 and 2); update the MCP server'
-    : 'license schema_version must be 1 or 2';
+  const versions = [...FORMATS.keys()];
+  return Number.isInteger(version) && (version as number) > SEAT_SCHEMA_VERSION
+    ? `license format requires a newer MCP server (this build reads versions ${versions.join(' and ')}); update the MCP server`
+    : `license schema_version must be ${versions.join(' or ')}`;
 }
 
 /** What is wrong with the declared schema URL and the field names, or null. */

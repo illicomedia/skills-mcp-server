@@ -7,7 +7,7 @@ import type { SkillTier } from '../skills/catalog.types.js';
 import type { TrustAnchors } from './keys.js';
 
 /** How the tier was established: a verified signature, or free-tier fallback. */
-export type LicenseKeyType = 'none' | 'signed';
+type LicenseKeyType = 'none' | 'signed';
 
 /**
  * What validateLicense decided for this build: the unlocked tier, identity fields when signed,
