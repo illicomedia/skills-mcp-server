@@ -1,6 +1,7 @@
+import { isRealDay } from '../../dates.js';
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
-import { PROJECT_MARKERS } from '../markers/project-markers.js';
+import { PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult } from '../report.types.js';
 
 function checkAgentsMd(ctx: AuditContext): AuditCheckResult {
@@ -36,44 +37,57 @@ function checkAgentsMd(ctx: AuditContext): AuditCheckResult {
   };
 }
 
+const EXCEPTIONS_FILE = '.qa-exceptions.yaml';
+
+/** An expiration date in the register, under any of the names teams use for it. */
+const EXPIRATION =
+  /(?:expires_at|expires|expiry|valid_until|until):\s*["']?(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})["']?/giu;
+
+function exceptionsResult(
+  passed: boolean,
+  severity: AuditCheckResult['severity'],
+  details: string,
+): AuditCheckResult {
+  return { category: 'governance', name: `${EXCEPTIONS_FILE} present`, passed, severity, details };
+}
+
+/**
+ * The exception register: every entry must still be in force. What cannot be checked fails
+ * closed: a register the audit cannot read, or a date that is no real day, counts as expired.
+ */
 function checkQaExceptions(ctx: AuditContext): AuditCheckResult {
-  const hasExceptions = ctx.fileExists('.qa-exceptions.yaml');
-  let exceptionsPassed = true;
-  let exceptionsSeverity: 'blocker' | 'warning' | 'info' = hasExceptions ? 'warning' : 'info';
-  let exceptionsDetails =
-    'No .qa-exceptions.yaml required (clean state: 0 exceptions, or handled natively in compiler/linter config).';
-
-  if (hasExceptions) {
-    const content = ctx.readFile('.qa-exceptions.yaml') || '';
-    const dateMatches = content.matchAll(
-      /(?:expires_at|expires|expiry|valid_until|until):\s*["']?(?<date>[0-9]{4}-[0-9]{2}-[0-9]{2})["']?/giu,
+  if (!ctx.fileExists(EXCEPTIONS_FILE)) {
+    return exceptionsResult(
+      true,
+      'info',
+      'No .qa-exceptions.yaml required (clean state: 0 exceptions, or handled natively in compiler/linter config).',
     );
-    const expiredList: string[] = [];
-    const now = Date.now();
-    for (const { groups } of dateMatches) {
-      const date = String(groups?.date);
-      const expDate = Date.parse(date);
-      if (!Number.isNaN(expDate) && expDate < now) {
-        expiredList.push(date);
-      }
-    }
-    if (expiredList.length > 0) {
-      exceptionsPassed = false;
-      exceptionsSeverity = 'blocker';
-      exceptionsDetails = `Exception register contains ${expiredList.length} expired entry(ies) (expired on ${expiredList.join(', ')}). Expired entries fail closed per qa-core.`;
-    } else {
-      exceptionsDetails =
-        'Exception register file present (all declared expiration dates are active).';
-    }
   }
-
-  return {
-    category: 'governance',
-    name: '.qa-exceptions.yaml present',
-    passed: exceptionsPassed,
-    severity: exceptionsSeverity,
-    details: exceptionsDetails,
-  };
+  const content = ctx.readFile(EXCEPTIONS_FILE);
+  if (content === null) {
+    return exceptionsResult(
+      false,
+      'blocker',
+      '.qa-exceptions.yaml cannot be read (not a regular file, no permission, or over 1 MiB): its exceptions cannot be checked, so none is trusted.',
+    );
+  }
+  const now = Date.now();
+  const lapsed = [...content.matchAll(EXPIRATION)]
+    .map((match) => String(match.groups?.date))
+    .filter((date) => !isRealDay(date) || Date.parse(date) < now)
+    .map((date) => (isRealDay(date) ? date : `${date}, not a real date`));
+  if (lapsed.length > 0) {
+    return exceptionsResult(
+      false,
+      'blocker',
+      `Exception register contains ${lapsed.length} expired entry(ies) (expired on ${lapsed.join('; ')}). Expired entries fail closed per qa-core.`,
+    );
+  }
+  return exceptionsResult(
+    true,
+    'warning',
+    'Exception register file present (all declared expiration dates are active).',
+  );
 }
 
 function checkLicense(ctx: AuditContext): AuditCheckResult {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { ToolExecutor } from '../../dist/server/executor.js';
+import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer, MAX_REQUEST_BYTES } from '../../dist/server/server.js';
-import type { JsonRpcRequest } from '../../dist/types.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { runStdio } from '../helpers/mcp-fixture.ts';
 

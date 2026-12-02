@@ -17,28 +17,24 @@ const definition = {
   },
 };
 
-function run({ providedKey, license, sessionUpdated }: Parameters<ToolHandler['run']>[0]): string {
+function run({ providedKey, license, sessionUpdated }: Parameters<ToolHandler['run']>[0]) {
   if (providedKey === '') {
     throw new Error('license_key is empty: pass a signed license file path or its JSON content.');
   }
-  return JSON.stringify(
-    {
-      status: license.valid ? 'AUTHENTICATED' : 'FREE_TIER_FALLBACK',
-      tier: license.tier.toUpperCase(),
-      customer: license.customerName || 'Community User',
-      licenseId: license.licenseId ?? null,
-      updatesUntil: license.updatesUntil ?? null,
-      valid: license.valid,
-      sessionUpdated,
-      message: sessionUpdated
-        ? license.message
-        : `${license.message} The session license is unchanged.`,
-    },
-    null,
-    2,
-  );
+  return {
+    status: license.valid ? 'AUTHENTICATED' : 'FREE_TIER_FALLBACK',
+    tier: license.tier.toUpperCase(),
+    customer: license.customerName || 'Community User',
+    licenseId: license.licenseId ?? null,
+    updatesUntil: license.updatesUntil ?? null,
+    valid: license.valid,
+    sessionUpdated,
+    message: sessionUpdated
+      ? license.message
+      : `${license.message} The session license is unchanged.`,
+  };
 }
 
-const setLicenseKey: ToolHandler = { definition, run };
+const setLicenseKey: ToolHandler = { definition, legacyOnly: true, run };
 
 export { setLicenseKey };

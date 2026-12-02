@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
-import { validateLicense } from '../license/license.js';
+import { errorMessage } from '../error-message.js';
+import { LICENSE_HOW_TO, validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { installedLicense } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
@@ -10,6 +11,7 @@ import { loadSkillFiles } from './catalog.js';
 import type { SkillFiles, SkillMetadata, SkillTier } from './catalog.types.js';
 import type { InstallSkillOptions, InstallSkillResult } from './installer.types.js';
 import { updateNotice } from './integrity.js';
+import { SKILLS_DIR } from './paths.js';
 import { SKILL_CATALOG } from './skill-catalog.js';
 
 /** A paid tier: the licenses that unlock it, and the wording of a refusal. */
@@ -34,11 +36,6 @@ const PAID_TIERS: Partial<Record<SkillTier, PaidTier>> = {
     contact: 'Contact enterprise licensing at',
   },
 };
-
-/** Format an unknown throw for install failures (exported for unit tests of both branches). */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function failure(skillId: string, error: unknown): InstallSkillResult {
   return {
@@ -69,7 +66,7 @@ function entitlementRefusal(
     message:
       `Authentication required: '${meta.id}' (${meta.name}) is ${paid.kind}.\n` +
       `Current active tier: ${license.tier.toUpperCase()}.\n` +
-      `To install, provide a signed ${paid.licenses} license file via the 'set_license_key' tool or at ~/.config/fredo-qa/license.json.\n` +
+      `To install, provide a ${paid.licenses} license: ${LICENSE_HOW_TO}.\n` +
       `${paid.contact}: ${PRICING_URL}`,
   };
 }
@@ -170,7 +167,7 @@ function installSkill(
   if (refusal) {
     return refusal;
   }
-  const targetDir = root.join('.agents', 'skills', skillId);
+  const targetDir = root.join(...SKILLS_DIR, skillId);
   const plan: InstallPlan = {
     meta,
     targetDir,
@@ -206,5 +203,4 @@ function installSkill(
 }
 
 export type { InstallSkillResult } from './installer.types.js';
-/** @public Test helper for failure-message branches. */
-export { errorMessage, installSkill };
+export { installSkill };

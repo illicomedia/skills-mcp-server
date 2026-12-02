@@ -53,17 +53,21 @@ export interface StackTraits {
  * (missing or unreadable paths read as absent, never as errors).
  */
 export interface AuditContext {
-  projectPath: string;
+  /** The project folder, absolute. */
   resolvedPath: string;
-  parentPath: string;
   stack: LanguageFlags & StackTraits;
   detectedForge: GitForge;
+  /**
+   * What `parse` makes of the text of `rel` (null when it is missing or unreadable), read and
+   * parsed once per audit for each parser: rules share one reading of a manifest.
+   */
+  parsed: <T>(rel: string, parse: (text: string | null) => T) => T;
 
   /** Whether `rel` exists at the project root (a file or a folder). */
   fileExists: (rel: string) => boolean;
   /**
-   * Whether `rel` exists in a folder above the project. The search stops at the first folder
-   * holding `.git`, else at the filesystem root.
+   * Whether `rel` exists in a folder above the project, up to the repository root (the nearest
+   * folder holding `.git`). Outside a repository nothing above the project counts.
    */
   parentFileExists: (rel: string) => boolean;
   /** The nearest `rel` from the project folder upward (stopping as parentFileExists does), or null. */

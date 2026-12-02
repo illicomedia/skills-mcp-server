@@ -3,26 +3,12 @@ import { hasDeclaredLocalQa } from '../evidence.js';
 import { lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
 import type { StackAuditRule } from '../rule.types.js';
 import { NODE_MARKERS, NODE_SCRIPTS } from './markers.js';
+import { packageScripts } from './package-json.js';
 
-interface PackageManifest {
-  scripts?: Record<string, string>;
-  [field: string]: unknown;
-}
-
-function declaresScript(pkg: PackageManifest | null, names: readonly string[]): boolean {
-  return names.some((name) => Boolean(pkg?.scripts?.[name]));
-}
-
-function parsePackageJson(ctx: AuditContext): PackageManifest | null {
-  const content = ctx.readFile('package.json');
-  if (!content) {
-    return null;
-  }
-  try {
-    return JSON.parse(content) as PackageManifest;
-  } catch {
-    return null;
-  }
+/** Whether the package.json declares one of `names` as a script with a command. */
+function declaresScript(ctx: AuditContext, names: readonly string[]): boolean {
+  const scripts = ctx.parsed('package.json', packageScripts);
+  return names.some((name) => scripts.has(name));
 }
 
 export const nodeRule: StackAuditRule = {
@@ -31,19 +17,25 @@ export const nodeRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isNode,
 
   getQaScript: (ctx) => {
-    const hasQa = declaresScript(parsePackageJson(ctx), NODE_SCRIPTS.qa) || hasDeclaredLocalQa(ctx);
+    const declared = ctx.parsed('package.json', packageScripts);
+    const scripts = NODE_SCRIPTS.qa.filter((name) => declared.has(name));
+    const found = [
+      ...(scripts.length > 0 ? [`package.json script ${scripts.join(', ')}`] : []),
+      ...(hasDeclaredLocalQa(ctx)
+        ? ['a local QA runner (Makefile, task runner, scripts/qa.sh or git hooks)']
+        : []),
+    ];
     return namedOutcome(
       'qa:starter or qa:standard script declared',
-      hasQa,
-      'package.json qa scripts or a local QA runner (Makefile / scripts/qa.sh) declared.',
+      found.length > 0,
+      `Declared: ${found.join('; ')} (not executed).`,
       'No qa:starter / qa:standard script, Makefile, or scripts/qa.sh found.',
     );
   },
 
   getTypeCheck: (ctx) => {
-    const pkg = parsePackageJson(ctx);
     const hasTypeCheck =
-      declaresScript(pkg, NODE_SCRIPTS.typeCheck) || NODE_MARKERS.typeCheckConfig.isFoundIn(ctx);
+      declaresScript(ctx, NODE_SCRIPTS.typeCheck) || NODE_MARKERS.typeCheckConfig.isFoundIn(ctx);
     return namedOutcome(
       'type-check script declared',
       hasTypeCheck,
@@ -53,9 +45,8 @@ export const nodeRule: StackAuditRule = {
   },
 
   getTestSuite: (ctx) => {
-    const pkg = parsePackageJson(ctx);
     const hasTestSuite =
-      declaresScript(pkg, NODE_SCRIPTS.tests) || NODE_MARKERS.tests.isFoundIn(ctx);
+      declaresScript(ctx, NODE_SCRIPTS.tests) || NODE_MARKERS.tests.isFoundIn(ctx);
     return outcome(
       hasTestSuite,
       'package.json test script or test runner configuration detected (tests not executed).',

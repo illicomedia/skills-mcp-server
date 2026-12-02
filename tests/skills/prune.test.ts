@@ -4,18 +4,13 @@ import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import test, { describe, mock } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import { errorMessage, pruneSkills } from '../../dist/skills/prune.js';
+import { pruneSkills } from '../../dist/skills/prune.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText, goProjectWithSkills, withTempDir } from '../helpers/mcp-fixture.ts';
 
 describe('skills › prune', () => {
   const { project } = suiteProjects('fqa-prune-');
-
-  test('errorMessage: Error.message and String(non-Error)', () => {
-    assert.equal(errorMessage(new Error('boom')), 'boom');
-    assert.equal(errorMessage(42), '42');
-  });
 
   test('MCP Server: prune_skills without confirm returns preview and moves 0 files', () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);

@@ -13,16 +13,14 @@ import { CPP_MARKERS } from './languages/cpp/markers.js';
 import { GO_MARKERS } from './languages/go/markers.js';
 import { JAVA_MARKERS } from './languages/java/markers.js';
 import { MAKEFILE_MARKERS } from './languages/makefile/markers.js';
+import { declaresTarget, makefileTargets } from './languages/makefile/targets.js';
 import { NODE_MARKERS } from './languages/node/markers.js';
-import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
+import { PHP_MARKERS } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
-import { SHELL_MARKERS, SHELL_SOURCES } from './languages/shell/markers.js';
-import { PROJECT_MARKERS } from './markers/project-markers.js';
+import { SHELL_MARKERS } from './languages/shell/markers.js';
+import { PROJECT_MARKERS } from './project-markers.js';
 import { detectGitForge, detectWebProject } from './stack-signals.js';
-
-/** A Makefile target named qa* or test*. */
-const MAKEFILE_QA_TARGET = /(?:^|\n)\s*(?:qa[a-z0-9_-]*|test[a-z0-9_-]*)\s*:/mu;
 
 function readEntries(directory: string): DirEntry[] {
   try {
@@ -35,7 +33,7 @@ function readEntries(directory: string): DirEntry[] {
 /** A file's text, or null when it is missing or unreadable. */
 function readText(file: string): string | null {
   try {
-    return exists(file) ? readProjectText(file) : null;
+    return readProjectText(file);
   } catch {
     return null;
   }
@@ -44,10 +42,27 @@ function readText(file: string): string | null {
 /** A folder's entry names, or none when it is missing or unreadable. */
 function readDirAt(dir: string): string[] {
   try {
-    return exists(dir) ? listDir(dir) : [];
+    return listDir(dir);
   } catch {
     return [];
   }
+}
+
+/**
+ * The top of the upward search from `project`: the nearest folder holding `.git` (a folder, or a
+ * file in a worktree), or the project itself when no repository holds it. Loose files above a
+ * project (a home folder, /tmp) belong to someone else.
+ */
+function searchTop(project: string): string {
+  let dir = project;
+  while (!exists(path.join(dir, '.git'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      return project;
+    }
+    dir = parent;
+  }
+  return dir;
 }
 
 /**
@@ -55,16 +70,16 @@ function readDirAt(dir: string): string[] {
  * Callers keep using the AuditContext shape; this class owns the root path as identity.
  */
 class ProjectAuditContext implements AuditContext {
-  readonly projectPath: string;
   readonly resolvedPath: string;
-  readonly parentPath: string;
+  readonly #searchTop: string;
+  /** What each parser made of each file, for `parsed`. */
+  readonly #parsed = new Map<(text: string | null) => unknown, Map<string, unknown>>();
   readonly stack: LanguageFlags & StackTraits;
   readonly detectedForge: GitForge;
 
   constructor(projectPath: string) {
-    this.projectPath = projectPath;
     this.resolvedPath = path.resolve(projectPath);
-    this.parentPath = path.dirname(this.resolvedPath);
+    this.#searchTop = searchTop(this.resolvedPath);
     const languages = this.#detectLanguages();
     this.stack = { ...languages, ...this.#detectTraits(languages) };
     this.detectedForge = this.#gitForge();
@@ -75,16 +90,14 @@ class ProjectAuditContext implements AuditContext {
   }
 
   findUp(rel: string): string | null {
-    let dir: string | null = this.resolvedPath;
-    while (dir !== null) {
-      const candidate = path.join(dir, rel);
-      if (exists(candidate)) {
-        return candidate;
+    let dir = this.resolvedPath;
+    while (!exists(path.join(dir, rel))) {
+      if (dir === this.#searchTop) {
+        return null;
       }
-      const parent = path.dirname(dir);
-      dir = parent === dir || exists(path.join(dir, '.git')) ? null : parent;
+      dir = path.dirname(dir);
     }
-    return null;
+    return path.join(dir, rel);
   }
 
   parentFileExists(rel: string): boolean {
@@ -98,7 +111,16 @@ class ProjectAuditContext implements AuditContext {
 
   hasDir(rel: string): boolean {
     const dir = path.join(this.resolvedPath, rel);
-    return exists(dir) && isDirectory(dir);
+    return isDirectory(dir);
+  }
+
+  parsed<T>(rel: string, parse: (text: string | null) => T): T {
+    const values = this.#parsed.get(parse) ?? new Map<string, unknown>();
+    this.#parsed.set(parse, values);
+    if (!values.has(rel)) {
+      values.set(rel, parse(this.readFile(rel)));
+    }
+    return values.get(rel) as T;
   }
 
   readFile(rel: string): string | null {
@@ -139,10 +161,6 @@ class ProjectAuditContext implements AuditContext {
     return found !== null && path.dirname(found) !== this.resolvedPath ? found : null;
   }
 
-  #hasSources({ dirs, extension }: { dirs: readonly string[]; extension: string }): boolean {
-    return dirs.some((dir) => this.readDir(dir).some((name) => name.endsWith(extension)));
-  }
-
   #detectLanguages(): LanguageFlags {
     const isRust = RUST_MARKERS.manifest.isFoundIn(this);
     const isGo = GO_MARKERS.manifest.isFoundIn(this);
@@ -150,18 +168,18 @@ class ProjectAuditContext implements AuditContext {
     const isPython = PYTHON_MARKERS.project.isFoundIn(this);
     const isJava = JAVA_MARKERS.project.isFoundIn(this);
     const isCpp = CPP_MARKERS.project.isFoundIn(this);
-    const isPhp = PHP_MARKERS.manifest.isFoundIn(this) || this.#hasSources(PHP_SOURCES);
+    const isPhp = PHP_MARKERS.project.isFoundIn(this);
     const isBash =
       !(isNode || isRust || isGo || isPython || isJava || isCpp || isPhp) &&
-      (this.#hasSources(SHELL_SOURCES) || SHELL_MARKERS.tooling.isFoundIn(this));
+      SHELL_MARKERS.project.isFoundIn(this);
     return { isRust, isGo, isNode, isPython, isJava, isCpp, isPhp, isBash };
   }
 
   #detectTraits(languages: LanguageFlags): StackTraits {
     const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
-    const makefile = this.readFile('Makefile') ?? '';
     const hasLocalQaRunner =
-      PROJECT_MARKERS.localQaRunners.isFoundIn(this) || MAKEFILE_QA_TARGET.test(makefile);
+      PROJECT_MARKERS.localQaRunners.isFoundIn(this) ||
+      declaresTarget(this.parsed('Makefile', makefileTargets), ['qa', 'test']);
     const isWebProject = detectWebProject(this.fileExists.bind(this), this.hasDir.bind(this));
     return {
       hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(this),

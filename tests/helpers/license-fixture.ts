@@ -1,33 +1,19 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fingerprintOf } from '../../dist/assets/fingerprint.js';
-import { LICENSE_SCHEMA_URL, LICENSE_SCHEMA_VERSION } from '../../dist/license/format.js';
+import {
+  LICENSE_SCHEMA_URL,
+  LICENSE_SCHEMA_VERSION,
+  SEAT_SCHEMA_URL,
+  SEAT_SCHEMA_VERSION,
+} from '../../dist/license/format.js';
 import { TrustAnchors } from '../../dist/license/keys.js';
 import { canonicalJson, type LicenseOptions } from '../../dist/license/license.js';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 
-/**
- * Trust anchors holding `publicKey` under `keyId`, released on 2026-10-07, loaded the way the
- * server loads its own: trust.json, a PEM file, its fingerprint, the OpenSSL checks.
- */
+/** Trust anchors holding `publicKey` under `keyId`, for a build released on 2026-10-07. */
 function testAnchors(keyId: string): TrustAnchors {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-trust-'));
-  try {
-    const file = `${keyId}.pem`;
-    fs.writeFileSync(path.join(dir, file), publicKey.export({ type: 'spki', format: 'pem' }));
-    const fingerprint = fingerprintOf(publicKey.export({ type: 'spki', format: 'der' }));
-    const keys = { [keyId]: { file, fingerprint } };
-    fs.writeFileSync(
-      path.join(dir, 'trust.json'),
-      JSON.stringify({ releaseDate: '2026-10-07T00:00:00Z', keys }),
-    );
-    return TrustAnchors.load(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  return TrustAnchors.of('2026-10-07T00:00:00Z', { [keyId]: pem });
 }
 
 export const TEST_KEY_ID = 'test-key-1';
@@ -65,4 +51,35 @@ export function signLicense(
 
 export function signedLicense(overrides: Record<string, unknown> = {}): string {
   return signLicense(licenseBody(overrides));
+}
+
+/** The instant the seat tests run at: an injected clock, never the day the tests run. */
+export const SEAT_NOW = Date.parse('2026-11-20T12:00:00Z');
+
+/** The test trust anchors, checked at SEAT_NOW (or at `now`). */
+export function seatOptions(now: number = SEAT_NOW): LicenseOptions {
+  return { ...TEST_LICENSE_OPTIONS, now: () => now };
+}
+
+/** A seat file's fields (format 2): issued at 09:30 on SEAT_NOW's day for 30 days, the spec example. */
+export function seatBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    $schema: SEAT_SCHEMA_URL,
+    schema_version: SEAT_SCHEMA_VERSION,
+    license_id: 'LIC-2026-000123',
+    org_id: 'ORG-4H7D9Q',
+    team_id: 'TEAM-2B6C1X',
+    seat_id: 'SEAT-8F3K2M',
+    tier: 'pro',
+    issued_at: '2026-11-20T09:30:00Z',
+    valid_until: '2026-12-20T09:30:00Z',
+    updates_until: '2027-11-20T00:00:00Z',
+    key_id: TEST_KEY_ID,
+    ...overrides,
+  };
+}
+
+/** A seat file signed by the test key, with `overrides` applied before signing. */
+export function signedSeat(overrides: Record<string, unknown> = {}): string {
+  return signLicense(seatBody(overrides));
 }

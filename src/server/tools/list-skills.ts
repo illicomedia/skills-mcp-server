@@ -1,5 +1,6 @@
 import { PROJECT_LICENSE_FILE } from '../../license/license.js';
 import { PRICING_URL } from '../../links.js';
+import { READ_ONLY } from './annotations.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -47,6 +48,11 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   return `# Fredo QA Skills catalog (${accessibleCount} accessible under ${license.tier.toUpperCase()} plan, ${listed.length} listed)\n${advisory}\n${table}`;
 }
 
-const listSkills: ToolHandler = { definition, run };
+const listSkills: ToolHandler = {
+  definition,
+  title: 'List QA skills',
+  annotations: READ_ONLY,
+  run,
+};
 
 export { listSkills };

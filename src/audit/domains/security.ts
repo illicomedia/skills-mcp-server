@@ -2,7 +2,7 @@ import { PROJECT_LICENSE_FILE } from '../../license/license.js';
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
 import { gitignoreRules, isIgnored } from '../gitignore.js';
-import { KEY_FILES, PROJECT_MARKERS } from '../markers/project-markers.js';
+import { KEY_FILES, PROJECT_MARKERS } from '../project-markers.js';
 import type { AuditCheckResult } from '../report.types.js';
 
 /** How many unignored key files a finding names, at most. */

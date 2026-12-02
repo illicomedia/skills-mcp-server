@@ -12,8 +12,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { licenseLockProblem } from './license/lock.js';
+import { RELEASE_DATE } from './license/trust.js';
 import { unsupportedRuntimeReason } from './security/runtime-guard.js';
+import { startupLines } from './server/freshness.js';
 import { FredoQaMcpServer } from './server/server.js';
+import { SERVER_VERSION } from './version.js';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -28,9 +31,10 @@ if (startupProblem) {
 
 const server = new FredoQaMcpServer();
 
-// Log diagnostic to stderr so stdout remains 100% clean for JSON-RPC MCP
-process.stderr.write(
-  `[fredo-qa-mcp-server] Starting Model Context Protocol server on stdio (PID: ${process.pid})...\n`,
-);
+// Diagnostics go to stderr, so stdout stays clean JSON-RPC: who starts, and the update advice of
+// an old build (roadmap R3).
+for (const line of startupLines(process.pid, SERVER_VERSION, RELEASE_DATE, Date.now())) {
+  process.stderr.write(`${line}\n`);
+}
 
 server.startStdio();

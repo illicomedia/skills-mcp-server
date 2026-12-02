@@ -48,14 +48,27 @@ const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const color = (code, symbol) => (msg) =>
   console.error(`\x1b[${code}m[release]\x1b[0m ${symbol} ${msg}`);
 
+/** Milliseconds in a second, to state a timeout in seconds. */
+const MS_PER_SECOND = 1000;
+
 /** Runs a command without a shell (arguments are never re-parsed); throws on a non-zero exit. */
-function sh(command, args, { cwd = PKG_DIR, interactive = false, withStderr = false } = {}) {
+function sh(
+  command,
+  args,
+  { cwd = PKG_DIR, interactive = false, withStderr = false, timeoutMs } = {},
+) {
   const result = spawnSync(command, args, {
     cwd,
     encoding: 'utf8',
     stdio: interactive ? 'inherit' : 'pipe',
     shell: process.platform === 'win32',
+    timeout: timeoutMs,
   });
+  if (result.error?.code === 'ETIMEDOUT') {
+    throw new Error(
+      `${command} ${args.join(' ')} did not finish within ${timeoutMs / MS_PER_SECOND} s`,
+    );
+  }
   if (result.error) {
     throw result.error;
   }

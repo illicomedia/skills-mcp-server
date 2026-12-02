@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { validateLicense } from '../license/license.js';
+import { LICENSE_HOW_TO, validateLicense } from '../license/license.js';
 import type { LicenseValidationResult } from '../license/license.types.js';
 import { PRICING_URL } from '../links.js';
 import { ProjectRoot } from '../security/path-guard.js';
@@ -64,12 +64,12 @@ function syncSummary(
     const list = skippedUnauthorized
       .map(
         (r) =>
-          `  - 🔒 **\`${r.skillId}\`** [${String(r.requiredTier).toUpperCase()}]: Authentication required (Use 'set_license_key')`,
+          `  - 🔒 **\`${r.skillId}\`** [${String(r.requiredTier).toUpperCase()}]: Authentication required (see below)`,
       )
       .join('\n');
     sections.push(
       `### Requires Authentication (${skippedUnauthorized.length}):\n${list}\n\n` +
-        '> [!WARNING] To unlock commercial skills, activate your license with the `set_license_key` tool.\n' +
+        `> [!WARNING] To unlock commercial skills, provide ${LICENSE_HOW_TO}.\n` +
         `> Purchase or manage licenses: ${PRICING_URL}\n\n`,
     );
   }

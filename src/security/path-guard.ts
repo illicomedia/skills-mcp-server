@@ -125,8 +125,13 @@ function exists(target: string): boolean {
   return fs.existsSync(target);
 }
 
+/** Whether `target` is a folder (or a link to one). Anything that cannot be checked is not. */
 function isDirectory(target: string): boolean {
-  return fs.existsSync(target) && fs.statSync(target).isDirectory();
+  try {
+    return fs.statSync(target).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 function isSymbolicLink(target: string): boolean {
@@ -293,7 +298,6 @@ export {
   listDir,
   listDirEntries,
   ProjectRoot,
-  readBytesBounded,
   readProjectText,
   readText,
   readTextBounded,

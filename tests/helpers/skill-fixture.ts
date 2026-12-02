@@ -7,6 +7,21 @@ import { ProvenanceWatermark } from '../../dist/license/watermark.js';
 import { SKILL_CATALOG, SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { REPO_ROOT } from './paths.ts';
 
+/** One skill of skills-catalog.json, as the import and its checks read it. */
+interface CatalogSkill {
+  id: string;
+  tier: string;
+  versions: { version: string; skill: string; license: string }[];
+}
+
+/** The file of the catalog this repository ships. */
+const SHIPPED_CATALOG_FILE = path.join(REPO_ROOT, 'src', 'skills', 'skills-catalog.json');
+
+/** The catalog this repository ships, parsed: a fresh copy each call, free to edit. */
+function shippedCatalog(): { schemaVersion: number; skills: CatalogSkill[] } {
+  return JSON.parse(fs.readFileSync(SHIPPED_CATALOG_FILE, 'utf8'));
+}
+
 /** The LICENSE text the fixtures publish with each skill. */
 const PUBLISHED_TERMS = 'Published terms of the skill (test fixture)\n';
 
@@ -43,7 +58,7 @@ const fingerprint = (text: string): string =>
   `sha3-512:${crypto.createHash('sha3-512').update(text, 'utf8').digest('hex')}`;
 
 /**
- * The two files of a catalog (skills-catalog.json and its pin): the shipped skills, each pinned to
+ * The file of a catalog (skills-catalog.json): the shipped skills, each pinned to
  * the texts the tests publish. By default a skill has one version, 1.0.0, of fixtureSkill(id) and
  * PUBLISHED_TERMS; `pins` gives other texts, or several versions (newest first), per skill id.
  */
@@ -60,10 +75,10 @@ function catalogFiles(pins: Record<string, PinnedTexts[]> = {}): Record<string, 
     };
   });
   const json = `${JSON.stringify({ schemaVersion: 1, skills }, null, 2)}\n`;
-  return { 'skills-catalog.json': json, 'skills-catalog.json.sha3-512': `${fingerprint(json)}\n` };
+  return { 'skills-catalog.json': json };
 }
 
-/** A catalog of catalogFiles(pins), loaded the way the server loads its own (pin, schema, checks). */
+/** A catalog of catalogFiles(pins), loaded the way the server loads its own. */
 function fixtureCatalog(pins: Record<string, PinnedTexts[]> = {}): SkillCatalog {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-catalog-'));
   try {
@@ -149,6 +164,7 @@ function copiedServer(pins: Record<string, PinnedTexts[]>): { root: string; cli:
   return { root, cli: path.join(root, 'dist', 'index.js') };
 }
 
+export type { CatalogSkill };
 export {
   catalogFiles,
   catalogTrusting,
@@ -157,5 +173,7 @@ export {
   fixtureCatalog,
   PUBLISHED_TERMS,
   pinsOf,
+  SHIPPED_CATALOG_FILE,
+  shippedCatalog,
   writeSkillSources,
 };

@@ -8,6 +8,7 @@ import {
 } from './catalog.errors.js';
 import type { SkillCopy, SkillFiles } from './catalog.types.js';
 import { verifiedCopy } from './integrity.js';
+import { SKILLS_DIR } from './paths.js';
 import { SKILL_CATALOG, type SkillCatalog } from './skill-catalog.js';
 
 /** The folders a skill is read from, in order: a download first, then the installed copy. */
@@ -17,7 +18,7 @@ function skillFolders(skillId: string, base: string): string[] {
     path.join(base, 'skills', 'pro', skillId),
     path.join(base, 'skills', 'enterprise', skillId),
     path.join(base, 'skills', skillId),
-    path.join(base, '.agents', 'skills', skillId),
+    path.join(base, ...SKILLS_DIR, skillId),
   ];
 }
 

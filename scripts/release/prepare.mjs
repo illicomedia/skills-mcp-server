@@ -8,9 +8,13 @@ import { extractChangelogSection, stampChangelog, stampReleaseDate } from './cha
 import { ciProblem, githubRepoSlug } from './checks.mjs';
 import { smoke } from './ci.mjs';
 import { git, RELEASE_BRANCH } from './context.mjs';
+import { dependencyProblem } from './deps.mjs';
 import { LISTING, listingAtVersion, listingReady, readListing } from './listing.mjs';
 import { registryState } from './registry.mjs';
 import { bumpVersion, tagForVersion } from './versions.mjs';
+
+/** The file that holds the build's release date, stamped by every release. */
+const TRUST_FILE = 'src/license/trust.ts';
 
 /** Why GitHub CI does not allow releasing this commit, or null when every check is green. */
 async function ciGate(ctx, pkg, sha) {
@@ -53,6 +57,12 @@ async function preflight(ctx, pkg, version, { dryRun }) {
   if (registryState(ctx, pkg.name).versions.includes(version)) {
     problems.push(`${pkg.name}@${version} is already on npm, which never allows it again.`);
   }
+  // Owner rule (R9): dependencies at the newest versions the 7-day rule allows. A check that
+  // cannot run (offline, a registry error, a timeout) refuses the release too.
+  const dependencies = dependencyProblem(ctx);
+  if (dependencies) {
+    problems.push(dependencies);
+  }
   if (problems.length > 0) {
     const report = problems.map((problem) => `  - ${problem}`).join('\n');
     if (!dryRun) {
@@ -73,25 +83,15 @@ async function runGates(ctx, pkg) {
 
 /**
  * Writes the release into the working tree: package.json at `version`, the stamped changelog,
- * the build's release date and the MCP Registry listing when there is one. Returns the files
+ * the build's release date (trust.ts) and the MCP Registry listing when there is one. Returns the files
  * written, to commit, or to restore when a gate fails.
  */
 function stampReleaseFiles(ctx, released, stamped) {
-  const files = ['package.json', 'CHANGELOG.md'];
+  const files = ['package.json', 'CHANGELOG.md', TRUST_FILE];
   ctx.writeFile(ctx.join(ctx.pkgDir, 'package.json'), `${JSON.stringify(released, null, 2)}\n`);
   ctx.writeFile(ctx.join(ctx.pkgDir, 'CHANGELOG.md'), stamped);
-  const trustRel = 'src/license/keys/trust.json';
-  const trustDir = ctx.join(ctx.pkgDir, 'src', 'license', 'keys');
-  if (
-    ctx.listDir(ctx.join(ctx.pkgDir, 'src', 'license')).includes('keys') &&
-    ctx.listDir(trustDir).includes('trust.json')
-  ) {
-    files.push(trustRel);
-    ctx.writeFile(
-      ctx.join(ctx.pkgDir, 'src', 'license', 'keys', 'trust.json'),
-      stampReleaseDate(ctx.readFile(ctx.join(ctx.pkgDir, trustRel)), ctx.today()),
-    );
-  }
+  const trust = ctx.join(ctx.pkgDir, TRUST_FILE);
+  ctx.writeFile(trust, stampReleaseDate(ctx.readFile(trust), ctx.today()));
   const listing = readListing(ctx);
   if (listing) {
     files.push(LISTING);

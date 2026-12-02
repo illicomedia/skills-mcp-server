@@ -11,10 +11,18 @@ import type { LicenseValidationResult } from './license.types.js';
 /** What install_skill writes between a paid skill's published LICENSE and its activation lines. */
 const LICENSE_ACTIVATION_SEPARATOR = '\n\n---\nCOMMERCIAL LICENSE ACTIVATION\n';
 
-/** Who the installed copy is licensed to, under which license, until when. */
+/**
+ * Who the installed copy is licensed to, under which license, until when. A seat file names its
+ * organization and seat by their opaque ids, never a person. (Open point for the owner and a
+ * lawyer: the per-seat wording of the terms themselves, spec license-v2-seats §6.1.)
+ */
 function activationLines(meta: SkillMetadata, license: LicenseValidationResult): string {
+  const holder =
+    license.seatId === undefined
+      ? `Licensee: ${license.customerName || 'Licensed Organization'}`
+      : `Organization: ${license.customerName}; Seat: ${license.seatId}`;
   return [
-    `Licensee: ${license.customerName || 'Licensed Organization'}`,
+    holder,
     `License Tier: ${meta.tier.toUpperCase()}`,
     `License: ${license.licenseId || 'unknown'} (Ed25519 signature verified)`,
     `Updates Until: ${license.updatesUntil || 'unknown'}`,

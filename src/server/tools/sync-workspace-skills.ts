@@ -1,5 +1,15 @@
+import type { SkillCatalog } from '../../skills/skill-catalog.js';
 import { syncWorkspaceSkills as syncSkills } from '../../skills/sync.js';
-import { confirmOf, projectPathOf } from './context.js';
+import type { ToolArguments } from '../executor.types.js';
+import { OVERWRITES } from './annotations.js';
+import {
+  confirmOf,
+  projectPathOf,
+  quoted,
+  quotedList,
+  requireKnownSkills,
+  skillsDir,
+} from './context.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -41,6 +51,20 @@ function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): str
   }).summaryMessage;
 }
 
-const syncWorkspaceSkills: ToolHandler = { definition, run };
+/** What the user is asked before the skills are written (modern clients that can show a form). */
+function question(project: string, args: ToolArguments, catalog: SkillCatalog): string {
+  const skills = Array.isArray(args.skills) ? args.skills : [];
+  requireKnownSkills(skills, catalog);
+  const which = quotedList(skills, 'the skills detected for this project');
+  return `Allow "sync_workspace_skills" to install ${which} into ${quoted(skillsDir(project))}? It writes their SKILL.md and LICENSE, replacing existing copies.`;
+}
+
+const syncWorkspaceSkills: ToolHandler = {
+  question,
+  definition,
+  title: 'Install the skills a project needs',
+  annotations: OVERWRITES,
+  run,
+};
 
 export { syncWorkspaceSkills };

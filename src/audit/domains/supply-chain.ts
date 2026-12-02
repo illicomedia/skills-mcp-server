@@ -1,6 +1,6 @@
 import type { AuditCheck } from '../checks.js';
 import type { AuditContext } from '../context.types.js';
-import { resolveAllMatchingRules } from '../languages/index.js';
+import { resolveAllMatchingRules } from '../languages/rules.js';
 
 /**
  * The supply-chain checks, each with its id. Every stack the project uses must lock its own

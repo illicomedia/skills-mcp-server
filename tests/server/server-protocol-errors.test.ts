@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
+import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import type { JsonRpcRequest } from '../../dist/types.js';
 
 describe('server › server-protocol-errors', () => {
   test('MCP Protocol Negative: missing method returns code -32600', () => {
@@ -40,22 +40,46 @@ describe('server › server-protocol-errors', () => {
     assert.match(res.error.message, /Method not found/iu);
   });
 
-  test('MCP Protocol Negative: Unknown tool name returns code -32601', () => {
+  test('tools/call: an unknown tool is -32602 "Unknown tool", as the MCP tools page says', () => {
     const server = new FredoQaMcpServer();
-    const req: JsonRpcRequest = {
-      jsonrpc: '2.0',
-      id: 102,
-      method: 'tools/call',
-      params: {
-        name: 'non_existent_tool_xyz',
-        arguments: {},
-      },
-    };
-    const res = server.handleRequest(req);
-    assert.strictEqual(res.id, 102);
-    assert.ok(res.error);
-    assert.strictEqual(res.error.code, -32_601);
-    assert.match(res.error.message, /Tool not found/iu);
+    for (const name of ['non_existent_tool_xyz', 'constructor', '__proto__', 'toString', '']) {
+      const res = server.handleRequest({
+        jsonrpc: '2.0',
+        id: 102,
+        method: 'tools/call',
+        params: { name, arguments: {} },
+      });
+      assert.strictEqual(res.id, 102);
+      assert.deepEqual(res.error, { code: -32_602, message: `Unknown tool: ${name}` }, name);
+    }
+  });
+
+  test('tools/call: a name that is not a string, or arguments that are not an object, is -32602 (A53)', () => {
+    const server = new FredoQaMcpServer();
+    const call = (params: Record<string, unknown>) =>
+      server.handleRequest({ jsonrpc: '2.0', id: 7, method: 'tools/call', params }).error;
+    // An array would be coerced to "verify_license" by a property lookup.
+    for (const name of [
+      ['verify_license'],
+      42,
+      null,
+      undefined,
+      { toString: () => 'get_version' },
+    ]) {
+      assert.deepEqual(
+        call({ name, arguments: {} }),
+        { code: -32_602, message: 'Invalid params: name must be a tool name (a string).' },
+        JSON.stringify(name),
+      );
+    }
+    for (const args of [[], 'x', 1, null, true]) {
+      assert.deepEqual(
+        call({ name: 'get_version', arguments: args }),
+        { code: -32_602, message: 'Invalid params: arguments must be an object.' },
+        JSON.stringify(args),
+      );
+    }
+    assert.equal(call({ name: 'get_version' }), undefined, 'arguments may be left out');
   });
 
   test('MCP Protocol Negative: Missing required parameter returns code -32602', () => {

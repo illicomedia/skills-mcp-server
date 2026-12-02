@@ -4,8 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Readable, Writable } from 'node:stream';
-import type { ToolSession } from '../../dist/server/executor.js';
+import { ToolExecutor } from '../../dist/server/executor.js';
+import type { ToolSession } from '../../dist/server/executor.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
+import { findTool } from '../../dist/server/tools/registry.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { syncWorkspaceSkills } from '../../dist/skills/sync.js';
@@ -132,11 +134,22 @@ export async function runStdio(
 export function testSession(licenseKey?: string): ToolSession {
   const session: ToolSession = {
     licenseKey,
-    setLicenseKey: (key) => {
+    keepLicense: (key) => {
       session.licenseKey = key;
     },
     licenseOptions: TEST_LICENSE_OPTIONS,
     catalog: FIXTURE_CATALOG,
   };
   return session;
+}
+
+/** What tool `name` answers to `args` under `session`, run as the server runs it. */
+export function runTool(
+  name: string,
+  args: Record<string, unknown>,
+  session: ToolSession,
+): ReturnType<typeof ToolExecutor.execute> {
+  const tool = findTool(name);
+  assert.ok(tool, `no tool named ${name}`);
+  return ToolExecutor.execute(tool, args, session);
 }

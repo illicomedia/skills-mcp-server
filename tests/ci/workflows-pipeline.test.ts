@@ -121,7 +121,7 @@ describe('ci › workflows-pipeline', () => {
     assert.strictEqual(
       releaseDate,
       `${changelogDate}T00:00:00Z`,
-      `trust.json releaseDate (${releaseDate}) must equal CHANGELOG release date (${changelogDate}T00:00:00Z)`,
+      `trust.ts RELEASE_DATE (${releaseDate}) must equal CHANGELOG release date (${changelogDate}T00:00:00Z)`,
     );
   });
 });

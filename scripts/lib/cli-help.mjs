@@ -119,11 +119,12 @@ Imports the skills catalog the skills repository exported (skills-catalog.json a
 skills-catalog.json.sha3-512 pin) into src/skills/, for the next release. Contract:
 docs/operations/skills-catalog.md.
 
-  1. verifies the export as the server does at start: the pin, the schema, unique ids, and
-     versions newest first (needs a build: pnpm run build)
+  1. verifies the export: its bytes against the pin, the schema
+     (schemas/skills-catalog-v1.schema.json), unique ids, and versions newest first
   2. refuses a version going back, a version published again with other files, and a removed
      skill (unless --allow-removal)
-  3. copies both files into src/skills/ and lists what changed: commit them with the release
+  3. copies skills-catalog.json into src/skills/ and lists what changed: commit it with the
+     release
 
 Options:
   --allow-removal         accept skills that the export no longer lists

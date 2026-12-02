@@ -8,8 +8,9 @@ import { status } from '../../../scripts/release/status.mjs';
 
 describe('scripts › release › status', () => {
   const PKG = { name: '@illicomedia/skills-mcp-server', version: '3.2.0' };
+  // `pnpm update --lockfile-only` runs on a throwaway copy of the files pnpm reads (deps.mjs).
   const READ_ONLY =
-    /^(?:git (?:rev-parse|status --porcelain|tag --list|rev-list --count|log)(?: |$)|npm view )/u;
+    /^(?:git (?:rev-parse|status --porcelain|tag --list|rev-list --count|log)(?: |$)|npm view |pnpm update --latest --lockfile-only$)/u;
 
   interface World {
     changelog: string;
@@ -19,6 +20,8 @@ describe('scripts › release › status', () => {
     branch: string;
     sinceTag: string[];
     unpushed: number;
+    /** What the dependency check meets: nothing due, or a registry it cannot reach. */
+    deps: 'current' | 'offline';
   }
 
   function world(overrides: Partial<World> = {}) {
@@ -30,6 +33,7 @@ describe('scripts › release › status', () => {
       branch: 'main',
       sinceTag: [],
       unpushed: 0,
+      deps: 'current',
       ...overrides,
     };
     const calls: string[] = [];
@@ -51,11 +55,21 @@ describe('scripts › release › status', () => {
       log: say,
       ok: say,
       warn: say,
+      listDir: () => ['package.json', 'pnpm-lock.yaml'],
+      copy: () => undefined,
+      makeTempDir: () => '/tmp/fqa-deps',
+      removeDir: () => undefined,
       sh(command: string, args: string[]) {
         const line = `${command} ${args.join(' ')}`;
         calls.push(line);
         if (command === 'npm') {
           return npmAnswer();
+        }
+        if (command === 'pnpm') {
+          if (w.deps === 'offline') {
+            throw new Error('getaddrinfo ENOTFOUND registry.npmjs.org');
+          }
+          return '';
         }
         const answers: Record<string, string> = {
           'rev-parse': w.branch,
@@ -263,5 +277,11 @@ describe('scripts › release › status', () => {
         assert.match(call, READ_ONLY, call);
       }
     }
+  });
+
+  test('status: dependencies it cannot check are a warning there, never a failure', () => {
+    const { ctx, text } = world({ deps: 'offline' });
+    assert.equal(status(ctx, PKG).version, '3.2.0');
+    assert.match(text(), /Could not check the dependencies with pnpm: getaddrinfo ENOTFOUND/u);
   });
 });

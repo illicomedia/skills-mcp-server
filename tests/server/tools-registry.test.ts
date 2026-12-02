@@ -1,37 +1,32 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import {
-  findToolHandler,
-  HANDLER_LIST,
-  HANDLERS,
-  MCP_TOOLS,
-} from '../../dist/server/tools/index.js';
+import { findTool, MCP_TOOLS } from '../../dist/server/tools/registry.js';
 
 describe('server › tools-registry', () => {
-  test('every handler definition name is unique and matches the HANDLERS key', () => {
-    const names = HANDLER_LIST.map((handler) => handler.definition.name);
+  test('every advertised tool has its handler, under a unique name', () => {
+    const names = MCP_TOOLS.map((tool) => tool.name);
     assert.equal(new Set(names).size, names.length);
-    for (const handler of HANDLER_LIST) {
-      assert.equal(HANDLERS[handler.definition.name], handler);
-      assert.equal(findToolHandler(handler.definition.name), handler);
-    }
-  });
-
-  test('MCP_TOOLS is derived from HANDLER_LIST in the same order', () => {
-    assert.deepEqual(
-      MCP_TOOLS.map((tool) => tool.name),
-      HANDLER_LIST.map((handler) => handler.definition.name),
-    );
-    assert.equal(MCP_TOOLS.length, HANDLER_LIST.length);
-    assert.equal(Object.keys(HANDLERS).length, HANDLER_LIST.length);
-  });
-
-  test('every catalogued tool has a runnable handler', () => {
     for (const tool of MCP_TOOLS) {
-      const handler = findToolHandler(tool.name);
+      const handler = findTool(tool.name);
       assert.ok(handler, tool.name);
-      assert.equal(typeof handler.run, 'function');
       assert.equal(handler.definition, tool);
+      assert.equal(typeof handler.run, 'function');
     }
+  });
+
+  test('findTool: only a tool name finds a tool; an inherited name never does', () => {
+    for (const name of ['nope', 'constructor', '__proto__', 'hasOwnProperty', '']) {
+      assert.equal(findTool(name), undefined, name);
+    }
+  });
+
+  test('findTool: a modern request reaches every tool but the legacy-only one', () => {
+    assert.equal(findTool('set_license_key')?.definition.name, 'set_license_key');
+    assert.equal(findTool('set_license_key', true), undefined);
+    assert.equal(findTool('get_version', true)?.definition.name, 'get_version');
+  });
+
+  test('the registry is frozen: no module can add, remove or reorder a tool', () => {
+    assert.ok(Object.isFrozen(MCP_TOOLS));
   });
 });

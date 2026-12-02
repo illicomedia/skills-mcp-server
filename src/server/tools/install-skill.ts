@@ -1,5 +1,10 @@
+import path from 'node:path';
 import { installSkill as installSkillIntoProject } from '../../skills/installer.js';
-import { confirmOf, projectPathOf } from './context.js';
+import type { SkillCatalog } from '../../skills/skill-catalog.js';
+import type { ToolArguments } from '../executor.types.js';
+import { OVERWRITES } from './annotations.js';
+import { confirmOf, projectPathOf, quoted, requireKnownSkills, skillsDir } from './context.js';
+import { BOOLEAN, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -33,17 +38,44 @@ const definition = {
   },
 };
 
-function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
-  return JSON.stringify(
-    installSkillIntoProject(args.skill_id as string, projectPathOf(args), license, {
-      confirm: confirmOf(args),
-      catalog,
-    }),
-    null,
-    2,
-  );
+const SKILL_TIER = oneOf('free', 'pro', 'enterprise');
+
+/** The answer of every install, preview, refusal and failure included (InstallSkillResult). */
+const outputSchema = objectOf(
+  { success: BOOLEAN, skillId: STRING, installedFiles: STRINGS, message: STRING },
+  {
+    skillName: STRING,
+    tier: SKILL_TIER,
+    targetDirectory: STRING,
+    requiresAuth: BOOLEAN,
+    requiredTier: SKILL_TIER,
+    promptRecommendation: STRING,
+    previewOnly: BOOLEAN,
+    requiresConfirmation: BOOLEAN,
+  },
+);
+
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]) {
+  return installSkillIntoProject(args.skill_id as string, projectPathOf(args), license, {
+    confirm: confirmOf(args),
+    catalog,
+  });
 }
 
-const installSkill: ToolHandler = { definition, run };
+/** What the user is asked before the skill is written (modern clients that can show a form). */
+function question(project: string, args: ToolArguments, catalog: SkillCatalog): string {
+  requireKnownSkills([args.skill_id], catalog);
+  const target = path.join(skillsDir(project), String(args.skill_id));
+  return `Allow "install_skill" to install the skill ${quoted(args.skill_id)} into ${quoted(target)}? It writes SKILL.md and LICENSE there, replacing an existing copy.`;
+}
+
+const installSkill: ToolHandler = {
+  question,
+  definition,
+  title: 'Install a skill',
+  annotations: OVERWRITES,
+  outputSchema,
+  run,
+};
 
 export { installSkill };

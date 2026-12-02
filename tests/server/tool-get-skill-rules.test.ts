@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import test, { describe } from 'node:test';
+import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
-import type { JsonRpcRequest } from '../../dist/types.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 

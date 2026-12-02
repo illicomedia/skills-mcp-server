@@ -1,16 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Frédéric Charles Viallet
 // SPDX-License-Identifier: MIT
 
-/** The part of a SkillCatalog the import reads. */
-export interface CatalogView {
-  readonly all: readonly { readonly id: string; readonly versions: readonly CatalogVersion[] }[];
-  find(id: string): { readonly id: string; readonly versions: readonly CatalogVersion[] } | undefined;
-}
-
 export interface CatalogVersion {
   readonly version: string;
   readonly skill: string;
   readonly license: string;
+}
+
+/** The part of a parsed catalog the import reads. */
+export interface CatalogView {
+  readonly skills: readonly { readonly id: string; readonly versions: readonly CatalogVersion[] }[];
 }
 
 /** What importing a catalog changes, and what it may not change. */
@@ -23,14 +22,14 @@ export interface CatalogChange {
 }
 
 export interface ImportContext {
-  loadCatalog(dir: string): CatalogView;
+  readFile(file: string): Buffer;
   readonly current: CatalogView;
   copyFile(from: string, to: string): void;
   log(line: string): void;
 }
 
-/** The two files of an export: the catalog and its SHA3-512 pin. */
-export const CATALOG_FILES: string[];
+/** The file an export holds and the import copies; its pin is `<file>.sha3-512`. */
+export const CATALOG_FILE: string;
 export function importCatalog(
   ctx: ImportContext,
   options: { exportDir: string; targetDir: string; allowRemoval?: boolean },

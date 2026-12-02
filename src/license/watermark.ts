@@ -8,6 +8,7 @@
  */
 
 import crypto from 'node:crypto';
+import { dayOf } from '../dates.js';
 import type { LicenseValidationResult } from './license.types.js';
 
 /** Key of the canary token's HMAC: public by design (see the module header). */
@@ -15,9 +16,6 @@ const CANARY_KEY = 'fredo-qa-skills-provenance-v1';
 
 /** Hex characters of the HMAC kept in a mark. */
 const TOKEN_LENGTH = 16;
-
-/** "YYYY-MM-DD": the UTC day part of an ISO-8601 instant. */
-const ISO_DATE_LENGTH = 10;
 
 /** What a mark names when there is no license id (the free tier). */
 const COMMUNITY = 'community';
@@ -95,16 +93,18 @@ class ProvenanceWatermark {
   }
 
   /**
-   * The mark of `skillId` under `license`, dated by the UTC day of `now`. It names the license id,
-   * or "community" without one.
+   * The mark of `skillId` under `license`, dated by the UTC day of `now`. It names the license id
+   * and, for a seat file, its seat ("<license>/<seat>": the format 3.x marks already accept, so
+   * their lines are still removed), or "community" without a license.
    */
   static forLicense(
     license: LicenseValidationResult,
     skillId: string,
     now: Date = new Date(),
   ): ProvenanceWatermark {
-    const day = now.toISOString().slice(0, ISO_DATE_LENGTH);
-    return new ProvenanceWatermark(license.licenseId || COMMUNITY, skillId, day);
+    const day = dayOf(now.toISOString());
+    const id = [license.licenseId, license.seatId].filter(Boolean).join('/');
+    return new ProvenanceWatermark(id || COMMUNITY, skillId, day);
   }
 
   /**

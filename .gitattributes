@@ -1,6 +1,3 @@
-# Data files the server reads at run time and pins by SHA3-512 (audit markers, skill routing,
-# license keys and templates): LF on every platform, or a Windows checkout breaks every digest.
+# The data file the server reads at run time (the skills catalog): LF on every platform, so a
+# Windows checkout holds the very bytes the skills repository exported.
 src/**/*.json text eol=lf
-src/**/*.md text eol=lf
-src/**/*.pem text eol=lf
-src/**/*.sha3-512 text eol=lf

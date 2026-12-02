@@ -5,12 +5,12 @@
  * fingerprints like the download it came from.
  */
 
-import { fingerprintOf } from '../assets/fingerprint.js';
 import { publishedLicenseOf } from '../license/templates.js';
 import { ProvenanceWatermark } from '../license/watermark.js';
 import { SKILL_PAGE_BASE_URL } from '../links.js';
 import { SkillFingerprintError } from './catalog.errors.js';
 import type { SkillCopy, SkillFiles, SkillMetadata } from './catalog.types.js';
+import { fingerprintOf } from './fingerprint.js';
 
 /**
  * `copy` with the published version it matches, and the catalog's newest one. Throws

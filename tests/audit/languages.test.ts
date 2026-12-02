@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { createAuditContext } from '../../dist/audit/context.js';
-import { runComplianceAudit } from '../../dist/audit/index.js';
-import { resolveLanguageRule } from '../../dist/audit/languages/index.js';
-import { makeProject, rule } from '../helpers/audit-fixture.ts';
+import { resolveLanguageRule } from '../../dist/audit/languages/rules.js';
+import { runComplianceAudit } from '../../dist/audit/run-audit.js';
+import { auditOf, expectCheck, makeProject, rule } from '../helpers/audit-fixture.ts';
 
 describe('audit › languages', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-rules-'));
@@ -146,6 +146,7 @@ describe('audit › languages', () => {
     assert.deepEqual(ctx.readDir('missing'), []);
     assert.deepEqual(ctx.readDir('a'), ['b.txt']);
 
+    fs.mkdirSync(path.join(dir, '.git'));
     const child = path.join(dir, 'child');
     fs.mkdirSync(child);
     fs.mkdirSync(path.join(dir, 'parent-dir.txt'));
@@ -163,6 +164,31 @@ describe('audit › languages', () => {
     } finally {
       fs.chmodSync(path.join(dir, 'locked'), 0o755);
     }
+  });
+
+  test('context: outside a repository, nothing above the project counts (A21)', () => {
+    // A folder of loose files under a home or /tmp: their AGENTS.md, LICENSE or CI files are
+    // someone else's, and the audit must not read or credit them.
+    const outside = project('AGENTS.md', 'LICENSE', '.gitignore', '.github/workflows/ci.yml');
+    const inner = path.join(outside, 'project');
+    fs.mkdirSync(inner);
+    const ctx = createAuditContext(inner);
+    assert.equal(ctx.parentFileExists('AGENTS.md'), false);
+    assert.equal(ctx.readParentFile('.gitignore'), null);
+    assert.equal(ctx.findUp('LICENSE'), null);
+    assert.deepEqual(ctx.readFindUpDir('.github/workflows'), []);
+    fs.writeFileSync(path.join(inner, 'LICENSE'), 'MIT');
+    assert.equal(ctx.findUp('LICENSE'), path.join(inner, 'LICENSE'), 'the project itself counts');
+  });
+
+  test('context: a repository may hold the project in a sub-folder; its .git can be a file', () => {
+    const repo = project('.git', 'AGENTS.md');
+    const inner = path.join(repo, 'packages', 'app');
+    fs.mkdirSync(inner, { recursive: true });
+    assert.equal(createAuditContext(inner).parentFileExists('AGENTS.md'), true, 'a worktree');
+    const above = path.dirname(repo);
+    assert.equal(createAuditContext(inner).findUp(path.basename(repo)), null, 'never past it');
+    assert.ok(fs.existsSync(path.join(above, path.basename(repo))));
   });
 
   test('context: stops at the repository root, and tolerates a project that is not there', () => {
@@ -195,5 +221,41 @@ describe('audit › languages', () => {
     );
     assert.equal(rule('default').getTestSuite(createAuditContext(project('tests/'))).passed, true);
     assert.equal(rule('node').getQaScript(createAuditContext(project())).passed, false);
+  });
+
+  test('node QA gates: the details name what was found, never a script that is not there (A25)', () => {
+    const onlyTest = auditOf({
+      'package.json': JSON.stringify({ scripts: { test: 'node --test' } }),
+    });
+    const check = expectCheck(onlyTest, 'qa:starter or qa:standard script declared', {
+      passed: true,
+    });
+    assert.equal(check.details, 'Declared: package.json script test (not executed).');
+    const withRunner = auditOf({
+      'package.json': JSON.stringify({ scripts: { 'qa:standard': 'x', test: 'y' } }),
+      'scripts/qa.sh': '',
+    });
+    assert.match(
+      expectCheck(withRunner, 'qa:starter or qa:standard script declared', { passed: true })
+        .details,
+      /^Declared: package\.json script qa:standard, test; a local QA runner/u,
+    );
+  });
+
+  test('context: parsed reads and parses a file once per parser, and null when it is missing', () => {
+    const dir = project('notes.txt');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'a\nb\n');
+    const ctx = createAuditContext(dir);
+    const seen: (string | null)[] = [];
+    const lines = (text: string | null): string[] => {
+      seen.push(text);
+      return text === null ? [] : text.trim().split('\n');
+    };
+    assert.deepEqual(ctx.parsed('notes.txt', lines), ['a', 'b']);
+    assert.equal(ctx.parsed('notes.txt', lines), ctx.parsed('notes.txt', lines), 'the same value');
+    assert.deepEqual(ctx.parsed('missing.txt', lines), []);
+    assert.deepEqual(seen, ['a\nb\n', null]);
+    const count = (text: string | null): number => (text ?? '').length;
+    assert.equal(ctx.parsed('notes.txt', count), 4, 'another parser reads its own value');
   });
 });

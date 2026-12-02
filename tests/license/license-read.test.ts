@@ -181,19 +181,19 @@ describe('license › license-read', () => {
     });
   });
 
-  test('license discovery: an existing but invalid user file wins over a valid project file', () => {
+  test('license discovery: a user file that unlocks nothing falls back to a valid project file', () => {
     withTemp('fredo-qa-read-', (home) => {
       withTemp('fredo-qa-read-', (project) => {
         fs.mkdirSync(path.join(home, '.config', 'fredo-qa'), { recursive: true });
         fs.writeFileSync(path.join(home, '.config', 'fredo-qa', 'license.json'), '');
         fs.writeFileSync(path.join(project, '.qa-license.json'), signedLicense());
-        const res = validateLicense(undefined, {
-          ...TEST_LICENSE_OPTIONS,
-          homeDir: home,
-          projectRoot: project,
-        });
-        assert.equal(res.valid, false);
-        assert.match(res.message, /not valid JSON/u);
+        const options = { ...TEST_LICENSE_OPTIONS, homeDir: home, projectRoot: project };
+        assert.equal(validateLicense(undefined, options).valid, true);
+        // Neither unlocks: the user file, found first, says why.
+        fs.writeFileSync(path.join(project, '.qa-license.json'), '');
+        const neither = validateLicense(undefined, options);
+        assert.equal(neither.valid, false);
+        assert.match(neither.message, /not valid JSON/u);
       });
     });
   });

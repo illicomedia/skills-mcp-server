@@ -50,6 +50,7 @@ describe('security › capabilities', () => {
       'https://www.illicomedia.com/qa-skills/pricing',
       'https://www.illicomedia.com/qa-skills/skills',
       'https://www.illicomedia.com/schemas/qa-license-v1.schema.json',
+      'https://www.illicomedia.com/schemas/qa-license-v2.schema.json',
     ]);
   });
 

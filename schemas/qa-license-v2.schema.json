@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://www.illicomedia.com/schemas/qa-license-v2.schema.json",
+  "title": "Fredo QA Skills seat file (license format version 2)",
+  "description": "A seated member's license file, read offline by the Fredo QA Skills MCP server to unlock Pro or Enterprise skills. The signature is an Ed25519 signature (base64) over the canonical JSON (keys sorted, no whitespace) of every other field. Opaque identifiers only: no name, email or device data. Any change to the format must bump schema_version and publish a new schema file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "license_id",
+    "org_id",
+    "team_id",
+    "seat_id",
+    "tier",
+    "issued_at",
+    "valid_until",
+    "updates_until",
+    "key_id",
+    "signature"
+  ],
+  "$defs": {
+    "id": {
+      "description": "Opaque identifier: letters, digits, '-' and '_', at most 64 characters, starting with a letter or digit.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "instant": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    }
+  },
+  "properties": {
+    "$schema": {
+      "description": "Optional link to this schema. Covered by the signature when present.",
+      "const": "https://www.illicomedia.com/schemas/qa-license-v2.schema.json"
+    },
+    "schema_version": {
+      "const": 2
+    },
+    "license_id": {
+      "$ref": "#/$defs/id",
+      "description": "The organization's subscription (the contract)."
+    },
+    "org_id": {
+      "$ref": "#/$defs/id"
+    },
+    "team_id": {
+      "$ref": "#/$defs/id"
+    },
+    "seat_id": {
+      "$ref": "#/$defs/id",
+      "description": "New for each seat assignment."
+    },
+    "tier": {
+      "enum": [
+        "pro",
+        "enterprise"
+      ]
+    },
+    "issued_at": {
+      "$ref": "#/$defs/instant"
+    },
+    "valid_until": {
+      "$ref": "#/$defs/instant",
+      "description": "The seat works until this instant. At most 92 days after issued_at; the website issues 30."
+    },
+    "updates_until": {
+      "$ref": "#/$defs/instant",
+      "description": "Last release date covered: MCP builds released after this instant run in free mode."
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the Ed25519 public key trusted by the MCP build."
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+    },
+    "server_latest": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+      "description": "Optional: npm's latest server version when the file was issued."
+    },
+    "server_minimum": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+      "description": "Optional: the oldest server version still supported."
+    }
+  }
+}
