@@ -199,7 +199,7 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: a tool that answers success: false is flagged isError, with its structured answer', () => {
+  test('modern: a tool that answers success: false is flagged isError, as text only', () => {
     const original = ToolExecutor.execute;
     const refusal = { success: false, skillId: 'qa-php', message: 'Failed to install skill' };
     ToolExecutor.execute = () => refusal;
@@ -207,7 +207,13 @@ describe('server › protocol-modern', () => {
       const result = resultOf(modern('tools/call', { name: 'list_skills', arguments: {} }));
       assertModernResult(result);
       assert.equal(result.isError, true);
-      assert.deepEqual(result.structuredContent, refusal);
+      assert.equal(
+        result.structuredContent,
+        undefined,
+        'structuredContent with isError is unspecified',
+      );
+      const [block] = result.content as { text: string }[];
+      assert.deepEqual(JSON.parse(block.text), refusal);
     } finally {
       ToolExecutor.execute = original;
     }
