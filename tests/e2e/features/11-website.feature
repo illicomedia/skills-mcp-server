@@ -10,9 +10,9 @@ Feature: The live website answers what the server sends people to (D39, local ru
     Then each answers 200 over HTTPS, after at most same-site redirects, with an HTML page
 
   Scenario: WEB-02 The website's catalog lists the catalog the package ships
-    When the suite requests "/api/skills.php?locale=en"
+    When the suite requests "/api/v1/skills?locale=en"
     Then it lists exactly the skill ids of the packed catalog, each with the same tier
-    And "/api/skills.php?id=<id>&locale=en" answers 200 for every catalog skill
+    And "/api/v1/skills/<id>?locale=en" answers 200 for every catalog skill
 
   Scenario: WEB-03 Searching the website finds the skills by name
     When the suite searches the website for "security"
@@ -20,17 +20,17 @@ Feature: The live website answers what the server sends people to (D39, local ru
 
   Scenario: WEB-04 A free skill downloaded from the website installs and serves its rules
     Given an empty project
-    When the suite downloads "/api/skills.php?download=qa-core" and unpacks it as the skill page says
+    When the suite downloads "/api/v1/skills/qa-core/download" and unpacks it as the skill page says
     Then the archive holds SKILL.md and LICENSE
     And "install_skill" for "qa-core", confirmed, writes both files
     And "get_skill_rules" for "qa-core" returns the downloaded SKILL.md
 
   Scenario: WEB-05 Every free skill and the free bundle download without an account
-    When the suite downloads each free catalog skill and "/api/skills.php?bundle=free"
+    When the suite downloads each free catalog skill and "/api/v1/downloads/skills/free-foundation-skills.zip"
     Then each answers a zip archive holding SKILL.md and LICENSE per skill
 
   Scenario: WEB-06 A paid skill does not download without an account
-    When the suite requests "/api/skills.php?download=qa-security" without signing in
+    When the suite requests "/api/v1/skills/qa-security/download" without signing in
     Then the website refuses it with "auth_required" and no archive
 
   Scenario: WEB-07 The license schema the server names is the one it ships
