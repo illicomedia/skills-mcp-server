@@ -3,10 +3,12 @@ import { hasDeclaredLocalQa } from '../evidence.js';
 import { lockfileOutcome, namedOutcome, outcome } from '../outcomes.js';
 import type { StackAuditRule } from '../rule.types.js';
 import { NODE_MARKERS, NODE_SCRIPTS } from './markers.js';
+import { packageScripts } from './package-json.js';
 
 /** Whether the package.json declares one of `names` as a script with a command. */
 function declaresScript(ctx: AuditContext, names: readonly string[]): boolean {
-  return names.some((name) => ctx.packageScripts.has(name));
+  const scripts = ctx.parsed('package.json', packageScripts);
+  return names.some((name) => scripts.has(name));
 }
 
 export const nodeRule: StackAuditRule = {
@@ -15,7 +17,8 @@ export const nodeRule: StackAuditRule = {
   match: (ctx) => ctx.stack.isNode,
 
   getQaScript: (ctx) => {
-    const scripts = NODE_SCRIPTS.qa.filter((name) => ctx.packageScripts.has(name));
+    const declared = ctx.parsed('package.json', packageScripts);
+    const scripts = NODE_SCRIPTS.qa.filter((name) => declared.has(name));
     const found = [
       ...(scripts.length > 0 ? [`package.json script ${scripts.join(', ')}`] : []),
       ...(hasDeclaredLocalQa(ctx)

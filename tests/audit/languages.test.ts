@@ -241,4 +241,21 @@ describe('audit › languages', () => {
       /^Declared: package\.json script qa:standard, test; a local QA runner/u,
     );
   });
+
+  test('context: parsed reads and parses a file once per parser, and null when it is missing', () => {
+    const dir = project('notes.txt');
+    fs.writeFileSync(path.join(dir, 'notes.txt'), 'a\nb\n');
+    const ctx = createAuditContext(dir);
+    const seen: (string | null)[] = [];
+    const lines = (text: string | null): string[] => {
+      seen.push(text);
+      return text === null ? [] : text.trim().split('\n');
+    };
+    assert.deepEqual(ctx.parsed('notes.txt', lines), ['a', 'b']);
+    assert.equal(ctx.parsed('notes.txt', lines), ctx.parsed('notes.txt', lines), 'the same value');
+    assert.deepEqual(ctx.parsed('missing.txt', lines), []);
+    assert.deepEqual(seen, ['a\nb\n', null]);
+    const count = (text: string | null): number => (text ?? '').length;
+    assert.equal(ctx.parsed('notes.txt', count), 4, 'another parser reads its own value');
+  });
 });

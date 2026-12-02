@@ -1,4 +1,5 @@
 import type { AuditContext } from '../context.types.js';
+import { declaresTarget, makefileTargets } from './makefile/targets.js';
 
 /**
  * Shared, stack-agnostic evidence helpers for language rules.
@@ -15,5 +16,5 @@ export function hasDeclaredLocalQa(ctx: AuditContext): boolean {
 
 /** A Makefile target named test or test-something (declared only, never run). */
 export function hasMakefileTestTarget(ctx: AuditContext): boolean {
-  return [...ctx.makefileTargets].some((name) => name.startsWith('test'));
+  return declaresTarget(ctx.parsed('Makefile', makefileTargets), ['test']);
 }

@@ -13,9 +13,8 @@ import { CPP_MARKERS } from './languages/cpp/markers.js';
 import { GO_MARKERS } from './languages/go/markers.js';
 import { JAVA_MARKERS } from './languages/java/markers.js';
 import { MAKEFILE_MARKERS } from './languages/makefile/markers.js';
-import { makefileTargets } from './languages/makefile/targets.js';
+import { declaresTarget, makefileTargets } from './languages/makefile/targets.js';
 import { NODE_MARKERS } from './languages/node/markers.js';
-import { packageScripts } from './languages/node/package-json.js';
 import { PHP_MARKERS, PHP_SOURCES } from './languages/php/markers.js';
 import { PYTHON_MARKERS } from './languages/python/markers.js';
 import { RUST_MARKERS } from './languages/rust/markers.js';
@@ -73,16 +72,14 @@ function searchTop(project: string): string {
 class ProjectAuditContext implements AuditContext {
   readonly resolvedPath: string;
   readonly #searchTop: string;
-  readonly makefileTargets: ReadonlySet<string>;
-  readonly packageScripts: ReadonlySet<string>;
+  /** What each parser made of each file, for `parsed`. */
+  readonly #parsed = new Map<(text: string | null) => unknown, Map<string, unknown>>();
   readonly stack: LanguageFlags & StackTraits;
   readonly detectedForge: GitForge;
 
   constructor(projectPath: string) {
     this.resolvedPath = path.resolve(projectPath);
     this.#searchTop = searchTop(this.resolvedPath);
-    this.makefileTargets = makefileTargets(this.readFile('Makefile') ?? '');
-    this.packageScripts = packageScripts(this.readFile('package.json'));
     const languages = this.#detectLanguages();
     this.stack = { ...languages, ...this.#detectTraits(languages) };
     this.detectedForge = this.#gitForge();
@@ -115,6 +112,15 @@ class ProjectAuditContext implements AuditContext {
   hasDir(rel: string): boolean {
     const dir = path.join(this.resolvedPath, rel);
     return isDirectory(dir);
+  }
+
+  parsed<T>(rel: string, parse: (text: string | null) => T): T {
+    const values = this.#parsed.get(parse) ?? new Map<string, unknown>();
+    this.#parsed.set(parse, values);
+    if (!values.has(rel)) {
+      values.set(rel, parse(this.readFile(rel)));
+    }
+    return values.get(rel) as T;
   }
 
   readFile(rel: string): string | null {
@@ -177,7 +183,7 @@ class ProjectAuditContext implements AuditContext {
     const { isRust, isGo, isNode, isPython, isJava, isCpp, isBash } = languages;
     const hasLocalQaRunner =
       PROJECT_MARKERS.localQaRunners.isFoundIn(this) ||
-      [...this.makefileTargets].some((name) => name.startsWith('qa') || name.startsWith('test'));
+      declaresTarget(this.parsed('Makefile', makefileTargets), ['qa', 'test']);
     const isWebProject = detectWebProject(this.fileExists.bind(this), this.hasDir.bind(this));
     return {
       hasMakefile: MAKEFILE_MARKERS.buildRunners.isFoundIn(this),

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { makefileTargets } from '../../../../dist/audit/languages/makefile/targets.js';
+import {
+  declaresTarget,
+  makefileTargets,
+} from '../../../../dist/audit/languages/makefile/targets.js';
 
 /** The targets of `lines`, sorted. */
 const targetsOf = (...lines: string[]): string[] => [...makefileTargets(lines.join('\n'))].sort();
@@ -39,5 +42,18 @@ describe('audit › languages › makefile › targets', () => {
   test('no text, no targets; CRLF line ends are read like LF', () => {
     assert.deepEqual(targetsOf(''), []);
     assert.deepEqual([...makefileTargets('qa:\r\n\techo\r\ntest:\r\n')].sort(), ['qa', 'test']);
+  });
+
+  test('no Makefile is no targets; declaresTarget matches a name by its start', () => {
+    assert.equal(makefileTargets(null).size, 0);
+    const targets = makefileTargets('test-unit:\nqa:\nbuild:\n');
+    assert.equal(declaresTarget(targets, ['test']), true);
+    assert.equal(declaresTarget(targets, ['lint', 'qa']), true);
+    assert.equal(declaresTarget(targets, ['deploy']), false);
+    assert.equal(
+      declaresTarget(makefileTargets('pytest:\n'), ['test']),
+      false,
+      'pytest is not test',
+    );
   });
 });

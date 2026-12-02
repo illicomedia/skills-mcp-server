@@ -57,10 +57,11 @@ export interface AuditContext {
   resolvedPath: string;
   stack: LanguageFlags & StackTraits;
   detectedForge: GitForge;
-  /** The targets the project's Makefile declares (none without one), read once per audit. */
-  makefileTargets: ReadonlySet<string>;
-  /** The package.json scripts that have a command (none without one), read once per audit. */
-  packageScripts: ReadonlySet<string>;
+  /**
+   * What `parse` makes of the text of `rel` (null when it is missing or unreadable), read and
+   * parsed once per audit for each parser: rules share one reading of a manifest.
+   */
+  parsed: <T>(rel: string, parse: (text: string | null) => T) => T;
 
   /** Whether `rel` exists at the project root (a file or a folder). */
   fileExists: (rel: string) => boolean;
