@@ -50,7 +50,10 @@ describe('scripts › release › deps', () => {
     assert.match(dependencyProblem(slow.ctx) ?? '', /did not finish within 120 s/u);
     const noLockfile = fakeWorld();
     noLockfile.files.delete(repoFile('pnpm-lock.yaml'));
-    assert.match(dependencyProblem(noLockfile.ctx) ?? '', /^Could not check the dependencies/u);
+    assert.match(
+      dependencyProblem(noLockfile.ctx) ?? '',
+      /^Could not check the dependencies with pnpm: package\.json and pnpm-lock\.yaml are both needed: run pnpm install$/u,
+    );
   });
 
   test('manifestChanges lists every dependency field, and describeUpdates sees any change', () => {

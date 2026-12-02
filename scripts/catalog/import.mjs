@@ -63,7 +63,7 @@ function classify(before, skill) {
 function compareCatalogs(current, incoming) {
   const byId = new Map(current.skills.map((skill) => [skill.id, skill]));
   const incomingIds = new Set(incoming.skills.map((skill) => skill.id));
-  const change = { added: [], removed: [], upgraded: [], unchanged: [], refused: [] };
+  const change = { added: [], upgraded: [], unchanged: [], refused: [] };
   for (const skill of incoming.skills) {
     const [bucket, line] = classify(byId.get(skill.id), skill);
     change[bucket].push(line);

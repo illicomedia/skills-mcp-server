@@ -43,6 +43,9 @@ function pendingUpdate(ctx) {
   const work = ctx.makeTempDir();
   try {
     const present = new Set(ctx.listDir(ctx.pkgDir));
+    if (!REQUIRED_FILES.every((name) => present.has(name))) {
+      throw new Error(`${REQUIRED_FILES.join(' and ')} are both needed: run pnpm install`);
+    }
     const files = [...REQUIRED_FILES, ...OPTIONAL_FILES.filter((name) => present.has(name))];
     for (const file of files) {
       ctx.copy(ctx.join(ctx.pkgDir, file), ctx.join(work, file));
@@ -52,9 +55,6 @@ function pendingUpdate(ctx) {
       lockfile: ctx.readFile(ctx.join(dir, 'pnpm-lock.yaml')),
     });
     const before = state(ctx.pkgDir);
-    if (typeof before.manifest !== 'string' || typeof before.lockfile !== 'string') {
-      throw new Error('package.json and pnpm-lock.yaml are both needed: run pnpm install');
-    }
     ctx.sh('pnpm', ['update', '--latest', '--lockfile-only'], {
       cwd: work,
       timeoutMs: PNPM_TIMEOUT_MS,

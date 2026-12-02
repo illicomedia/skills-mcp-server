@@ -35,12 +35,6 @@ const DISCOVER_REQUEST = Object.freeze({
   },
 });
 
-/** The MCP revisions a get_version answer claims (`supportedProtocolVersions`), else none. */
-function claimedRevisions(text) {
-  const claimed = parseMessage(text)?.supportedProtocolVersions;
-  return Array.isArray(claimed) ? claimed : [];
-}
-
 /** Why a server/discover answer does not serve the modern revision of `expectedVersion`, or null. */
 function discoverProblem(result, expectedVersion) {
   const modern =
@@ -97,12 +91,14 @@ function smokeSteps(expectedVersion, send, finish) {
       GET_VERSION_ID,
       (result) => {
         const text = result?.content?.[0]?.text ?? '';
-        if (result?.isError || !text.includes(`"version": "${expectedVersion}"`)) {
+        const info = parseMessage(text);
+        if (result?.isError || info?.version !== expectedVersion) {
           return finish(new Error(`tools/call get_version failed: ${text}`));
         }
         // The build's own claim decides: a legacy-only build (3.x) is verified by its handshake
         // alone; a build that claims the modern revision must serve it, on the same process.
-        if (!claimedRevisions(text).includes(SMOKE_MODERN_PROTOCOL_VERSION)) {
+        const claimed = info.supportedProtocolVersions;
+        if (!(Array.isArray(claimed) && claimed.includes(SMOKE_MODERN_PROTOCOL_VERSION))) {
           return finish(null, { tools });
         }
         send(DISCOVER_REQUEST);

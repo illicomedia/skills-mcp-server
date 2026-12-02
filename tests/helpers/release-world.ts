@@ -143,11 +143,15 @@ export function fakeWorld(overrides: Partial<World> = {}) {
     writeFile: (file, text) => {
       files.set(file, text);
     },
-    listDir: (dir) =>
-      dirs.get(dir) ??
-      [...files.keys()]
-        .filter((file) => path.dirname(file) === dir)
-        .map((file) => path.basename(file)),
+    // What a test put in the folder, and the files the fake disk holds there, as a listing would.
+    listDir: (dir) => [
+      ...new Set([
+        ...(dirs.get(dir) ?? []),
+        ...[...files.keys()]
+          .filter((file) => path.dirname(file) === dir)
+          .map((file) => path.basename(file)),
+      ]),
+    ],
     copy: (from, to) => {
       calls.push(`copy ${from} ${to}`);
       const text = files.get(from);

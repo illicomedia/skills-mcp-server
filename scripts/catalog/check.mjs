@@ -10,6 +10,7 @@
 
 import { readFileSync } from 'node:fs';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { versionAtLeast } from '../release/versions.mjs';
 
 const SCHEMA = JSON.parse(
   readFileSync(new URL('../../schemas/skills-catalog-v1.schema.json', import.meta.url), 'utf8'),
@@ -19,9 +20,7 @@ const validateSchema = new Ajv2020({ strict: true, allErrors: true }).compile(SC
 
 /** Whether SemVer `a` is newer than `b` (both "x.y.z", as the schema guarantees). */
 function isNewer(a, b) {
-  const [left, right] = [a.split('.').map(Number), b.split('.').map(Number)];
-  const index = left.findIndex((part, i) => part !== right[i]);
-  return index !== -1 && left[index] > right[index];
+  return a !== b && versionAtLeast(a, b);
 }
 
 /** What a schema cannot say: ids listed once, versions strictly newest first. */
