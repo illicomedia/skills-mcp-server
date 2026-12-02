@@ -59,8 +59,10 @@ function call(
 function assertConforms(name: string, result: CallResult, label: string): void {
   const schemas = SCHEMAS.get(name);
   assert.ok(schemas, `${name} has an output schema`);
-  assert.equal(result.isError, undefined, label);
   const structured = result.structuredContent;
+  // A refusal (success: false) is a failed call, flagged isError, and still follows the schema.
+  const refused = (structured as { success?: unknown }).success === false;
+  assert.equal(result.isError, refused ? true : undefined, label);
   assert.ok(schemas.open(structured), `${label}: ${ajv.errorsText(schemas.open.errors)}`);
   assert.ok(schemas.closed(structured), `${label}: ${ajv.errorsText(schemas.closed.errors)}`);
   assert.deepEqual(structured, JSON.parse(result.content[0]?.text ?? ''), `${label}: same as text`);

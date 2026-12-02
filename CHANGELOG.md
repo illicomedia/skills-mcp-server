@@ -38,6 +38,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ### Fixed
 
+- A tool that refuses (`install_skill` or `prune_skills` answering `success: false`, such as a paid skill without a license or a skill matching no published version) is now a result flagged `isError`, in both eras, so the agent sees the call failed; the structured answer stays.
 - `quick_check` reads a Makefile's targets and a `package.json`'s scripts as what they are. A variable assignment (`qa_dir := build`), a recipe line, a comment or a longer name (`pytest:`) no longer counts as a `qa` or `test` target, and a script with no command (`"test": true`, `"test": ""`) no longer counts as a script.
 - `quick_check` fails the exception register check when it cannot check it: a `.qa-exceptions.yaml` that is not a readable file of at most 1 MiB, or an expiration date that is no real day (`2026-02-30`), is a blocker, like an expired entry. Both used to pass as "all declared expiration dates are active".
 - `quick_check` no longer credits a project with files that are not its own. Outside a git repository, it looked for parent-folder files (`AGENTS.md`, `LICENSE`, CI files, `.gitignore`, lockfiles) up to the filesystem root, so a project under a home folder or `/tmp` could pass a check with someone else's file, and the audit read outside the folder it was given. Now the search stops at the repository root, and a project outside any repository is audited on its own files only.

@@ -67,6 +67,8 @@ function resolveCall(
  * A tool's answer as a result: text as is; a JSON object as text and, when `structured` (a
  * modern client), as the same object in structuredContent (2026-07-28: a tool with an
  * outputSchema returns structuredContent, and should also return it serialized as text).
+ * An answer with `success: false` (a refused install or prune) is a failed call: flagged isError,
+ * so the agent sees it failed, in both eras.
  */
 function toolResult(
   id: JsonRpcId | undefined,
@@ -75,8 +77,9 @@ function toolResult(
 ): JsonRpcResponse {
   const json = typeof output !== 'string';
   const content = [{ type: 'text', text: json ? JSON.stringify(output, null, 2) : output }];
-  const result = structured && json ? { content, structuredContent: output } : { content };
-  return { jsonrpc: '2.0', id, result };
+  const answer = structured && json ? { content, structuredContent: output } : { content };
+  const failed = json && (output as { success?: unknown }).success === false;
+  return { jsonrpc: '2.0', id, result: failed ? { ...answer, isError: true } : answer };
 }
 
 export type { Era, ResolvedCall };

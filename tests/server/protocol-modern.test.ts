@@ -199,6 +199,20 @@ describe('server › protocol-modern', () => {
     }
   });
 
+  test('modern: a tool that answers success: false is flagged isError, with its structured answer', () => {
+    const original = ToolExecutor.execute;
+    const refusal = { success: false, skillId: 'qa-php', message: 'Failed to install skill' };
+    ToolExecutor.execute = () => refusal;
+    try {
+      const result = resultOf(modern('tools/call', { name: 'list_skills', arguments: {} }));
+      assertModernResult(result);
+      assert.equal(result.isError, true);
+      assert.deepEqual(result.structuredContent, refusal);
+    } finally {
+      ToolExecutor.execute = original;
+    }
+  });
+
   test('modern: methods this revision does not define are not found', () => {
     for (const method of ['ping', 'notifications/initialized', 'resources/list', 'no/such']) {
       const res = modern(method);
