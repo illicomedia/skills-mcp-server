@@ -1,10 +1,9 @@
 import path from 'node:path';
 import { ARCHIVE_DIR } from '../../skills/paths.js';
 import { pruneSkills as pruneProjectSkills } from '../../skills/prune.js';
-import { quoted, quotedList, skillsDir } from '../confirmation.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
-import { confirmOf, projectPathOf } from './context.js';
+import { confirmOf, projectPathOf, quoted, quotedList, skillsDir } from './context.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {

@@ -89,18 +89,20 @@ function parseErrorLine(message: string): string {
   });
 }
 
+/** An error answer; `data` when the error carries some (MCP -32022 lists the versions). */
 function errorResponse(
   id: JsonRpcId | null | undefined,
   code: number,
   message: string,
+  data?: unknown,
 ): JsonRpcResponse {
-  return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
+  const error = data === undefined ? { code, message } : { code, message, data };
+  return { jsonrpc: '2.0', id: id ?? null, error };
 }
 
-/** A tools/call result: one text block, flagged when the tool failed. */
-function textResult(id: JsonRpcId | undefined, text: string, isError = false): JsonRpcResponse {
-  const content = [{ type: 'text', text }];
-  return { jsonrpc: '2.0', id, result: isError ? { content, isError } : { content } };
+/** A tools/call result reporting a failure the model can act on: one text block, isError. */
+function toolError(id: JsonRpcId | undefined, text: string): JsonRpcResponse {
+  return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } };
 }
 
 function initializeResult(
@@ -134,5 +136,5 @@ export {
   SUPPORTED_PROTOCOL_VERSIONS,
   serverCapabilities,
   serverInfo,
-  textResult,
+  toolError,
 };

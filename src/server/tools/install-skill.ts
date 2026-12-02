@@ -1,10 +1,9 @@
 import path from 'node:path';
 import { installSkill as installSkillIntoProject } from '../../skills/installer.js';
 import type { SkillCatalog } from '../../skills/skill-catalog.js';
-import { quoted, requireKnownSkills, skillsDir } from '../confirmation.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
-import { confirmOf, projectPathOf } from './context.js';
+import { confirmOf, projectPathOf, quoted, requireKnownSkills, skillsDir } from './context.js';
 import { BOOLEAN, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 

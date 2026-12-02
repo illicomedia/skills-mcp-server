@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { RELEASE_DATE } from '../../dist/license/trust.js';
-import { ToolExecutor } from '../../dist/server/executor.js';
 import { SEAT_NOW, seatOptions, signedLicense, signedSeat } from '../helpers/license-fixture.ts';
-import { testSession } from '../helpers/mcp-fixture.ts';
+import { runTool, testSession } from '../helpers/mcp-fixture.ts';
 
 const VALID_UNTIL = Date.parse('2026-12-20T09:30:00Z');
 
 /** verify_license on `key`, checked at `now`. */
 function verify(key: string, now = SEAT_NOW): Record<string, unknown> {
   const session = { ...testSession(), licenseOptions: seatOptions(now) };
-  return ToolExecutor.execute('verify_license', { license_key: key }, session) as Record<
-    string,
-    unknown
-  >;
+  return runTool('verify_license', { license_key: key }, session) as Record<string, unknown>;
 }
 
 describe('server › tool-verify-license', () => {

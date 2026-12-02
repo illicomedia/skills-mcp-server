@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { ToolExecutor } from '../../dist/server/executor.js';
 import {
   LATEST_LEGACY_PROTOCOL_VERSION,
   LATEST_PROTOCOL_VERSION,
@@ -10,7 +9,7 @@ import {
 } from '../../dist/server/protocol.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
-import { testSession } from '../helpers/mcp-fixture.ts';
+import { runTool, testSession } from '../helpers/mcp-fixture.ts';
 import { FIXTURE_CATALOG } from '../helpers/skill-fixture.ts';
 import { sortedText } from '../helpers/sort.ts';
 
@@ -102,7 +101,7 @@ describe('server › protocol-version', () => {
 
   test('protocol: get_version reports the newest version and both eras, newest first', () => {
     assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS], ['2026-07-28', '2024-11-05']);
-    const info = ToolExecutor.execute('get_version', {}, testSession()) as Record<string, unknown>;
+    const info = runTool('get_version', {}, testSession()) as Record<string, unknown>;
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);
     assert.deepEqual(info.supportedProtocolVersions, [...SUPPORTED_PROTOCOL_VERSIONS]);
   });

@@ -1,9 +1,15 @@
 import type { SkillCatalog } from '../../skills/skill-catalog.js';
 import { syncWorkspaceSkills as syncSkills } from '../../skills/sync.js';
-import { quoted, quotedList, requireKnownSkills, skillsDir } from '../confirmation.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
-import { confirmOf, projectPathOf } from './context.js';
+import {
+  confirmOf,
+  projectPathOf,
+  quoted,
+  quotedList,
+  requireKnownSkills,
+  skillsDir,
+} from './context.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {

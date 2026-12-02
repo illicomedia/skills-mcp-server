@@ -35,18 +35,6 @@ function run({ providedKey, license, sessionUpdated }: Parameters<ToolHandler['r
   };
 }
 
-const setLicenseKey: ToolHandler = {
-  definition,
-  title: 'Set the session license',
-  // Legacy-only, so no modern client is told; true anyway: it replaces the session license, and
-  // setting the same license twice changes nothing more.
-  annotations: Object.freeze({
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false,
-  }),
-  run,
-};
+const setLicenseKey: ToolHandler = { definition, legacyOnly: true, run };
 
 export { setLicenseKey };

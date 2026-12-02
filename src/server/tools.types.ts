@@ -2,6 +2,8 @@
  * MCP tool definitions and the subset of JSON Schema properties this server validates.
  */
 
+import type { JsonSchema } from './tools/output-schema.js';
+
 /** A property declaration inside a tool's inputSchema.properties. */
 export interface SchemaProperty {
   type?: string;
@@ -33,5 +35,5 @@ export interface McpTool {
 export interface ModernTool extends McpTool {
   title: string;
   annotations: ToolAnnotations;
-  outputSchema?: Readonly<Record<string, unknown>>;
+  outputSchema?: JsonSchema;
 }

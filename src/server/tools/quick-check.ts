@@ -1,7 +1,6 @@
 import { runComplianceAudit } from '../../audit/run-audit.js';
-import { quoted } from '../confirmation.js';
 import { READS_ANY_FOLDER } from './annotations.js';
-import { confirmOf, projectPathOf } from './context.js';
+import { confirmOf, projectPathOf, quoted } from './context.js';
 import { BOOLEAN, INTEGER, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 

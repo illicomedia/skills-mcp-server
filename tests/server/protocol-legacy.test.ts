@@ -79,7 +79,7 @@ describe('server › protocol-legacy', () => {
     const original = ToolExecutor.execute;
     ToolExecutor.execute = (_name, _args, session) => {
       seen.push(session.licenseKey);
-      session.setLicenseKey('kept');
+      session.keepLicense?.('kept');
       return '{}';
     };
     try {

@@ -74,6 +74,7 @@ const verifyLicense: ToolHandler = {
   definition,
   title: 'Check the license',
   annotations: READ_ONLY,
+  inspectsLicense: true,
   outputSchema,
   run,
 };
