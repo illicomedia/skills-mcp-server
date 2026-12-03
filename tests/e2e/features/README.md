@@ -33,3 +33,4 @@ Rules:
 | `09-security.feature` | Hostile input and the file system | SEC |
 | `10-package.feature` | The published package | PKG |
 | `11-website.feature` | The live website, from the maintainer's machine before a release (D39) | WEB |
+| `12-website-bc-3.2.1.feature` | Temporary: the latest website still serves MCP 3.2.1 users; delete when 3.2.1 is deprecated | BC3 |
