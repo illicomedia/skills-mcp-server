@@ -18,7 +18,11 @@ MCowBQYDK2VwAyEAPrQoO+oWLJAO81k/6uR0tRZGsDVmkvrc6CCHzO1YfpU=
 /**
  * The public keys that may sign the website's license status answers (D42, D43), by key_id. A key
  * of its own, never a license key: the status key signs online, the license keys stay offline.
- * Empty until the owner generates the production status key: every paid call then falls back to
- * the free tier, so a release must not ship it empty.
+ * Production keys only: a dev key here would let a development website unlock paid tiers.
  */
-export const STATUS_PUBLIC_KEYS: Readonly<Record<string, string>> = Object.freeze({});
+export const STATUS_PUBLIC_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  'fredo-qa-status-2026-12': `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA2jV6G0hxIs+Em6Ho8FEeIbRLlxe4HIKQIAb2NN7tkmY=
+-----END PUBLIC KEY-----
+`,
+});

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { describe, test } from 'node:test';
-import { TRUST_ANCHORS, TrustAnchors } from '../../dist/license/keys.js';
-import { PUBLIC_KEYS, RELEASE_DATE } from '../../dist/license/trust.js';
+import { STATUS_KEYS, TRUST_ANCHORS, TrustAnchors } from '../../dist/license/keys.js';
+import { PUBLIC_KEYS, RELEASE_DATE, STATUS_PUBLIC_KEYS } from '../../dist/license/trust.js';
 import { TrustedKey } from '../../dist/license/trusted-key.js';
 
 /**
@@ -13,6 +13,13 @@ const SHIPPED_FINGERPRINTS = {
   'fredo-qa-2026-10':
     // biome-ignore lint/security/noSecrets: the fingerprint of a public key, not a secret.
     'sha3-512:1df9ce9cb4051a47f0145dfa80965caf32470ac00bc876e954fa56abe2be9b9fa150d379c0f2dd41b5728f5ce48a5e2e2d8c540a02265b6ce7ef05b738496aea',
+};
+
+/** The same for the status keys (D42): they sign the website's license status answers. */
+const SHIPPED_STATUS_FINGERPRINTS = {
+  'fredo-qa-status-2026-12':
+    // biome-ignore lint/security/noSecrets: the fingerprint of a public key, not a secret.
+    'sha3-512:727facdcb895b23820d41d71a2c3e7b75c30093af219f6b6b6881711d0b856c47b36aaedbd0f873fa8d517ed5cffb5d9ac57179b61261785812a60d8f748ffb5',
 };
 
 const SHIPPED_PEM = PUBLIC_KEYS['fredo-qa-2026-10'] as string;
@@ -53,6 +60,21 @@ describe('license › keys', () => {
     assert.ok(TRUST_ANCHORS.key('fredo-qa-2026-10') instanceof TrustedKey);
     assert.equal(TRUST_ANCHORS.releaseDate, RELEASE_DATE);
     assert.ok(Object.isFrozen(PUBLIC_KEYS));
+  });
+
+  test('the shipped status keys: pinned, Ed25519, and none of them a license key', () => {
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.entries(STATUS_PUBLIC_KEYS).map(([id, pem]) => [id, fingerprintOf(pem)]),
+      ),
+      SHIPPED_STATUS_FINGERPRINTS,
+    );
+    assert.ok(STATUS_KEYS.get('fredo-qa-status-2026-12') instanceof TrustedKey);
+    const licenseFingerprints = new Set(Object.values(SHIPPED_FINGERPRINTS));
+    for (const fingerprint of Object.values(SHIPPED_STATUS_FINGERPRINTS)) {
+      assert.equal(licenseFingerprints.has(fingerprint), false);
+    }
+    assert.ok(Object.isFrozen(STATUS_PUBLIC_KEYS));
   });
 
   test('a trusted key accepts exactly its own Ed25519 signature of exactly the payload', () => {
