@@ -22,13 +22,13 @@ function write(dir: string, files: Record<string, string>): void {
   }
 }
 
-function rules(
+async function rules(
   key: string | undefined,
   dir: string,
   skillId: string,
   catalog: SkillCatalog,
-): string {
-  const res = new FredoQaMcpServer(key, TEST_LICENSE_OPTIONS, catalog).handleRequest({
+): Promise<string> {
+  const res = await new FredoQaMcpServer(key, TEST_LICENSE_OPTIONS, catalog).handleRequest({
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
@@ -38,8 +38,8 @@ function rules(
 }
 
 describe('server › tool-get-skill-rules-watermark', () => {
-  test('an installed paid copy is served with one watermark: the current license', () => {
-    withTempDir('fqa-rules-mark-', (dir) => {
+  test('an installed paid copy is served with one watermark: the current license', async () => {
+    await withTempDir('fqa-rules-mark-', async (dir) => {
       write(dir, {
         'skills/pro/qa-security/SKILL.md': '# rules\n',
         'skills/pro/qa-security/LICENSE': 'Published terms\n',
@@ -56,7 +56,7 @@ describe('server › tool-get-skill-rules-watermark', () => {
       fs.rmSync(path.join(dir, 'skills'), { recursive: true });
 
       const now = signedLicense({ tier: 'pro', license_id: 'LIC-2026-000002' });
-      const [first, blank, ...body] = rules(now, dir, 'qa-security', catalog).split('\n');
+      const [first, blank, ...body] = (await rules(now, dir, 'qa-security', catalog)).split('\n');
       assert.match(first, LINE);
       assert.match(first, /License=LIC-2026-000002;/u);
       assert.equal(blank, '');
@@ -64,14 +64,14 @@ describe('server › tool-get-skill-rules-watermark', () => {
     });
   });
 
-  test("a first line that only looks like a watermark is the skill's own text and stays", () => {
-    withTempDir('fqa-rules-mark-', (dir) => {
+  test("a first line that only looks like a watermark is the skill's own text and stays", async () => {
+    await withTempDir('fqa-rules-mark-', async (dir) => {
       const lookalike = '<!-- Fredo QA Skills Provenance: License=x; Skill=qa-core; Token=zz -->';
       const text = `${lookalike}\n\n# rules\n`;
       write(dir, { 'skills/free/qa-core/SKILL.md': text, 'skills/free/qa-core/LICENSE': 'MIT\n' });
-      const [first, blank, ...body] = rules(undefined, dir, 'qa-core', catalogTrusting(dir)).split(
-        '\n',
-      );
+      const [first, blank, ...body] = (
+        await rules(undefined, dir, 'qa-core', catalogTrusting(dir))
+      ).split('\n');
       assert.match(first, LINE);
       assert.equal(blank, '');
       assert.equal(body.join('\n'), text);

@@ -77,10 +77,10 @@ describe('skills › catalog-license', () => {
     });
   });
 
-  test('get_skill_rules, install_skill (preview included) and sync refuse it, writing nothing', () => {
-    withTempDir('fqa-lic-req-', (dir) => {
+  test('get_skill_rules, install_skill (preview included) and sync refuse it, writing nothing', async () => {
+    await withTempDir('fqa-lic-req-', async (dir) => {
       writeFiles(dir, { 'skills/free/qa-core/SKILL.md': '# do not serve\n' });
-      const answer = assertRefusedEverywhere(dir, 'qa-core', /no LICENSE/u);
+      const answer = await assertRefusedEverywhere(dir, 'qa-core', /no LICENSE/u);
       assert.doesNotMatch(answer, /do not serve/u);
     });
   });

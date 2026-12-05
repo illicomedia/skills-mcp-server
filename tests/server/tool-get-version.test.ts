@@ -12,11 +12,13 @@ const MONTH = 30 * 86_400_000;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 describe('server › tool-get-version', () => {
-  const info = (): Record<string, unknown> =>
-    JSON.parse(callToolText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS), 'get_version'));
+  const info = async (): Promise<Record<string, unknown>> =>
+    JSON.parse(
+      await callToolText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS), 'get_version'),
+    );
 
-  test('get_version: gives the absolute URL of the website to go to in case of a problem', () => {
-    const { helpUrl } = info();
+  test('get_version: gives the absolute URL of the website to go to in case of a problem', async () => {
+    const { helpUrl } = await info();
     assert.equal(helpUrl, 'https://www.illicomedia.com/qa-skills/');
     const url = new URL(String(helpUrl));
     assert.equal(url.protocol, 'https:');
@@ -25,15 +27,15 @@ describe('server › tool-get-version', () => {
     assert.equal(url.hash, '');
   });
 
-  test('get_version: the help URL carries nothing about the user, the license or the version', () => {
-    const helpUrl = String(info().helpUrl);
+  test('get_version: the help URL carries nothing about the user, the license or the version', async () => {
+    const helpUrl = String((await info()).helpUrl);
     for (const leak of ['?', '#', 'mcp_v', 'license', 'LIC-', '@']) {
       assert.equal(helpUrl.includes(leak), false, leak);
     }
   });
 
-  test('get_version: every key of earlier versions is still there with its type (additive only)', () => {
-    const data = info();
+  test('get_version: every key of earlier versions is still there with its type (additive only)', async () => {
+    const data = await info();
     for (const [key, type] of [
       ['version', 'string'],
       ['package', 'string'],
@@ -47,7 +49,7 @@ describe('server › tool-get-version', () => {
     }
   });
 
-  test('MCP Server: get_version returns package version and protocol metadata', () => {
+  test('MCP Server: get_version returns package version and protocol metadata', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -58,7 +60,7 @@ describe('server › tool-get-version', () => {
         arguments: {},
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.error, undefined);
     const [{ text }] = (res.result as { content: Array<{ text: string }> }).content;
     const parsed = JSON.parse(text);
@@ -70,8 +72,8 @@ describe('server › tool-get-version', () => {
     assert.strictEqual(parsed.licenseTier, 'FREE');
   });
 
-  test('get_version: the release day of this build, and advice from a signed seat hint', () => {
-    assert.equal(info().releasedOn, RELEASE_DATE.slice(0, 10));
+  test('get_version: the release day of this build, and advice from a signed seat hint', async () => {
+    assert.equal((await info()).releasedOn, RELEASE_DATE.slice(0, 10));
     const hinted = new FredoQaMcpServer(
       signedSeat({
         issued_at: iso(Date.now()),
@@ -80,7 +82,7 @@ describe('server › tool-get-version', () => {
       }),
       TEST_LICENSE_OPTIONS,
     );
-    const answer = JSON.parse(callToolText(hinted, 'get_version'));
+    const answer = JSON.parse(await callToolText(hinted, 'get_version'));
     assert.equal(answer.licenseTier, 'PRO');
     assert.match(answer.updateAdvice, /^Update available: 99\.0\.0/u);
   });

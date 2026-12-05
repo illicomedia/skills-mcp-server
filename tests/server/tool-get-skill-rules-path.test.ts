@@ -31,18 +31,18 @@ describe('server › tool-get-skill-rules-path', () => {
     assert.deepEqual(tool.inputSchema.required, ['skill_id']);
   });
 
-  test('get_skill_rules: reads the skill from the given project, not from the server folder', () => {
+  test('get_skill_rules: reads the skill from the given project, not from the server folder', async () => {
     const dir = projectWith('qa-core');
-    const text = callToolText(server(), 'get_skill_rules', {
+    const text = await callToolText(server(), 'get_skill_rules', {
       skill_id: 'qa-core',
       project_path: dir,
     });
     assert.match(text, /# qa-core \(test fixture\)/u);
   });
 
-  test('get_skill_rules: a skill missing from the given project says where it looked', () => {
+  test('get_skill_rules: a skill missing from the given project says where it looked', async () => {
     const dir = projectWith('dev-flow');
-    const res = server().handleRequest({
+    const res = await server().handleRequest({
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
@@ -53,9 +53,9 @@ describe('server › tool-get-skill-rules-path', () => {
     assert.ok(result.content[0].text.includes(fs.realpathSync(dir)));
   });
 
-  test('get_skill_rules: refuses a system directory or a missing folder as project_path', () => {
+  test('get_skill_rules: refuses a system directory or a missing folder as project_path', async () => {
     for (const bad of ['/etc', path.join(root, 'does-not-exist')]) {
-      const res = server().handleRequest({
+      const res = await server().handleRequest({
         jsonrpc: '2.0',
         id: 2,
         method: 'tools/call',
@@ -67,9 +67,9 @@ describe('server › tool-get-skill-rules-path', () => {
     }
   });
 
-  test('get_skill_rules: the license tier still gates paid skills when project_path is given', () => {
+  test('get_skill_rules: the license tier still gates paid skills when project_path is given', async () => {
     const dir = projectWith('qa-security');
-    const free = callToolText(server(), 'get_skill_rules', {
+    const free = await callToolText(server(), 'get_skill_rules', {
       skill_id: 'qa-security',
       project_path: dir,
     });
@@ -77,22 +77,22 @@ describe('server › tool-get-skill-rules-path', () => {
 
     const licensed = server();
     licensed.setLicenseKey(signedLicense());
-    const text = callToolText(licensed, 'get_skill_rules', {
+    const text = await callToolText(licensed, 'get_skill_rules', {
       skill_id: 'qa-security',
       project_path: dir,
     });
     assert.match(text, /# qa-security \(test fixture\)/u);
   });
 
-  function call(
+  async function call(
     args: Record<string, unknown>,
     catalog: SkillCatalog = FIXTURE_CATALOG,
-  ): {
+  ): Promise<{
     error?: { code: number; message: string };
     text: string;
     isError: boolean;
-  } {
-    const res = server(catalog).handleRequest({
+  }> {
+    const res = await server(catalog).handleRequest({
       jsonrpc: '2.0',
       id: 3,
       method: 'tools/call',
@@ -105,43 +105,49 @@ describe('server › tool-get-skill-rules-path', () => {
     return { text: result.content[0].text, isError: result.isError === true };
   }
 
-  test('get_skill_rules: project_path of the wrong JSON type is rejected before any read', () => {
+  test('get_skill_rules: project_path of the wrong JSON type is rejected before any read', async () => {
     for (const bad of [42, true, ['a'], { a: 1 }]) {
-      const res = call({ skill_id: 'qa-core', project_path: bad });
+      const res = await call({ skill_id: 'qa-core', project_path: bad });
       assert.equal(res.error?.code, -32_602, JSON.stringify(bad));
       assert.match(res.error?.message ?? '', /project_path/u);
     }
   });
 
-  test('get_skill_rules: an empty project_path counts as omitted (working directory)', () => {
-    const res = call({ skill_id: 'qa-core', project_path: '' });
+  test('get_skill_rules: an empty project_path counts as omitted (working directory)', async () => {
+    const res = await call({ skill_id: 'qa-core', project_path: '' });
     assert.equal(res.error, undefined);
     assert.doesNotMatch(res.text, /# qa-core \(test fixture\)/u);
   });
 
-  test('get_skill_rules: a null project_path counts as omitted (working directory)', () => {
-    const res = call({ skill_id: 'qa-core', project_path: null });
+  test('get_skill_rules: a null project_path counts as omitted (working directory)', async () => {
+    const res = await call({ skill_id: 'qa-core', project_path: null });
     assert.equal(res.error, undefined);
   });
 
-  test('get_skill_rules: a relative project_path is resolved and accepted', () => {
+  test('get_skill_rules: a relative project_path is resolved and accepted', async () => {
     const dir = projectWith('qa-core');
     const relative = path.relative(process.cwd(), dir);
-    assert.match(call({ skill_id: 'qa-core', project_path: relative }).text, /test fixture/u);
+    assert.match(
+      (await call({ skill_id: 'qa-core', project_path: relative })).text,
+      /test fixture/u,
+    );
   });
 
-  test('get_skill_rules: a trailing slash, dot segments and spaces in the path are fine', () => {
+  test('get_skill_rules: a trailing slash, dot segments and spaces in the path are fine', async () => {
     const dir = fs.mkdtempSync(path.join(root, 'with space é-'));
     writeSkillSources(dir, ['qa-core']);
     for (const variant of [`${dir}/`, `${dir}/./`, path.join(dir, 'x', '..')]) {
       fs.mkdirSync(path.join(dir, 'x'), { recursive: true });
-      assert.match(call({ skill_id: 'qa-core', project_path: variant }).text, /test fixture/u);
+      assert.match(
+        (await call({ skill_id: 'qa-core', project_path: variant })).text,
+        /test fixture/u,
+      );
     }
   });
 
-  test('get_skill_rules: a project_path that is a file is refused', () => {
+  test('get_skill_rules: a project_path that is a file is refused', async () => {
     const dir = projectWith('qa-core');
-    const res = call({
+    const res = await call({
       skill_id: 'qa-core',
       project_path: path.join(dir, 'skills/qa-core/SKILL.md'),
     });
@@ -149,20 +155,20 @@ describe('server › tool-get-skill-rules-path', () => {
     assert.match(res.text, /not a directory/u);
   });
 
-  test('get_skill_rules: a symlink to a project works, a symlink to a system directory does not', () => {
+  test('get_skill_rules: a symlink to a project works, a symlink to a system directory does not', async () => {
     const dir = projectWith('qa-core');
     const good = path.join(root, 'link-to-project');
     fs.symlinkSync(dir, good);
-    assert.match(call({ skill_id: 'qa-core', project_path: good }).text, /test fixture/u);
+    assert.match((await call({ skill_id: 'qa-core', project_path: good })).text, /test fixture/u);
 
     const bad = path.join(root, 'link-to-etc');
     fs.symlinkSync('/etc', bad);
-    const res = call({ skill_id: 'qa-core', project_path: bad });
+    const res = await call({ skill_id: 'qa-core', project_path: bad });
     assert.equal(res.isError, true);
     assert.match(res.text, /system directory/u);
   });
 
-  test('get_skill_rules: finds the skill in each supported layout under project_path', () => {
+  test('get_skill_rules: finds the skill in each supported layout under project_path', async () => {
     for (const layout of [
       'skills/free/qa-core',
       'skills/pro/qa-core',
@@ -175,17 +181,17 @@ describe('server › tool-get-skill-rules-path', () => {
       fs.writeFileSync(path.join(dir, layout, 'SKILL.md'), `# from ${layout}\n`);
       fs.writeFileSync(path.join(dir, layout, 'LICENSE'), 'Published terms\n');
       assert.match(
-        call({ skill_id: 'qa-core', project_path: dir }, catalogTrusting(dir)).text,
+        (await call({ skill_id: 'qa-core', project_path: dir }, catalogTrusting(dir))).text,
         new RegExp(`from ${layout}`, 'u'),
       );
     }
   });
 
-  test('get_skill_rules: an unknown skill id or a traversal id never reads outside the catalog', () => {
+  test('get_skill_rules: an unknown skill id or a traversal id never reads outside the catalog', async () => {
     const dir = projectWith('qa-core');
     fs.writeFileSync(path.join(root, 'SKILL.md'), '# outside\n');
     for (const id of ['nope', '../SKILL', '..', 'qa-core/../../SKILL', '']) {
-      const res = call({ skill_id: id, project_path: dir });
+      const res = await call({ skill_id: id, project_path: dir });
       assert.ok(res.isError || res.error, id);
       assert.doesNotMatch(res.text, /outside/u);
       assert.doesNotMatch(res.text, /Access Restricted|commercial/u, id);
@@ -195,29 +201,32 @@ describe('server › tool-get-skill-rules-path', () => {
     }
   });
 
-  test('get_skill_rules: reading never writes into the project', () => {
+  test('get_skill_rules: reading never writes into the project', async () => {
     const dir = projectWith('qa-core');
     const before = fs.readdirSync(dir, { recursive: true }).sort();
-    call({ skill_id: 'qa-core', project_path: dir });
-    call({ skill_id: 'qa-security', project_path: dir });
+    await call({ skill_id: 'qa-core', project_path: dir });
+    await call({ skill_id: 'qa-security', project_path: dir });
     assert.deepEqual(fs.readdirSync(dir, { recursive: true }).sort(), before);
   });
 
-  test('get_skill_rules: a license file inside project_path is not read for the tier', () => {
+  test('get_skill_rules: a license file inside project_path is not read for the tier', async () => {
     const dir = projectWith('qa-security');
     fs.writeFileSync(path.join(dir, '.qa-license.json'), signedLicense());
-    assert.match(call({ skill_id: 'qa-security', project_path: dir }).text, /Access Restricted/u);
+    assert.match(
+      (await call({ skill_id: 'qa-security', project_path: dir })).text,
+      /Access Restricted/u,
+    );
   });
 
-  test('get_skill_rules: each call uses its own project_path (no state kept between calls)', () => {
+  test('get_skill_rules: each call uses its own project_path (no state kept between calls)', async () => {
     const a = projectWith('qa-core');
     const b = fs.mkdtempSync(path.join(root, 'empty-'));
     const s = server();
     assert.match(
-      callToolText(s, 'get_skill_rules', { skill_id: 'qa-core', project_path: a }),
+      await callToolText(s, 'get_skill_rules', { skill_id: 'qa-core', project_path: a }),
       /fixture/u,
     );
-    const res = s.handleRequest({
+    const res = await s.handleRequest({
       jsonrpc: '2.0',
       id: 4,
       method: 'tools/call',

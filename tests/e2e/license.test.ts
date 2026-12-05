@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
-import { callToolText as callTool } from '../helpers/mcp-fixture.ts';
+import { callToolText as callTool, withTempDir } from '../helpers/mcp-fixture.ts';
 import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('e2e › license', () => {
@@ -20,18 +19,15 @@ describe('e2e › license', () => {
     project: string;
   }
 
-  function withWorkspace(run: (ws: Workspace) => void): void {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-license-e2e-'));
-    const ws = { root, home: path.join(root, 'home'), project: path.join(root, 'project') };
-    fs.mkdirSync(path.join(ws.home, '.config', 'fredo-qa'), { recursive: true });
-    fs.mkdirSync(ws.project);
-    writeSkillSources(ws.project, ['qa-gdpr-rgpd']);
-    fs.writeFileSync(path.join(ws.project, 'LICENSE'), 'MIT License\n');
-    try {
-      run(ws);
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
+  function withWorkspace(run: (ws: Workspace) => unknown): Promise<void> {
+    return withTempDir('fqa-license-e2e-', async (root) => {
+      const ws = { root, home: path.join(root, 'home'), project: path.join(root, 'project') };
+      fs.mkdirSync(path.join(ws.home, '.config', 'fredo-qa'), { recursive: true });
+      fs.mkdirSync(ws.project);
+      writeSkillSources(ws.project, ['qa-gdpr-rgpd']);
+      fs.writeFileSync(path.join(ws.project, 'LICENSE'), 'MIT License\n');
+      await run(ws);
+    });
   }
 
   /** Writes `license` to the user config folder of the workspace and starts a server there. */
@@ -69,23 +65,23 @@ describe('e2e › license', () => {
     return JSON.parse(response.result.content[0].text);
   }
 
-  test('E2E: a license file in the user config unlocks enterprise across the tool surface', () => {
-    withWorkspace((ws) => {
+  test('E2E: a license file in the user config unlocks enterprise across the tool surface', async () => {
+    await withWorkspace(async (ws) => {
       const server = serverWithUserLicense(
         ws,
         signedLicense({ tier: 'enterprise', licensee: 'Example Licensee Ltd' }),
       );
 
-      const status = JSON.parse(callTool(server, 'verify_license'));
+      const status = JSON.parse(await callTool(server, 'verify_license'));
       assert.equal(status.status, 'ACTIVE');
       assert.equal(status.tier, 'ENTERPRISE');
       assert.equal(status.customer, 'Example Licensee Ltd');
       assert.equal(status.licenseId, 'LIC-2026-000123');
 
-      assert.match(callTool(server, 'list_skills'), /25 accessible under ENTERPRISE plan/u);
+      assert.match(await callTool(server, 'list_skills'), /25 accessible under ENTERPRISE plan/u);
 
       const install = JSON.parse(
-        callTool(server, 'install_skill', {
+        await callTool(server, 'install_skill', {
           skill_id: 'qa-gdpr-rgpd',
           project_path: ws.project,
           confirm: true,
@@ -101,18 +97,18 @@ describe('e2e › license', () => {
     });
   });
 
-  test('E2E: a license whose updates ended before this release keeps the session free', () => {
-    withWorkspace((ws) => {
+  test('E2E: a license whose updates ended before this release keeps the session free', async () => {
+    await withWorkspace(async (ws) => {
       const server = serverWithUserLicense(
         ws,
         signedLicense({ updates_until: '2026-01-01T00:00:00Z' }),
       );
 
-      const status = JSON.parse(callTool(server, 'verify_license'));
+      const status = JSON.parse(await callTool(server, 'verify_license'));
       assert.equal(status.status, 'UPDATES_ENDED');
       assert.equal(status.tier, 'FREE');
       const install = JSON.parse(
-        callTool(server, 'install_skill', {
+        await callTool(server, 'install_skill', {
           skill_id: 'qa-security',
           project_path: ws.project,
           confirm: true,
@@ -122,8 +118,8 @@ describe('e2e › license', () => {
     });
   });
 
-  test('E2E: set_license_key accepts a license file path', () => {
-    withWorkspace((ws) => {
+  test('E2E: set_license_key accepts a license file path', async () => {
+    await withWorkspace(async (ws) => {
       const file = path.join(ws.root, 'license.json');
       fs.writeFileSync(file, signedLicense({ licensee: 'Path Customer' }));
       const server = new FredoQaMcpServer(undefined, {
@@ -131,15 +127,15 @@ describe('e2e › license', () => {
         homeDir: ws.home,
         projectRoot: ws.project,
       });
-      const result = JSON.parse(callTool(server, 'set_license_key', { license_key: file }));
+      const result = JSON.parse(await callTool(server, 'set_license_key', { license_key: file }));
       assert.equal(result.status, 'AUTHENTICATED');
       assert.equal(result.customer, 'Path Customer');
-      assert.match(callTool(server, 'list_skills'), /accessible under PRO plan/u);
+      assert.match(await callTool(server, 'list_skills'), /accessible under PRO plan/u);
     });
   });
 
-  test('E2E: the compiled release server ignores licenses signed with the test key', () => {
-    withWorkspace((ws) => {
+  test('E2E: the compiled release server ignores licenses signed with the test key', async () => {
+    await withWorkspace((ws) => {
       fs.writeFileSync(
         path.join(ws.project, '.qa-license.json'),
         signedLicense({ tier: 'enterprise' }),
@@ -151,8 +147,8 @@ describe('e2e › license', () => {
     });
   });
 
-  test('E2E: FREDO_QA_LICENSE_FILE from 2.x is ignored; licenses come from fixed locations only', () => {
-    withWorkspace((ws) => {
+  test('E2E: FREDO_QA_LICENSE_FILE from 2.x is ignored; licenses come from fixed locations only', async () => {
+    await withWorkspace((ws) => {
       const file = path.join(ws.root, 'env-license.json');
       fs.writeFileSync(file, signedLicense({ tier: 'enterprise' }));
       const status = verifyLicenseThroughCli(ws, { FREDO_QA_LICENSE_FILE: file });

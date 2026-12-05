@@ -99,7 +99,6 @@ describe('server › framing', () => {
     const block = Buffer.alloc(1024 * 1024, 0x61);
     for (let i = 0; i < 64; i += 1) {
       if (!child.stdin.write(block)) {
-        // biome-ignore lint/performance/noAwaitInLoops: backpressure: the next block waits until the pipe drains.
         await new Promise((resolve) => child.stdin.once('drain', resolve));
       }
     }
@@ -255,12 +254,12 @@ describe('server › framing', () => {
     assert.deepEqual(lines, ['ok']);
   });
 
-  test('handleLine: the cap counts bytes, so a line of multi-byte characters is measured honestly', () => {
+  test('handleLine: the cap counts bytes, so a line of multi-byte characters is measured honestly', async () => {
     const server = new FredoQaMcpServer();
     const euros = '€'.repeat(Math.floor(MAX_REQUEST_BYTES / 3) + 1); // fewer characters than bytes
     assert.ok(euros.length < MAX_REQUEST_BYTES);
     assert.ok(Buffer.byteLength(euros) > MAX_REQUEST_BYTES);
-    assert.match(String(server.handleLine(euros)), /maximum allowed size/u);
+    assert.match(String(await server.handleLine(euros)), /maximum allowed size/u);
   });
 
   test('LineFramer: a partial line is copied, so a reused or huge chunk is never kept alive', () => {

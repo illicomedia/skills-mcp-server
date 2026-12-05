@@ -15,14 +15,14 @@ Connects AI coding assistants (**Claude Desktop, Cursor, Google Antigravity, Win
 ## Key Highlights
 
 - **Standard MCP Protocol, both eras**: JSON-RPC 2.0 over standard I/O (`stdio`). It implements the current MCP revision `2026-07-28` (stateless: every request carries its version and capabilities) and the legacy `2024-11-05` handshake that most clients use today. One server process serves both; see [Protocol Support](#protocol-support) ([specification](https://modelcontextprotocol.io/specification/2026-07-28)).
-- **No Runtime Dependencies**: `package.json` declares no `dependencies`; the server only imports Node.js built-in modules (`node:crypto`, `node:fs`, `node:os`, `node:path`, `node:url`). The server itself needs no network connection (downloading skill files and installing the package do; see [Sandboxing Controls](#sandboxing-controls)). The remaining supply-chain surface is this package itself and Node.js.
+- **No Runtime Dependencies**: `package.json` declares no `dependencies`; the server only imports Node.js built-in modules (`node:crypto`, `node:fs`, `node:os`, `node:path`, `node:url`). The server's only network request is the license status check of a paid call (see [Sandboxing Controls](#sandboxing-controls)); free skills need no network. The remaining supply-chain surface is this package itself and Node.js.
 - **Three-Tier Safety & Human-in-the-Loop Approval**:
   - Directory traversal inspection (`quick_check`) and mutating tools (`install_skill`, `sync_workspace_skills`, `prune_skills`) require explicit user confirmation (`confirm: true`), defaulting to non-destructive previews.
   - With a client that supports MCP elicitation (revision `2026-07-28`), `confirm: true` from the agent is not enough: the server asks **you** through your client, and the work runs only on your approval.
   - Many MCP clients also show their own authorization prompt before a tool runs. That prompt belongs to your client, not to this server, so do not rely on it alone.
   - Strict path traversal (`..`), system root (`/etc`, `/`), and credential vault (`~/.ssh`, `~/.aws`) write containment guards.
 - **Modular Static Preflight Sensor (`quick_check`)**: Fast static intake inspection assessing repository governance, security, quality gates, supply chain, and DevOps across 8 language stacks plus a generic fallback, with user-confirmed directory traversal and zero arbitrary code execution.
-- **Signed, Offline License Verification**: Pro and Enterprise skills unlock from a digitally signed license file, checked locally with no network. Version retention follows the terms of sale. Open-source MIT skills remain free and unlocked forever.
+- **Signed License, Confirmed Online**: Pro and Enterprise skills unlock from a digitally signed license file, checked locally, then confirmed with our website on each paid call (a suspended or replaced key stops at once). Version retention follows the terms of sale. Open-source MIT skills remain free, unlocked forever, and never trigger a network request.
 - **Provenance Watermark**: Skill rules served or installed through this server start with a provenance comment giving the license id (and the seat id for a seat file) and the skill, never a name or an email: these files are committed and sent to AI providers. It helps trace where a copy came from; it is a deterrent, not a technical protection, because anyone can delete it.
 
 ---
@@ -127,7 +127,7 @@ These tools modify files or directory structures in the target project's `.agent
 | `prune_skills` | 📦 Archiving | `{ project_path?: string, keep_skills?: string[], confirm?: boolean }` | Safely archives unneeded skills from `.agents/skills/` to `.agents/.archive/` based on project stacks. **Non-destructive** (moves files). **Requires `confirm: true`**; otherwise returns safe preview. |
 | `verify_license` | 🔍 In-Memory | `{ license_key?: string }` | Validates the license signature, tier (Free, Pro, Enterprise), licensee, expiration, and version retention status. |
 | `set_license_key` | ⚙️ In-Memory | `{ license_key: string }` | Legacy clients only (`initialize`; a `2026-07-28` request has no session). Sets the signed license file (path or JSON content) in memory for the active session without restarting. A license that does not verify is reported and leaves the session license unchanged (`sessionUpdated: false`). |
-| `get_version` | 🔍 In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2026-07-28`; `supportedProtocolVersions` lists `2026-07-28` and `2024-11-05`), Node runtime, skills catalog count, `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`), and `releasedOn`. A build more than 90 days old also gives `updateAdvice` (here, in `verify_license` and on the startup line): the server makes no network call, so it says a newer version is probably available, with the exact update commands. |
+| `get_version` | 🔍 In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2026-07-28`; `supportedProtocolVersions` lists `2026-07-28` and `2024-11-05`), Node runtime, skills catalog count, `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`), and `releasedOn`. A build more than 90 days old also gives `updateAdvice` (here, in `verify_license` and on the startup line): the server never asks for its own updates, so it says a newer version is probably available, with the exact update commands. |
 
 ---
 
@@ -263,7 +263,7 @@ With `@^4` in your configuration, your client runs the newest 4.x each time it s
 npx -y @illicomedia/skills-mcp-server@4.0.0
 ```
 
-The server never updates itself and makes no network call, so it cannot see new releases. It tells you when to update anyway:
+The server never updates itself and never asks for updates (its one network request is the license status check), so it cannot see new releases. It tells you when to update anyway:
 - `get_version` gives `releasedOn`, and `updateAdvice` once the build is more than 90 days old;
 - a seat file can carry signed hints: a newer `server_latest` ("Update available: x.y.z"), or a `server_minimum` above your build (a security notice);
 - `verify_license` and the startup line show the same advice, with the exact command to run.
@@ -413,7 +413,7 @@ Any MCP client that starts a local `stdio` server works: give it the command `np
 
 We believe software should never pollute your system or workspace. The Fredo QA MCP server:
 - Has **zero background daemons or services**.
-- Runs **zero remote telemetry or background network jobs**.
+- Runs **zero remote telemetry or background network jobs** (the only request is the license status check of a paid call, made during that call).
 - Writes files **only to `.agents/`** in your project when explicitly approved (`confirm: true`).
 
 If you decide not to use the MCP server, you can remove it completely and restore a pristine state in seconds:
@@ -506,7 +506,7 @@ git rm -r scripts/qa.sh scripts/qa
 
 Pro and Enterprise skills require a signed license file (`license.json`, Ed25519 signature). Two formats are accepted:
 
-- **Seat file (format 2):** your organization buys seats and assigns one to you on the website; you download your personal seat file from your account. It holds opaque ids only (license, organization, team, seat), no name, email or device data. It is valid for 30 days: download a fresh one before it ends (a removed seat is not renewed). The server checks it offline against this computer's clock. A solo Pro buyer is an organization of one.
+- **Seat file (format 2):** your organization buys seats and assigns one to you on the website; you download your personal seat file from your account. It holds opaque ids only (license, organization, team, seat), no name, email or device data. It is valid for 30 days: download a fresh one before it ends (a removed seat is not renewed). The server checks it against this computer's clock, then confirms the seat with the website on each paid call. A solo Pro buyer is an organization of one.
 - **License file (format 1):** issued before seats; it keeps working as it always has.
 
 ### License Resolution Order:
@@ -534,14 +534,14 @@ To satisfy supply-chain and static analysis audits (such as Socket.dev and OpenS
 - **Filesystem Access (`node:fs`)**: one module, `security/path-guard`, is the only code that touches the disk (a test fails if any other shipped file imports `node:fs`). Reads serve workspace preflight audits (`quick_check`), local `SKILL.md` documents and license files. Every write goes through a helper that refuses, before acting, any target outside the project root or reached through a symlink leading outside it; writes only happen under `.agents/skills/` and `.agents/.archive/`, and only when a mutating tool is called with explicit user confirmation (`confirm: true`).
 - **Environment Variables (`process.env`)**: none. Licenses are found at fixed locations (`~/.config/fredo-qa/license.json`, the project's `.qa-license.json`) or loaded with `set_license_key`; the home directory comes from Node.js `os.homedir()`. A test fails if the built package reads any environment variable.
 - **Links (URL strings)**: four `illicomedia.com` links shown to people (pricing, skill pages, the license schema, the product page). They are text in messages and the license; the server never fetches them. A test rejects any other URL in the built package.
-- **Network & Shell Spawning**: The runtime contains **zero outbound network calls** (`fetch`, `http`, `net`) and **zero shell or child process executions** (`child_process`, `exec`, `spawn`). The server talks to your client only over stdio.
+- **Network & Shell Spawning**: The runtime holds **one outbound request**, in one module (`dist/license/status.js`): the license status check, one HTTPS `POST` to `https://www.illicomedia.com/api/v1/license/status` with the license id, the seat id of a seat file, the server version and a random nonce (the website also sees your IP address), made only for a call under a Pro or Enterprise license. It uses Node's built-in `fetch` (no `http`, `net` or socket module), a 3-second timeout, a 4 KiB answer cap, no redirect and no cache; any failure is the free tier for that call. **Zero shell or child process executions** (`child_process`, `exec`, `spawn`). The server talks to your client only over stdio.
 
 ### Sandboxing Controls
 - **Request Size Limit**: A JSON-RPC request line longer than 1,048,576 bytes is dropped as it streams in and answered with a parse error. Licenses, as files or as JSON text, are limited to 64 KB; only regular files are read.
 - **Path Escape Prevention**: All project paths are validated against real filesystem paths (`fs.realpathSync`) to block symlink redirections and directory traversal attempts (`../../../`).
 - **Forbidden Path Blacklist**: Refuses a project path that is, or lies inside, a system directory (`/`, `/etc`, `/bin`, `/usr/bin`, `C:\Windows`, see above) or a credential vault (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`, `~/.azure`, `~/.config/gcloud`, `~/.config/gh`, `~/.password-store`, `~/.oci`, `~/Library/Keychains`).
-- **Runs Without Calling Our Services**: The server never calls our website, API or database; the skill catalog, license checks and audits all run locally, so an outage on our side does not stop a tool that is already set up. Downloading a skill is a separate, manual step: you fetch each skill from `illicomedia.com/qa-skills` and extract it into your project, so that step needs our website (and a purchased skill needs your account there). Once a skill is in your project, it works offline. The catalog is built into the package: new skills appear in `list_skills` only after you update the server. If your agent starts the server with `npx`, that step also needs the npm registry unless the package is already cached or installed.
-- **No Remote Telemetry**: Zero background network requests, zero metric phoning home. All audits, verifications, and tool executions occur strictly on your local machine.
+- **Calls Our Website Only to Confirm a Paid License**: The skill catalog, the signature check and the audits run locally. A call under a Pro or Enterprise license is confirmed with our website first, so a suspended or replaced key stops working at once; during an outage on our side, paid skills fall back to the free tier and free skills keep working. Downloading a skill is a separate, manual step: you fetch each skill from `illicomedia.com/qa-skills` and extract it into your project, so that step needs our website (and a purchased skill needs your account there). Once a skill is in your project, it works offline. The catalog is built into the package: new skills appear in `list_skills` only after you update the server. If your agent starts the server with `npx`, that step also needs the npm registry unless the package is already cached or installed.
+- **No Remote Telemetry**: Zero background network requests, zero metrics. The license status check sends ids, the server version and a nonce, never project content, file names or results; the website keeps no log of the checks, only counts for rate limits.
 
 ---
 

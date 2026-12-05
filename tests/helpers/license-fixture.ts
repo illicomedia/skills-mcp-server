@@ -5,8 +5,9 @@ import {
   SEAT_SCHEMA_URL,
   SEAT_SCHEMA_VERSION,
 } from '../../dist/license/format.js';
-import { TrustAnchors } from '../../dist/license/keys.js';
+import { TrustAnchors, trustedKeys } from '../../dist/license/keys.js';
 import { canonicalJson, type LicenseOptions } from '../../dist/license/license.js';
+import type { StatusCheckOptions } from '../../dist/license/status.js';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 
@@ -16,12 +17,55 @@ function testAnchors(keyId: string): TrustAnchors {
   return TrustAnchors.of('2026-10-07T00:00:00Z', { [keyId]: pem });
 }
 
+/** The status key of the tests: the website's status signer, played locally. */
+const status = crypto.generateKeyPairSync('ed25519');
+
+const TEST_STATUS_KEY_ID = 'test-status-1';
+
+/** The status keys the tests trust. */
+const TEST_STATUS_KEYS = trustedKeys({
+  [TEST_STATUS_KEY_ID]: status.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+});
+
 export const TEST_KEY_ID = 'test-key-1';
+
+/** `fields` signed as the website signs a status answer (canonical JSON, Ed25519). */
+export function signStatus(
+  fields: Record<string, string>,
+  key: crypto.KeyObject = status.privateKey,
+): Record<string, string> {
+  const body = { key_id: TEST_STATUS_KEY_ID, ...fields };
+  const signature = crypto.sign(null, Buffer.from(canonicalJson(body), 'utf8'), key);
+  return { ...body, signature: signature.toString('base64') };
+}
+
+/**
+ * A status service that answers `answer` to every check (the license service, played locally):
+ * the tests never reach the network. Each request is recorded in `requests`.
+ */
+export function fakeStatus(
+  answer: (request: Record<string, string>) => Response | Promise<Response> = (request) =>
+    Response.json(signStatus({ ...request, status: 'active', checked_at: '2026-12-05T00:00:00Z' })),
+  requests: Record<string, string>[] = [],
+): StatusCheckOptions {
+  return {
+    keys: TEST_STATUS_KEYS,
+    fetch: (_url, init) => {
+      const { server_version: _version, ...request } = JSON.parse(String(init.body)) as Record<
+        string,
+        string
+      >;
+      requests.push(request);
+      return Promise.resolve(answer(request));
+    },
+  };
+}
 
 export const TEST_LICENSE_OPTIONS: LicenseOptions = {
   trust: testAnchors(TEST_KEY_ID),
   homeDir: '/nonexistent-home',
   projectRoot: '/nonexistent-project',
+  status: fakeStatus(),
 };
 
 export function licenseBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {

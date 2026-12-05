@@ -155,7 +155,6 @@ describe('e2e › website-bc-3.2.1', {
     const skillsDir = path.join(project, '.agents', 'skills');
     fs.mkdirSync(skillsDir, { recursive: true });
     for (const { id } of catalog.filter((skill) => skill.tier === 'free')) {
-      // biome-ignore lint/performance/noAwaitInLoops: one 3.2.1 server and one project: each skill in turn.
       const archive = await get(`${SITE}/api/v1/skills/${id}/download`);
       assert.equal(archive.status, 200, id);
       assert.match(archive.type, /zip/u, id);
@@ -198,7 +197,6 @@ describe('e2e › website-bc-3.2.1', {
       ['quick_check', { project_path: project, confirm: true }],
     ];
     for (const [name, args] of calls) {
-      // biome-ignore lint/performance/noAwaitInLoops: one 3.2.1 server and one project: each tool in turn.
       const answer = await call(name, args);
       assert.ok(!answer.isError, `${name}: ${answer.text.slice(0, 160)}`);
     }

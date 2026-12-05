@@ -116,7 +116,9 @@
           // A describe block holds its tests: its length is the suite's, not one function's.
           "complexity": { "noExcessiveLinesPerFunction": "off" },
           // A pattern next to its one assertion reads better than hoisted to the top of the file.
-          "performance": { "useTopLevelRegex": "off" }
+          // Requests to one server run one after another, as a client sends them: a loop of awaited
+          // calls is the scenario, not a missed parallelism.
+          "performance": { "useTopLevelRegex": "off", "noAwaitInLoops": "off" }
         }
       }
     },

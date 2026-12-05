@@ -32,41 +32,44 @@ const refused = (error: unknown): boolean =>
   /qa-skills\/skills\/qa-core/u.test(error.message);
 
 /** A project holding qa-core's two files as `texts`. */
-function withCore(texts: { skill: string; license: string }, run: (dir: string) => void): void {
-  withTempDir('fqa-integrity-', (dir) => {
+function withCore(
+  texts: { skill: string; license: string },
+  run: (dir: string) => unknown,
+): Promise<void> {
+  return withTempDir('fqa-integrity-', async (dir) => {
     writeFiles(dir, {
       'skills/free/qa-core/SKILL.md': texts.skill,
       'skills/free/qa-core/LICENSE': texts.license,
     });
-    run(dir);
+    await run(dir);
   });
 }
 
-function rulesAnswer(dir: string): { isError: boolean; text: string } {
+async function rulesAnswer(dir: string): Promise<{ isError: boolean; text: string }> {
   const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, CATALOG);
-  return callTool(server, 'get_skill_rules', { skill_id: 'qa-core', project_path: dir });
+  return await callTool(server, 'get_skill_rules', { skill_id: 'qa-core', project_path: dir });
 }
 
 describe('skills › integrity', () => {
-  test('the current published version is served as it is, with no notice', () => {
-    withCore(V2, (dir) => {
+  test('the current published version is served as it is, with no notice', async () => {
+    await withCore(V2, async (dir) => {
       const files = loadSkillFiles('qa-core', dir, CATALOG);
       assert.deepEqual([files.version, files.latest], ['2.0.0', '2.0.0']);
-      const answer = rulesAnswer(dir);
+      const answer = await rulesAnswer(dir);
       assert.equal(answer.isError, false);
       assert.ok(answer.text.endsWith(V2.skill));
       assert.doesNotMatch(answer.text, /Update available/u);
     });
   });
 
-  test('an older pinned version is served, with a notice naming the current one', () => {
-    withCore(V1, (dir) => {
+  test('an older pinned version is served, with a notice naming the current one', async () => {
+    await withCore(V1, async (dir) => {
       const files = loadSkillFiles('qa-core', dir, CATALOG);
       assert.deepEqual([files.version, files.latest], ['1.0.0', '2.0.0']);
       const notice =
         "> Update available: this copy of 'qa-core' is version 1.0.0; version 2.0.0 is " +
         'published at https://www.illicomedia.com/qa-skills/skills/qa-core.';
-      assert.ok(rulesAnswer(dir).text.endsWith(`${V1.skill}\n\n${notice}`));
+      assert.ok((await rulesAnswer(dir)).text.endsWith(`${V1.skill}\n\n${notice}`));
       const install = installSkill('qa-core', dir, undefined, { confirm: true, catalog: CATALOG });
       assert.equal(install.success, true);
       assert.match(install.message, /version 1\.0\.0 successfully installed/u);
@@ -74,13 +77,13 @@ describe('skills › integrity', () => {
     });
   });
 
-  test('refused: an edited SKILL.md, an edited LICENSE, or the files of two versions', () => {
+  test('refused: an edited SKILL.md, an edited LICENSE, or the files of two versions', async () => {
     for (const texts of [
       { ...V2, skill: `${V2.skill}One more rule.\n` },
       { ...V2, license: 'Other terms\n' },
       { skill: V2.skill, license: V1.license },
     ]) {
-      withCore(texts, (dir) => {
+      await withCore(texts, (dir) => {
         assert.throws(
           () => loadSkillFiles('qa-core', dir, CATALOG),
           refused,
@@ -90,8 +93,8 @@ describe('skills › integrity', () => {
     }
   });
 
-  test('the shipped catalog refuses a copy it does not pin: a fixture is no published skill', () => {
-    withCore(V2, (dir) => {
+  test('the shipped catalog refuses a copy it does not pin: a fixture is no published skill', async () => {
+    await withCore(V2, (dir) => {
       assert.throws(
         () => loadSkillFiles('qa-core', dir),
         (error: unknown) => error instanceof SkillFingerprintError,
@@ -117,9 +120,9 @@ describe('skills › integrity', () => {
     });
   });
 
-  test('an altered copy is refused by get_skill_rules, install_skill (preview included) and sync', () => {
-    withCore({ ...V2, skill: '# do not serve\n' }, (dir) => {
-      const answer = assertRefusedEverywhere(
+  test('an altered copy is refused by get_skill_rules, install_skill (preview included) and sync', async () => {
+    await withCore({ ...V2, skill: '# do not serve\n' }, async (dir) => {
+      const answer = await assertRefusedEverywhere(
         dir,
         'qa-core',
         /matches no published version/u,

@@ -43,14 +43,14 @@ const SCHEMAS = new Map(
 );
 
 /** A tools/call to `server`, modern unless `legacy`. */
-function call(
+async function call(
   server: FredoQaMcpServer,
   name: string,
   args: Record<string, unknown>,
   legacy = false,
-): CallResult {
+): Promise<CallResult> {
   const params = legacy ? { name, arguments: args } : { name, arguments: args, _meta: meta() };
-  const res = server.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
+  const res = await server.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/call', params });
   assert.equal(res.error, undefined, JSON.stringify(res.error));
   return res.result as CallResult;
 }
@@ -83,13 +83,13 @@ describe('server › tools › output-schema', () => {
     }
   });
 
-  test('get_version and verify_license: every license state follows the schema', () => {
+  test('get_version and verify_license: every license state follows the schema', async () => {
     // The server reads the real clock here: seat dates are taken from it, never from literals.
     const now = Date.now();
     const MONTH = 30 * 86_400_000;
     const iso = (ms: number): string => new Date(ms).toISOString();
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
-    assertConforms('get_version', call(server, 'get_version', {}), 'get_version');
+    assertConforms('get_version', await call(server, 'get_version', {}), 'get_version');
     const licenses: [string, Record<string, unknown>][] = [
       ['free tier', {}],
       ['active', { license_key: signedLicense() }],
@@ -132,12 +132,12 @@ describe('server › tools › output-schema', () => {
       ['seat, over 92 days', { license_key: signedSeat({ valid_until: '2027-12-20T09:30:00Z' }) }],
     ];
     for (const [label, args] of licenses) {
-      assertConforms('verify_license', call(server, 'verify_license', args), label);
+      assertConforms('verify_license', await call(server, 'verify_license', args), label);
     }
   });
 
-  test('install_skill: preview, install, refusal and failure all follow the schema', () => {
-    withTempDir('fqa-output-', (project) => {
+  test('install_skill: preview, install, refusal and failure all follow the schema', async () => {
+    await withTempDir('fqa-output-', async (project) => {
       writeSkillSources(project);
       const free = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
       const paid = new FredoQaMcpServer(signedLicense(), TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
@@ -157,29 +157,29 @@ describe('server › tools › output-schema', () => {
         ['unknown skill', free, { skill_id: 'qa-nope', project_path: project, confirm: true }],
       ];
       for (const [label, server, args] of outcomes) {
-        assertConforms('install_skill', call(server, 'install_skill', args), label);
+        assertConforms('install_skill', await call(server, 'install_skill', args), label);
       }
     });
   });
 
-  test('quick_check: the preview and the full report both follow the schema', () => {
-    withTempDir('fqa-output-', (project) => {
+  test('quick_check: the preview and the full report both follow the schema', async () => {
+    await withTempDir('fqa-output-', async (project) => {
       const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
       assertConforms(
         'quick_check',
-        call(server, 'quick_check', { project_path: project }),
+        await call(server, 'quick_check', { project_path: project }),
         'preview',
       );
       const full = { project_path: project, confirm: true };
-      assertConforms('quick_check', call(server, 'quick_check', full), 'full report');
+      assertConforms('quick_check', await call(server, 'quick_check', full), 'full report');
     });
   });
 
-  test('no structured content in the legacy era, for a text tool, or with isError', () => {
+  test('no structured content in the legacy era, for a text tool, or with isError', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
-    assert.deepEqual(Object.keys(call(server, 'get_version', {}, true)), ['content']);
-    assert.equal(call(server, 'list_skills', {}).structuredContent, undefined, 'text tool');
-    const failed = call(server, 'quick_check', { project_path: '/' });
+    assert.deepEqual(Object.keys(await call(server, 'get_version', {}, true)), ['content']);
+    assert.equal((await call(server, 'list_skills', {})).structuredContent, undefined, 'text tool');
+    const failed = await call(server, 'quick_check', { project_path: '/' });
     assert.equal(failed.isError, true);
     assert.equal(failed.structuredContent, undefined, 'isError');
   });

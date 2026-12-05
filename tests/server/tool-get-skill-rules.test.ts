@@ -10,7 +10,7 @@ import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.
 import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › tool-get-skill-rules', () => {
-  test('MCP Server: get_skill_rules returns watermark and content', () => {
+  test('MCP Server: get_skill_rules returns watermark and content', async () => {
     const server = new FredoQaMcpServer(
       signedLicense({ licensee: 'team' }),
       TEST_LICENSE_OPTIONS,
@@ -31,7 +31,7 @@ describe('server › tool-get-skill-rules', () => {
     const previousCwd = process.cwd();
     try {
       process.chdir(tmpDir);
-      const res = server.handleRequest(req);
+      const res = await server.handleRequest(req);
       const [{ text }] = (res.result as { content: Array<{ text: string }> }).content;
       assert.match(text, /Fredo QA Skills Provenance/u);
       assert.match(text, /qa-security/u);
@@ -41,7 +41,7 @@ describe('server › tool-get-skill-rules', () => {
     }
   });
 
-  test('MCP Server: get_skill_rules fails explicitly when the skill is not installed', () => {
+  test('MCP Server: get_skill_rules fails explicitly when the skill is not installed', async () => {
     const server = new FredoQaMcpServer(
       signedLicense({ licensee: 'team' }),
       TEST_LICENSE_OPTIONS,
@@ -51,7 +51,7 @@ describe('server › tool-get-skill-rules', () => {
     const previousCwd = process.cwd();
     try {
       process.chdir(tmpDir);
-      const res = server.handleRequest({
+      const res = await server.handleRequest({
         jsonrpc: '2.0',
         id: 6,
         method: 'tools/call',

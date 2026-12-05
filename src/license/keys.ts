@@ -6,7 +6,7 @@
  */
 
 import { isRealInstant } from '../dates.js';
-import { PUBLIC_KEYS, RELEASE_DATE } from './trust.js';
+import { PUBLIC_KEYS, RELEASE_DATE, STATUS_PUBLIC_KEYS } from './trust.js';
 import { TrustedKey } from './trusted-key.js';
 
 /** A release date as `pnpm release` writes it: whole seconds, no fraction. */
@@ -43,10 +43,7 @@ class TrustAnchors {
         `license trust: release date ${JSON.stringify(releaseDate)} is not a UTC instant such as 2026-11-12T00:00:00Z`,
       );
     }
-    const keys = new Map(
-      Object.entries(publicKeys).map(([id, pem]) => [id, TrustedKey.fromPem(pem, id)]),
-    );
-    return new TrustAnchors(releaseDate, keys);
+    return new TrustAnchors(releaseDate, trustedKeys(publicKeys));
   }
 
   /**
@@ -58,7 +55,17 @@ class TrustAnchors {
   }
 }
 
+/** The keys of `publicKeys` (a PEM by key id), each checked as a TrustedKey. Throws at the first bad one. */
+function trustedKeys(
+  publicKeys: Readonly<Record<string, string>>,
+): ReadonlyMap<string, TrustedKey> {
+  return new Map(Object.entries(publicKeys).map(([id, pem]) => [id, TrustedKey.fromPem(pem, id)]));
+}
+
 /** The anchors this build ships, verified when the module loads. */
 const TRUST_ANCHORS = TrustAnchors.of(RELEASE_DATE, PUBLIC_KEYS);
 
-export { TRUST_ANCHORS, TrustAnchors };
+/** The keys that may sign a license status answer, verified when the module loads. */
+const STATUS_KEYS = trustedKeys(STATUS_PUBLIC_KEYS);
+
+export { STATUS_KEYS, TRUST_ANCHORS, TrustAnchors, trustedKeys };

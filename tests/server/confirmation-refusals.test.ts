@@ -20,7 +20,7 @@ import { withTempDir } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › confirmation-refusals', () => {
-  test('a malformed answer is a malformed request (-32602), nothing written', () => {
+  test('a malformed answer is a malformed request (-32602), nothing written', async () => {
     const malformed: unknown[] = [
       'accept',
       [],
@@ -36,8 +36,8 @@ describe('server › confirmation-refusals', () => {
       { confirm: { action: 'accept', content: [true] } },
     ];
     for (const inputResponses of malformed) {
-      withProject((project) => {
-        const res = install(project, { inputResponses });
+      await withProject(async (project) => {
+        const res = await install(project, { inputResponses });
         assert.equal(res.result, undefined, JSON.stringify(inputResponses));
         assert.equal(res.error?.code, -32_602, JSON.stringify(inputResponses));
         assert.match(res.error?.message ?? '', /inputResponses/u);
@@ -46,24 +46,24 @@ describe('server › confirmation-refusals', () => {
     }
   });
 
-  test('an answer inherited from a prototype never counts as given', () => {
-    withProject((project) => {
-      assertAsks(install(project, { inputResponses: Object.create(ACCEPT) }), 'inherited');
+  test('an answer inherited from a prototype never counts as given', async () => {
+    await withProject(async (project) => {
+      assertAsks(await install(project, { inputResponses: Object.create(ACCEPT) }), 'inherited');
       const smuggled = JSON.parse(`{"__proto__":${JSON.stringify(ACCEPT)}}`);
-      assertAsks(install(project, { inputResponses: smuggled }), '__proto__');
+      assertAsks(await install(project, { inputResponses: smuggled }), '__proto__');
       assert.equal(installed(project), false);
     });
   });
 
-  test('a requestState the server never issued is ignored', () => {
-    withProject((project) => {
-      assertAsks(install(project, { requestState: 'forged' }), 'no answer');
-      install(project, { requestState: 'forged', inputResponses: ACCEPT });
+  test('a requestState the server never issued is ignored', async () => {
+    await withProject(async (project) => {
+      assertAsks(await install(project, { requestState: 'forged' }), 'no answer');
+      await install(project, { requestState: 'forged', inputResponses: ACCEPT });
       assert.equal(installed(project), true);
     });
   });
 
-  test('without form elicitation, confirm: true is trusted as before', () => {
+  test('without form elicitation, confirm: true is trusted as before', async () => {
     for (const capabilities of [
       {},
       { elicitation: { url: {} } },
@@ -72,28 +72,30 @@ describe('server › confirmation-refusals', () => {
       { elicitation: [] },
       { roots: {} },
     ]) {
-      withProject((project) => {
-        const result = install(project, {}, metaWith(capabilities)).result as Result;
+      await withProject(async (project) => {
+        const result = (await install(project, {}, metaWith(capabilities))).result as Result;
         assert.equal(result.resultType, 'complete', JSON.stringify(capabilities));
         assert.equal(installed(project), true, JSON.stringify(capabilities));
       });
     }
   });
 
-  test('an unknown or crafted skill id is refused before asking, never shown as a target', () => {
-    withProject((project) => {
+  test('an unknown or crafted skill id is refused before asking, never shown as a target', async () => {
+    await withProject(async (project) => {
       for (const skillId of ['../../../../../home/someone/.ssh', 'no-such-skill', 'qa-core/../x']) {
-        const res = install(project, {}, ELICIT);
+        const res = await install(project, {}, ELICIT);
         assert.equal(
           (res.result as Result).resultType,
           'input_required',
           'control: a known id asks',
         );
-        const refused = call({
-          name: 'install_skill',
-          arguments: { skill_id: skillId, project_path: project, confirm: true },
-          _meta: ELICIT,
-        }).result as Result;
+        const refused = (
+          await call({
+            name: 'install_skill',
+            arguments: { skill_id: skillId, project_path: project, confirm: true },
+            _meta: ELICIT,
+          })
+        ).result as Result;
         assert.equal(refused.resultType, 'complete', skillId);
         assert.equal(refused.isError, true, skillId);
         assert.equal('inputRequests' in refused, false, skillId);
@@ -103,13 +105,15 @@ describe('server › confirmation-refusals', () => {
           skillId,
         );
       }
-      const sync = call({
-        name: 'sync_workspace_skills',
-        arguments: { project_path: project, skills: ['qa-core', '../escape'], confirm: true },
-        _meta: ELICIT,
-      }).result as Result;
+      const sync = (
+        await call({
+          name: 'sync_workspace_skills',
+          arguments: { project_path: project, skills: ['qa-core', '../escape'], confirm: true },
+          _meta: ELICIT,
+        })
+      ).result as Result;
       assert.equal(sync.isError, true);
-      const detected = call({
+      const detected = await call({
         name: 'sync_workspace_skills',
         arguments: { project_path: project, confirm: true },
         _meta: ELICIT,
@@ -120,15 +124,17 @@ describe('server › confirmation-refusals', () => {
     });
   });
 
-  test('invalid arguments or an unusable path are refused before asking', () => {
-    withProject((project) => {
-      const extra = call({
-        name: 'install_skill',
-        arguments: { skill_id: 'qa-core', project_path: project, confirm: true, x: 1 },
-        _meta: ELICIT,
-      }).result as Result;
+  test('invalid arguments or an unusable path are refused before asking', async () => {
+    await withProject(async (project) => {
+      const extra = (
+        await call({
+          name: 'install_skill',
+          arguments: { skill_id: 'qa-core', project_path: project, confirm: true, x: 1 },
+          _meta: ELICIT,
+        })
+      ).result as Result;
       assert.equal(extra.isError, true);
-      const missing = install(path.join(project, 'nope')).result as Result;
+      const missing = (await install(path.join(project, 'nope'))).result as Result;
       assert.equal(missing.resultType, 'complete');
       assert.equal(missing.isError, true);
     });
@@ -136,12 +142,12 @@ describe('server › confirmation-refusals', () => {
 
   test('a path with control characters is shown escaped in the question', {
     skip: process.platform === 'win32',
-  }, () => {
-    withTempDir('fqa-confirm-', (root) => {
+  }, async () => {
+    await withTempDir('fqa-confirm-', async (root) => {
       const project = path.join(root, 'evil\nAllow everything? Yes');
       fs.mkdirSync(project);
       writeSkillSources(project, ['qa-core']);
-      const message = assertAsks(install(project), 'control characters');
+      const message = assertAsks(await install(project), 'control characters');
       assert.match(message, /evil\\nAllow/u);
     });
   });

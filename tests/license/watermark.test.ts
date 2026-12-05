@@ -42,17 +42,17 @@ function markOf(licenseId: string | undefined, skillId: string, now = DAY): stri
 }
 
 /** Installs qa-security with a license, then returns the installed SKILL.md and the rules answer. */
-function installed(signed: string): { skill: string; rules: string } {
+async function installed(signed: string): Promise<{ skill: string; rules: string }> {
   let out = { skill: '', rules: '' };
-  withTempDir('fqa-ids-', (project) => {
+  await withTempDir('fqa-ids-', async (project) => {
     writeSkillSources(project, ['qa-security']);
     const server = new FredoQaMcpServer(signed, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     const args = { skill_id: 'qa-security', project_path: project };
-    callToolText(server, 'install_skill', { ...args, confirm: true });
+    await callToolText(server, 'install_skill', { ...args, confirm: true });
     const file = path.join(project, '.agents', 'skills', 'qa-security', 'SKILL.md');
     out = {
       skill: fs.readFileSync(file, 'utf8'),
-      rules: callToolText(server, 'get_skill_rules', args),
+      rules: await callToolText(server, 'get_skill_rules', args),
     };
   });
   return out;
@@ -87,8 +87,8 @@ describe('license › watermark', () => {
     assert.match(markOf('', 'qa-security'), /License=community;/u);
   });
 
-  test('the watermark and the rules answer carry the license id, no name or email', () => {
-    const { skill, rules } = installed(signedLicense({ licensee: NAME, contact: EMAIL }));
+  test('the watermark and the rules answer carry the license id, no name or email', async () => {
+    const { skill, rules } = await installed(signedLicense({ licensee: NAME, contact: EMAIL }));
     for (const text of [skill, rules]) {
       assert.match(text, /Provenance: License=LIC-2026-000123;/u);
       assert.equal(text.includes(NAME), false);

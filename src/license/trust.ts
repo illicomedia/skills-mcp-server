@@ -1,6 +1,6 @@
 /**
- * What this build trusts: the Ed25519 public keys that may sign a license, and the build's release
- * date. `pnpm release` stamps RELEASE_DATE; tests/license/keys.test.ts pins the keys, so replacing
+ * What this build trusts: the Ed25519 public keys that may sign a license or a license status
+ * answer, and the build's release date. `pnpm release` stamps RELEASE_DATE; tests/license/keys.test.ts pins the keys, so replacing
  * one is a deliberate change. Signing keys never ship: they stay in the license-issuing service.
  */
 
@@ -14,3 +14,11 @@ MCowBQYDK2VwAyEAPrQoO+oWLJAO81k/6uR0tRZGsDVmkvrc6CCHzO1YfpU=
 -----END PUBLIC KEY-----
 `,
 });
+
+/**
+ * The public keys that may sign the website's license status answers (D42, D43), by key_id. A key
+ * of its own, never a license key: the status key signs online, the license keys stay offline.
+ * Empty until the owner generates the production status key: every paid call then falls back to
+ * the free tier, so a release must not ship it empty.
+ */
+export const STATUS_PUBLIC_KEYS: Readonly<Record<string, string>> = Object.freeze({});

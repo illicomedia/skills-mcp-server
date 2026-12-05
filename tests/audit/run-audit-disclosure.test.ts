@@ -56,7 +56,7 @@ describe('audit › run-audit-disclosure', () => {
     assert.match(sec.details, /No SECURITY\.md found/iu);
   });
 
-  test('Audit: audits project with valid security.txt and gitignore', () => {
+  test('Audit: audits project with valid security.txt and gitignore', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-sec-audit-'));
     try {
       fs.mkdirSync(path.join(tmp, '.well-known'), { recursive: true });
@@ -67,7 +67,7 @@ describe('audit › run-audit-disclosure', () => {
       fs.writeFileSync(path.join(tmp, '.gitignore'), '# no secret ignored here\n');
 
       const server = new FredoQaMcpServer();
-      const res = server.handleRequest({
+      const res = await server.handleRequest({
         jsonrpc: '2.0',
         id: 200,
         method: 'tools/call',

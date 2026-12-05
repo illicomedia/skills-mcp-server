@@ -13,7 +13,7 @@ import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts'
 describe('skills › sync', () => {
   const { project } = suiteProjects('fqa-sync-');
 
-  test('MCP Server: sync_workspace_skills auto-detects stack and reports auth status', () => {
+  test('MCP Server: sync_workspace_skills auto-detects stack and reports auth status', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // free
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-sync-'));
     writeSkillSources(tmpDir, ['qa-core', 'dev-flow', 'qa-go']);
@@ -22,7 +22,7 @@ describe('skills › sync', () => {
       fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/app\ngo 1.22\n');
       fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM golang:1.22\n');
 
-      const text = callToolText(server, 'sync_workspace_skills', {
+      const text = await callToolText(server, 'sync_workspace_skills', {
         project_path: tmpDir,
         confirm: true,
       });
@@ -39,11 +39,11 @@ describe('skills › sync', () => {
     }
   });
 
-  test('MCP Server: sync_workspace_skills without confirm returns preview and writes 0 files', () => {
+  test('MCP Server: sync_workspace_skills without confirm returns preview and writes 0 files', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
-    withTempDir('fredo-qa-test-sync-preview-', (tmpDir) => {
+    await withTempDir('fredo-qa-test-sync-preview-', async (tmpDir) => {
       fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/app\ngo 1.22\n');
-      const text = callToolText(server, 'sync_workspace_skills', { project_path: tmpDir });
+      const text = await callToolText(server, 'sync_workspace_skills', { project_path: tmpDir });
       assert.match(text, /\[DRY-RUN PREVIEW\]/u);
       assert.match(text, /0 files written to disk/u);
       assert.match(text, /User agreement is required/iu);
@@ -51,12 +51,12 @@ describe('skills › sync', () => {
     });
   });
 
-  test('a sync preview asks about exactly the skills it would install', () => {
+  test('a sync preview asks about exactly the skills it would install', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
-    withTempDir('fredo-qa-test-sync-ask-', (tmpDir) => {
+    await withTempDir('fredo-qa-test-sync-ask-', async (tmpDir) => {
       fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module example.com/app\ngo 1.22\n');
       writeSkillSources(tmpDir, ['qa-core', 'dev-flow', 'qa-go']);
-      const text = callToolText(server, 'sync_workspace_skills', { project_path: tmpDir });
+      const text = await callToolText(server, 'sync_workspace_skills', { project_path: tmpDir });
       assert.match(
         text,
         /I detected the following QA skills for this repository \(qa-core, dev-flow, qa-go\)/u,

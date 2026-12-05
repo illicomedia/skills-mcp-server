@@ -22,9 +22,9 @@ import {
 const CONFIRMABLE = ['install_skill', 'prune_skills', 'quick_check', 'sync_workspace_skills'];
 
 describe('server › confirmation', () => {
-  test('confirm: true from the model makes the server ask the user, nothing written yet', () => {
-    withProject((project) => {
-      const message = assertAsks(install(project), 'install');
+  test('confirm: true from the model makes the server ask the user, nothing written yet', async () => {
+    await withProject(async (project) => {
+      const message = assertAsks(await install(project), 'install');
       assert.match(message, /qa-core/u);
       assert.ok(
         message.includes(JSON.stringify(path.join(project, '.agents', 'skills', 'qa-core'))),
@@ -33,19 +33,19 @@ describe('server › confirmation', () => {
     });
   });
 
-  test('every tool with a confirm argument asks, and says what it will do', () => {
+  test('every tool with a confirm argument asks, and says what it will do', async () => {
     const withConfirm = MODERN_TOOLS.filter((t) => 'confirm' in t.inputSchema.properties);
     assert.deepEqual(withConfirm.map((t) => t.name).sort(), CONFIRMABLE);
-    withProject((project) => {
+    await withProject(async (project) => {
       const args = { project_path: project, confirm: true };
       const asked = {
-        sync_workspace_skills: call({
+        sync_workspace_skills: await call({
           name: 'sync_workspace_skills',
           arguments: { ...args, skills: ['qa-core'] },
           _meta: ELICIT,
         }),
-        prune_skills: call({ name: 'prune_skills', arguments: args, _meta: ELICIT }),
-        quick_check: call({ name: 'quick_check', arguments: args, _meta: ELICIT }),
+        prune_skills: await call({ name: 'prune_skills', arguments: args, _meta: ELICIT }),
+        quick_check: await call({ name: 'quick_check', arguments: args, _meta: ELICIT }),
       };
       assert.match(assertAsks(asked.sync_workspace_skills, 'sync'), /"qa-core"/u);
       assert.match(assertAsks(asked.prune_skills, 'prune'), /\.archive/u);
@@ -54,13 +54,13 @@ describe('server › confirmation', () => {
     });
   });
 
-  test('a long skill list is cut after 20 names, and the count of the rest is given', () => {
-    withProject((project) => {
+  test('a long skill list is cut after 20 names, and the count of the rest is given', async () => {
+    await withProject(async (project) => {
       // the whole catalog: 25 real ids (unknown ids are refused before asking)
       const skills = SKILL_CATALOG.all.map((s) => s.id);
       assert.equal(skills.length > 20, true);
       const message = assertAsks(
-        call({
+        await call({
           name: 'sync_workspace_skills',
           arguments: { project_path: project, skills, confirm: true },
           _meta: ELICIT,
@@ -72,9 +72,9 @@ describe('server › confirmation', () => {
     });
   });
 
-  test('with no project_path, the question names the folder the server runs in', () => {
+  test('with no project_path, the question names the folder the server runs in', async () => {
     // only asked, never answered: nothing is written in the folder the tests run in
-    const res = call({
+    const res = await call({
       name: 'install_skill',
       arguments: { skill_id: 'qa-core', confirm: true },
       _meta: ELICIT,
@@ -83,9 +83,9 @@ describe('server › confirmation', () => {
     assert.ok(assertAsks(res, 'cwd').includes(JSON.stringify(target)));
   });
 
-  test('the user accepts: the work runs once, as a complete result', () => {
-    withProject((project) => {
-      const result = install(project, { inputResponses: ACCEPT }).result as Result;
+  test('the user accepts: the work runs once, as a complete result', async () => {
+    await withProject(async (project) => {
+      const result = (await install(project, { inputResponses: ACCEPT })).result as Result;
       assert.equal(result.resultType, 'complete');
       assert.equal(result.isError, undefined);
       assert.equal(installed(project), true);
@@ -94,7 +94,7 @@ describe('server › confirmation', () => {
     });
   });
 
-  test('the user declines, cancels or leaves the box unticked: nothing is changed', () => {
+  test('the user declines, cancels or leaves the box unticked: nothing is changed', async () => {
     const refusals: [string, unknown][] = [
       ['decline', { action: 'decline' }],
       ['cancel', { action: 'cancel' }],
@@ -104,8 +104,9 @@ describe('server › confirmation', () => {
       ['string "true"', { action: 'accept', content: { confirm: 'true' } }],
     ];
     for (const [label, reply] of refusals) {
-      withProject((project) => {
-        const result = install(project, { inputResponses: { confirm: reply } }).result as Result;
+      await withProject(async (project) => {
+        const result = (await install(project, { inputResponses: { confirm: reply } }))
+          .result as Result;
         assert.equal(result.resultType, 'complete', label);
         assert.equal(result.isError, true, label);
         assert.match(result.content?.[0].text ?? '', /nothing was changed/iu, label);
@@ -115,41 +116,43 @@ describe('server › confirmation', () => {
     }
   });
 
-  test('a retry without the answer is asked again', () => {
-    withProject((project) => {
+  test('a retry without the answer is asked again', async () => {
+    await withProject(async (project) => {
       for (const inputResponses of [{}, { other: { action: 'accept' } }]) {
-        assertAsks(install(project, { inputResponses }), JSON.stringify(inputResponses));
+        assertAsks(await install(project, { inputResponses }), JSON.stringify(inputResponses));
       }
       assert.equal(installed(project), false);
     });
   });
 
-  test('form elicitation declared explicitly is used too', () => {
-    withProject((project) => {
+  test('form elicitation declared explicitly is used too', async () => {
+    await withProject(async (project) => {
       assertAsks(
-        install(project, {}, metaWith({ elicitation: { form: {}, url: {} } })),
+        await install(project, {}, metaWith({ elicitation: { form: {}, url: {} } })),
         'form + url',
       );
     });
   });
 
-  test('no confirm, or confirm: false, is a preview and asks nothing', () => {
-    withProject((project) => {
+  test('no confirm, or confirm: false, is a preview and asks nothing', async () => {
+    await withProject(async (project) => {
       for (const confirm of [false, undefined]) {
-        const result = call({
-          name: 'install_skill',
-          arguments: { skill_id: 'qa-core', project_path: project, confirm },
-          _meta: ELICIT,
-        }).result as Result;
+        const result = (
+          await call({
+            name: 'install_skill',
+            arguments: { skill_id: 'qa-core', project_path: project, confirm },
+            _meta: ELICIT,
+          })
+        ).result as Result;
         assert.equal(result.resultType, 'complete');
         assert.equal(installed(project), false);
       }
     });
   });
 
-  test('legacy requests are unchanged: confirm: true writes, inputResponses is ignored', () => {
-    withProject((project) => {
-      const res = call({
+  test('legacy requests are unchanged: confirm: true writes, inputResponses is ignored', async () => {
+    await withProject(async (project) => {
+      const res = await call({
         name: 'install_skill',
         arguments: { skill_id: 'qa-core', project_path: project, confirm: true },
         inputResponses: { confirm: { action: 'decline' } },

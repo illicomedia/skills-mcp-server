@@ -16,8 +16,8 @@ import { sortedText } from '../helpers/sort.ts';
 describe('server › protocol-version', () => {
   const server = () => new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
 
-  function initialize(params?: Record<string, unknown>) {
-    return server().handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params })
+  async function initialize(params?: Record<string, unknown>) {
+    return (await server().handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params }))
       .result as {
       protocolVersion: string;
       capabilities: unknown;
@@ -36,12 +36,12 @@ describe('server › protocol-version', () => {
     }
   });
 
-  test('protocol: initialize echoes every legacy version the client asks for', () => {
+  test('protocol: initialize echoes every legacy version the client asks for', async () => {
     const legacy = SUPPORTED_PROTOCOL_VERSIONS.filter((v) => !MODERN_PROTOCOL_VERSIONS.includes(v));
     assert.deepEqual(legacy, ['2024-11-05']);
     for (const version of legacy) {
       assert.equal(negotiateProtocolVersion(version), version);
-      assert.equal(initialize({ protocolVersion: version }).protocolVersion, version);
+      assert.equal((await initialize({ protocolVersion: version })).protocolVersion, version);
     }
   });
 
@@ -81,17 +81,17 @@ describe('server › protocol-version', () => {
     }
   });
 
-  test('protocol: initialize survives missing, empty and odd params', () => {
+  test('protocol: initialize survives missing, empty and odd params', async () => {
     for (const params of [undefined, {}, { protocolVersion: 5 }, { protocolVersion: null }]) {
-      const result = initialize(params as Record<string, unknown> | undefined);
+      const result = await initialize(params as Record<string, unknown> | undefined);
       assert.equal(result.protocolVersion, LATEST_LEGACY_PROTOCOL_VERSION);
       assert.deepEqual(result.capabilities, { tools: {} });
       assert.equal(result.serverInfo.name, '@illicomedia/skills-mcp-server');
     }
   });
 
-  test('protocol: initialize ignores unrelated client fields and never echoes them', () => {
-    const result = initialize({
+  test('protocol: initialize ignores unrelated client fields and never echoes them', async () => {
+    const result = await initialize({
       protocolVersion: LATEST_LEGACY_PROTOCOL_VERSION,
       capabilities: { roots: {} },
       clientInfo: { name: 'evil', version: '9' },
@@ -99,9 +99,9 @@ describe('server › protocol-version', () => {
     assert.equal(JSON.stringify(result).includes('evil'), false);
   });
 
-  test('protocol: get_version reports the newest version and both eras, newest first', () => {
+  test('protocol: get_version reports the newest version and both eras, newest first', async () => {
     assert.deepEqual([...SUPPORTED_PROTOCOL_VERSIONS], ['2026-07-28', '2024-11-05']);
-    const info = runTool('get_version', {}, testSession()) as Record<string, unknown>;
+    const info = (await runTool('get_version', {}, testSession())) as Record<string, unknown>;
     assert.equal(info.protocolVersion, LATEST_PROTOCOL_VERSION);
     assert.deepEqual(info.supportedProtocolVersions, [...SUPPORTED_PROTOCOL_VERSIONS]);
   });

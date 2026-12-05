@@ -30,7 +30,11 @@ export const meta = (extra: Record<string, unknown> = {}): Record<string, unknow
 });
 
 /** A request to a new server. */
-export const send = (method: string, params?: unknown, id: string | number = 1): JsonRpcResponse =>
+export const send = (
+  method: string,
+  params?: unknown,
+  id: string | number = 1,
+): Promise<JsonRpcResponse> =>
   new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS).handleRequest({
     jsonrpc: '2.0',
     id,
@@ -39,8 +43,10 @@ export const send = (method: string, params?: unknown, id: string | number = 1):
   } as never);
 
 /** A modern request: `params` with the required `_meta`. */
-export const modern = (method: string, params: Record<string, unknown> = {}): JsonRpcResponse =>
-  send(method, { ...params, _meta: meta() });
+export const modern = (
+  method: string,
+  params: Record<string, unknown> = {},
+): Promise<JsonRpcResponse> => send(method, { ...params, _meta: meta() });
 
 /** The result of a response that must not be an error. */
 export const resultOf = (res: JsonRpcResponse): Result => {

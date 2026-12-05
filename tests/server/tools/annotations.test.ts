@@ -77,14 +77,14 @@ describe('server › tools › annotations', () => {
     }
   });
 
-  test('modern: a read-only tool leaves the project byte for byte unchanged', () => {
+  test('modern: a read-only tool leaves the project byte for byte unchanged', async () => {
     for (const name of [...READ_ONLY, ...READS_WITHOUT_HINT]) {
-      withTempDir('fqa-readonly-', (project) => {
+      await withTempDir('fqa-readonly-', async (project) => {
         writeSkillSources(project);
         fs.writeFileSync(path.join(project, 'package.json'), '{"name":"demo"}\n');
         const server = new FredoQaMcpServer(signedLicense(), TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
         const before = snapshot(project);
-        const res = server.handleRequest({
+        const res = await server.handleRequest({
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',

@@ -172,9 +172,9 @@ describe('audit › run-audit-report', () => {
     }
   });
 
-  test('MCP Server: quick_check without confirm returns preview and requires confirmation', () => {
+  test('MCP Server: quick_check without confirm returns preview and requires confirmation', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    const text = callToolText(server, 'quick_check', { project_path: REPO_ROOT });
+    const text = await callToolText(server, 'quick_check', { project_path: REPO_ROOT });
     const preview = JSON.parse(text);
     assert.strictEqual(preview.previewOnly, true);
     assert.strictEqual(preview.requiresConfirmation, true);
@@ -182,9 +182,9 @@ describe('audit › run-audit-report', () => {
     assert.match(preview.message, /requires explicit user confirmation/iu);
   });
 
-  test('MCP Server: quick_check with confirm: true returns structured preflight report', () => {
+  test('MCP Server: quick_check with confirm: true returns structured preflight report', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    const text = callToolText(server, 'quick_check', {
+    const text = await callToolText(server, 'quick_check', {
       project_path: REPO_ROOT,
       confirm: true,
     });

@@ -196,10 +196,13 @@ describe('skills › catalog-empty-file', () => {
     );
   });
 
-  test('get_skill_rules: an empty SKILL.md is an error, never a watermark over nothing', () => {
+  test('get_skill_rules: an empty SKILL.md is an error, never a watermark over nothing', async () => {
     const dir = project({ 'skills/qa-core/SKILL.md': '\n' });
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    const answer = callTool(server, 'get_skill_rules', { skill_id: 'qa-core', project_path: dir });
+    const answer = await callTool(server, 'get_skill_rules', {
+      skill_id: 'qa-core',
+      project_path: dir,
+    });
     assert.equal(answer.isError, true);
     assert.match(answer.text, /empty/u);
     assert.doesNotMatch(answer.text, /Provenance/u);

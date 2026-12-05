@@ -35,7 +35,7 @@ export interface Result {
 }
 
 /** A tools/call to a new server trusting the fixture skills. */
-export function call(params: Record<string, unknown>): JsonRpcResponse {
+export function call(params: Record<string, unknown>): Promise<JsonRpcResponse> {
   return new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG).handleRequest({
     jsonrpc: '2.0',
     id: 1,
@@ -49,7 +49,7 @@ export const install = (
   project: string,
   extra: Record<string, unknown> = {},
   _meta: unknown = ELICIT,
-): JsonRpcResponse =>
+): Promise<JsonRpcResponse> =>
   call({
     name: 'install_skill',
     arguments: { skill_id: 'qa-core', project_path: project, confirm: true },
@@ -62,10 +62,10 @@ export const installed = (project: string): boolean =>
   fs.existsSync(path.join(project, '.agents', 'skills', 'qa-core', 'SKILL.md'));
 
 /** A project holding the qa-core source, so an install can really write. */
-export function withProject(run: (project: string) => void): void {
-  withTempDir('fqa-confirm-', (project) => {
+export function withProject(run: (project: string) => Promise<unknown>): Promise<void> {
+  return withTempDir('fqa-confirm-', async (project) => {
     writeSkillSources(project, ['qa-core']);
-    run(project);
+    await run(project);
   });
 }
 

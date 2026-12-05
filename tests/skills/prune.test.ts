@@ -12,12 +12,12 @@ import { callToolText, goProjectWithSkills, withTempDir } from '../helpers/mcp-f
 describe('skills › prune', () => {
   const { project } = suiteProjects('fqa-prune-');
 
-  test('MCP Server: prune_skills without confirm returns preview and moves 0 files', () => {
+  test('MCP Server: prune_skills without confirm returns preview and moves 0 files', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    withTempDir('fqa-prune-preview-', (tmpDir) => {
+    await withTempDir('fqa-prune-preview-', async (tmpDir) => {
       goProjectWithSkills(tmpDir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust' });
 
-      const text = callToolText(server, 'prune_skills', { project_path: tmpDir });
+      const text = await callToolText(server, 'prune_skills', { project_path: tmpDir });
       assert.match(text, /\[DRY-RUN PREVIEW\]/u);
       assert.match(text, /Non-Destructive Archiving/u);
       assert.match(text, /Not detected in project files/u);
@@ -30,12 +30,15 @@ describe('skills › prune', () => {
     });
   });
 
-  test('MCP Server: prune_skills with confirm: true safely archives unneeded skills to .agents/.archive/', () => {
+  test('MCP Server: prune_skills with confirm: true safely archives unneeded skills to .agents/.archive/', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    withTempDir('fqa-prune-exec-', (tmpDir) => {
+    await withTempDir('fqa-prune-exec-', async (tmpDir) => {
       goProjectWithSkills(tmpDir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust custom' });
 
-      const text = callToolText(server, 'prune_skills', { project_path: tmpDir, confirm: true });
+      const text = await callToolText(server, 'prune_skills', {
+        project_path: tmpDir,
+        confirm: true,
+      });
       assert.match(text, /Successfully Archived/u);
       assert.match(text, /qa-rust/u);
       // qa-rust is safely in .agents/.archive/ and not deleted
@@ -50,12 +53,12 @@ describe('skills › prune', () => {
     });
   });
 
-  test('MCP Server: prune_skills respects keep_skills whitelist', () => {
+  test('MCP Server: prune_skills respects keep_skills whitelist', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    withTempDir('fqa-prune-keep-', (tmpDir) => {
+    await withTempDir('fqa-prune-keep-', async (tmpDir) => {
       goProjectWithSkills(tmpDir, { 'qa-go': '# qa-go', 'qa-rust': '# qa-rust' });
 
-      const text = callToolText(server, 'prune_skills', {
+      const text = await callToolText(server, 'prune_skills', {
         project_path: tmpDir,
         keep_skills: ['qa-rust'],
         confirm: true,

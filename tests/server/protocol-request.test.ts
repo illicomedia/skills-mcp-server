@@ -18,10 +18,10 @@ describe('server › protocol-request', () => {
     assert.equal(isJsonRpcRequest({ jsonrpc: '2.0', method: 'ping', id: 1, params: {} }), true);
   });
 
-  test('handleLine: non-object JSON yields invalid request with null id', () => {
+  test('handleLine: non-object JSON yields invalid request with null id', async () => {
     const server = new FredoQaMcpServer();
     for (const line of ['null', '[]', 'true', '"x"']) {
-      const res = JSON.parse(String(server.handleLine(line))) as {
+      const res = JSON.parse(String(await server.handleLine(line))) as {
         id: unknown;
         error: { code: number };
       };
@@ -30,14 +30,14 @@ describe('server › protocol-request', () => {
     }
   });
 
-  test('handleLine: invalid request keeps a string or number id, drops other id types', () => {
+  test('handleLine: invalid request keeps a string or number id, drops other id types', async () => {
     const server = new FredoQaMcpServer();
     const keep = JSON.parse(
-      String(server.handleLine('{"jsonrpc":"1.0","id":"keep-me","method":"ping"}')),
+      String(await server.handleLine('{"jsonrpc":"1.0","id":"keep-me","method":"ping"}')),
     ) as { id: unknown };
     assert.equal(keep.id, 'keep-me');
     const drop = JSON.parse(
-      String(server.handleLine('{"jsonrpc":"1.0","id":true,"method":"ping"}')),
+      String(await server.handleLine('{"jsonrpc":"1.0","id":true,"method":"ping"}')),
     ) as { id: unknown };
     assert.equal(drop.id, null);
   });

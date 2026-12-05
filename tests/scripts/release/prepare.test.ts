@@ -173,7 +173,8 @@ describe('scripts › release › prepare', () => {
     await prepare(world.ctx, PKG, { bump: 'minor', yes: true });
     assert.strictEqual(
       world.files.get(trustPath),
-      "export const RELEASE_DATE = '2026-11-03T00:00:00Z';\n",
+      "export const RELEASE_DATE = '2026-11-03T00:00:00Z';\n" +
+        "export const STATUS_PUBLIC_KEYS = Object.freeze({ 'status-1': 'PEM' });\n",
     );
     assert.ok(world.calls.includes('git add package.json CHANGELOG.md src/license/trust.ts'));
   });
@@ -182,6 +183,21 @@ describe('scripts › release › prepare', () => {
     const world = fakeWorld();
     world.files.delete(path.join(PKG_DIR, 'src', 'license', 'trust.ts'));
     await assert.rejects(prepare(world.ctx, PKG, { bump: 'minor', yes: true }));
+    assert.ok(!world.calls.some((call) => call.startsWith('git commit')));
+  });
+
+  test('prepare: a build without a status key cannot release (paid tiers would never unlock)', async () => {
+    const world = fakeWorld();
+    const trust = path.join(PKG_DIR, 'src', 'license', 'trust.ts');
+    world.files.set(
+      trust,
+      "export const RELEASE_DATE = '2026-10-23T00:00:00Z';\n" +
+        'export const STATUS_PUBLIC_KEYS: Readonly<Record<string, string>> = Object.freeze({});\n',
+    );
+    await assert.rejects(
+      prepare(world.ctx, PKG, { bump: 'minor', yes: true }),
+      /lists no STATUS_PUBLIC_KEYS/u,
+    );
     assert.ok(!world.calls.some((call) => call.startsWith('git commit')));
   });
 

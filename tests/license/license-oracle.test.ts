@@ -132,13 +132,13 @@ describe('license › license-oracle', () => {
     });
   });
 
-  test('MCP tools: set_license_key and verify_license answer the same for any unusable path', () => {
-    withTempDir('fqa-oracle-mcp-', (dir) => {
+  test('MCP tools: set_license_key and verify_license answer the same for any unusable path', async () => {
+    await withTempDir('fqa-oracle-mcp-', async (dir) => {
       const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
       const answers = new Set<string>();
       for (const file of Object.values(unusablePaths(dir))) {
         for (const tool of ['set_license_key', 'verify_license']) {
-          const answer = JSON.parse(callToolText(server, tool, { license_key: file }));
+          const answer = JSON.parse(await callToolText(server, tool, { license_key: file }));
           answers.add(`${tool}:${answer.message}`);
         }
       }

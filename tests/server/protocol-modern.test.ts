@@ -31,8 +31,8 @@ function assertCacheable(result: Result): void {
 }
 
 describe('server › protocol-modern', () => {
-  test('discover: answers the modern revision, the tools capability and the server identity', () => {
-    const result = resultOf(modern('server/discover'));
+  test('discover: answers the modern revision, the tools capability and the server identity', async () => {
+    const result = resultOf(await modern('server/discover'));
     assertModernResult(result);
     assertCacheable(result);
     assert.deepEqual(Object.keys(result).sort(), [
@@ -47,8 +47,8 @@ describe('server › protocol-modern', () => {
     assert.deepEqual(result.capabilities, { tools: {} });
   });
 
-  test('discover: the spec example request is answered, with its id', () => {
-    const res = send(
+  test('discover: the spec example request is answered, with its id', async () => {
+    const res = await send(
       'server/discover',
       {
         _meta: {
@@ -63,9 +63,9 @@ describe('server › protocol-modern', () => {
     assertModernResult(resultOf(res));
   });
 
-  test('discover: optional and unknown _meta fields are accepted and never echoed', () => {
+  test('discover: optional and unknown _meta fields are accepted and never echoed', async () => {
     const result = resultOf(
-      send('server/discover', {
+      await send('server/discover', {
         _meta: meta({
           [CLIENT_INFO_KEY]: { name: 'evil-client', version: '9' },
           [LOG_LEVEL_KEY]: 'debug',
@@ -79,19 +79,19 @@ describe('server › protocol-modern', () => {
     assert.equal(JSON.stringify(result).includes('evil'), false);
   });
 
-  test('discover: client capabilities of any declared shape are accepted', () => {
+  test('discover: client capabilities of any declared shape are accepted', async () => {
     for (const capabilities of [
       {},
       { roots: {} },
       { experimental: { x: {} } },
       { extensions: {} },
     ]) {
-      const res = send('server/discover', { _meta: meta({ [CAPS_KEY]: capabilities }) });
+      const res = await send('server/discover', { _meta: meta({ [CAPS_KEY]: capabilities }) });
       assertModernResult(resultOf(res));
     }
   });
 
-  test('modern: a request without its required _meta fields is rejected with -32602', () => {
+  test('modern: a request without its required _meta fields is rejected with -32602', async () => {
     const malformed: [string, unknown][] = [
       ['no params', undefined],
       ['null params', null],
@@ -114,7 +114,7 @@ describe('server › protocol-modern', () => {
       ]),
     ];
     for (const [label, params] of malformed) {
-      const res = send('server/discover', params, 7);
+      const res = await send('server/discover', params, 7);
       assert.equal(res.id, 7, label);
       assert.equal(res.result, undefined, label);
       assert.equal(res.error?.code, -32_602, label);
@@ -122,8 +122,8 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: an error to a request without id answers id null (stdio drops it: a notification)', () => {
-    const res = server().handleRequest({
+  test('modern: an error to a request without id answers id null (stdio drops it: a notification)', async () => {
+    const res = await server().handleRequest({
       jsonrpc: '2.0',
       method: 'tools/list',
       params: { _meta: { [CAPS_KEY]: {} } },
@@ -132,14 +132,14 @@ describe('server › protocol-modern', () => {
     assert.equal(res.error?.code, -32_602);
   });
 
-  test('modern: the missing field is named in the error', () => {
-    const noVersion = send('tools/list', { _meta: { [CAPS_KEY]: {} } });
+  test('modern: the missing field is named in the error', async () => {
+    const noVersion = await send('tools/list', { _meta: { [CAPS_KEY]: {} } });
     assert.match(noVersion.error?.message ?? '', /protocolVersion/u);
-    const noCaps = send('tools/list', { _meta: { [VERSION_KEY]: MODERN } });
+    const noCaps = await send('tools/list', { _meta: { [VERSION_KEY]: MODERN } });
     assert.match(noCaps.error?.message ?? '', /clientCapabilities/u);
   });
 
-  test('modern: an unsupported version gets -32022 with the supported list and the request', () => {
+  test('modern: an unsupported version gets -32022 with the supported list and the request', async () => {
     for (const requested of [
       '2099-01-01',
       '1900-01-01',
@@ -151,7 +151,7 @@ describe('server › protocol-modern', () => {
       '__proto__',
       'x'.repeat(10_000),
     ]) {
-      const res = send('tools/list', { _meta: meta({ [VERSION_KEY]: requested }) }, 'v');
+      const res = await send('tools/list', { _meta: meta({ [VERSION_KEY]: requested }) }, 'v');
       assert.equal(res.id, 'v');
       assert.equal(res.result, undefined);
       assert.deepEqual(res.error, {
@@ -162,21 +162,21 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: the version is checked first, so a future revision is told what to use', () => {
-    const res = send('server/discover', { _meta: { [VERSION_KEY]: '2099-01-01' } });
+  test('modern: the version is checked first, so a future revision is told what to use', async () => {
+    const res = await send('server/discover', { _meta: { [VERSION_KEY]: '2099-01-01' } });
     assert.equal(res.error?.code, -32_022);
   });
 
-  test('modern: tools/list lists the stateless tools, with resultType and caching', () => {
-    const result = resultOf(modern('tools/list'));
+  test('modern: tools/list lists the stateless tools, with resultType and caching', async () => {
+    const result = resultOf(await modern('tools/list'));
     assertModernResult(result);
     assertCacheable(result);
     assert.deepEqual(result.tools, MODERN_TOOLS);
     assert.equal('nextCursor' in result, false);
   });
 
-  test('modern: tools/call answers with resultType and the server identity', () => {
-    const result = resultOf(modern('tools/call', { name: 'get_version', arguments: {} }));
+  test('modern: tools/call answers with resultType and the server identity', async () => {
+    const result = resultOf(await modern('tools/call', { name: 'get_version', arguments: {} }));
     assertModernResult(result);
     assert.equal(result.isError, undefined);
     const [block] = result.content as { type: string; text: string }[];
@@ -185,13 +185,13 @@ describe('server › protocol-modern', () => {
     assert.equal('ttlMs' in result, false, 'a tool result is not cacheable');
   });
 
-  test('modern: a failing tool is still a complete result, flagged isError', () => {
+  test('modern: a failing tool is still a complete result, flagged isError', async () => {
     const original = ToolExecutor.execute;
     ToolExecutor.execute = () => {
       throw new Error('Forced failure');
     };
     try {
-      const result = resultOf(modern('tools/call', { name: 'list_skills', arguments: {} }));
+      const result = resultOf(await modern('tools/call', { name: 'list_skills', arguments: {} }));
       assertModernResult(result);
       assert.equal(result.isError, true);
     } finally {
@@ -199,12 +199,12 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: a tool that answers success: false is flagged isError, as text only', () => {
+  test('modern: a tool that answers success: false is flagged isError, as text only', async () => {
     const original = ToolExecutor.execute;
     const refusal = { success: false, skillId: 'qa-php', message: 'Failed to install skill' };
-    ToolExecutor.execute = () => refusal;
+    ToolExecutor.execute = () => Promise.resolve(refusal);
     try {
-      const result = resultOf(modern('tools/call', { name: 'list_skills', arguments: {} }));
+      const result = resultOf(await modern('tools/call', { name: 'list_skills', arguments: {} }));
       assertModernResult(result);
       assert.equal(result.isError, true);
       assert.equal(
@@ -219,21 +219,21 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: methods this revision does not define are not found', () => {
+  test('modern: methods this revision does not define are not found', async () => {
     for (const method of ['ping', 'notifications/initialized', 'resources/list', 'no/such']) {
-      const res = modern(method);
+      const res = await modern(method);
       assert.equal(res.result, undefined, method);
       assert.equal(res.error?.code, -32_601, method);
     }
   });
 
-  test('modern: initialize always selects the legacy handshake, even with modern _meta', () => {
-    const result = resultOf(send('initialize', { protocolVersion: MODERN, _meta: meta() }));
+  test('modern: initialize always selects the legacy handshake, even with modern _meta', async () => {
+    const result = resultOf(await send('initialize', { protocolVersion: MODERN, _meta: meta() }));
     assert.equal(result.protocolVersion, LATEST_LEGACY_PROTOCOL_VERSION);
     assert.equal(result.resultType, undefined);
   });
 
-  test('modern: every error code is a JSON-RPC one or a code the spec defines', () => {
+  test('modern: every error code is a JSON-RPC one or a code the spec defines', async () => {
     const allowed = new Set([-32_700, -32_600, -32_601, -32_602, -32_603, -32_022]);
     const requests: [string, unknown][] = [
       ['server/discover', undefined],
@@ -244,17 +244,17 @@ describe('server › protocol-modern', () => {
       ['ping', { _meta: meta() }],
     ];
     for (const [method, params] of requests) {
-      const code = send(method, params).error?.code;
+      const code = (await send(method, params)).error?.code;
       assert.ok(code === undefined || allowed.has(code), `${method}: ${code}`);
     }
   });
 
-  test('modern: a response cannot be changed to alter the next one', () => {
-    const first = resultOf(modern('server/discover'));
+  test('modern: a response cannot be changed to alter the next one', async () => {
+    const first = resultOf(await modern('server/discover'));
     (first.supportedVersions as string[]).push('2099-01-01');
     (first._meta?.[SERVER_INFO_KEY] as { name: string }).name = 'tampered';
     (first.capabilities as Record<string, unknown>).resources = {};
-    const second = resultOf(modern('server/discover'));
+    const second = resultOf(await modern('server/discover'));
     assert.deepEqual(second.supportedVersions, [MODERN]);
     assert.deepEqual(second.capabilities, { tools: {} });
     assertModernResult(second);

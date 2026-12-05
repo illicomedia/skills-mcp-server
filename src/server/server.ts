@@ -81,15 +81,19 @@ class FredoQaMcpServer {
   }
 
   /** One request, in the era it selects (a dual-era server, MCP 2026-07-28 versioning). */
-  handleRequest(request: JsonRpcRequest): JsonRpcResponse {
+  async handleRequest(request: JsonRpcRequest): Promise<JsonRpcResponse> {
     const { id, method, params } = request;
-    return isModernRequest(method, params)
+    return await (isModernRequest(method, params)
       ? this.#handleModern(id, method, params)
-      : this.#handleLegacy(id, method, params);
+      : this.#handleLegacy(id, method, params));
   }
 
   /** A request of the legacy era (MCP 2024-11-05, after or without `initialize`). */
-  #handleLegacy(id: JsonRpcId | undefined, method: string, params: Params): JsonRpcResponse {
+  #handleLegacy(
+    id: JsonRpcId | undefined,
+    method: string,
+    params: Params,
+  ): JsonRpcResponse | Promise<JsonRpcResponse> {
     switch (method) {
       case 'initialize':
         return initializeResult(id, params);
@@ -107,7 +111,11 @@ class FredoQaMcpServer {
   }
 
   /** A request of the modern era (MCP 2026-07-28): served from its own `_meta` alone. */
-  #handleModern(id: JsonRpcId | undefined, method: string, params: Params): JsonRpcResponse {
+  async #handleModern(
+    id: JsonRpcId | undefined,
+    method: string,
+    params: Params,
+  ): Promise<JsonRpcResponse> {
     const error = modernRequestError(params);
     if (error !== null) {
       return errorResponse(id, error.code, error.message, error.data);
@@ -118,7 +126,7 @@ class FredoQaMcpServer {
       case 'tools/list':
         return { jsonrpc: '2.0', id, result: cacheableResult({ tools: MODERN_TOOLS }) };
       case 'tools/call': {
-        const response = this.#callTool(id, params, this.#modernEra(params as JsonObject));
+        const response = await this.#callTool(id, params, this.#modernEra(params as JsonObject));
         return isObject(response.result)
           ? { ...response, result: completeResult(response.result) }
           : response;
@@ -163,7 +171,7 @@ class FredoQaMcpServer {
    * arguments' check, the user's confirmation, then the tool. A tool that fails is a result
    * flagged isError.
    */
-  #callTool(id: JsonRpcId | undefined, params: Params, era: Era): JsonRpcResponse {
+  async #callTool(id: JsonRpcId | undefined, params: Params, era: Era): Promise<JsonRpcResponse> {
     const call = resolveCall(params, era);
     if ('error' in call) {
       return call.invalidArguments
@@ -171,7 +179,7 @@ class FredoQaMcpServer {
         : errorResponse(id, INVALID_PARAMS, call.error);
     }
     try {
-      return this.#runTool(id, call, era);
+      return await this.#runTool(id, call, era);
     } catch (error) {
       const { name } = call.tool.definition;
       return toolError(id, `Error executing tool '${name}': ${errorMessage(error)}`);
@@ -179,7 +187,11 @@ class FredoQaMcpServer {
   }
 
   /** The confirmation step, then the tool; what either answers. */
-  #runTool(id: JsonRpcId | undefined, { tool, args }: ResolvedCall, era: Era): JsonRpcResponse {
+  async #runTool(
+    id: JsonRpcId | undefined,
+    { tool, args }: ResolvedCall,
+    era: Era,
+  ): Promise<JsonRpcResponse> {
     const gate = era.gate(tool, args);
     if ('error' in gate) {
       return errorResponse(id, gate.error.code, gate.error.message);
@@ -188,26 +200,34 @@ class FredoQaMcpServer {
       return { jsonrpc: '2.0', id, result: gate.answer };
     }
     const session = { ...era.session, licenseOptions: this.licenseOptions, catalog: this.catalog };
-    return era.result(id, ToolExecutor.execute(tool, args, session));
+    return era.result(id, await ToolExecutor.execute(tool, args, session));
   }
 
+  /**
+   * Serves stdio: one request at a time, in the order received, so answers keep that order and a
+   * call sees the session the previous one left (a license check makes a call wait on the network).
+   */
   startStdio(): void {
     const write = (output: string | null): void => {
       if (output !== null) {
         process.stdout.write(`${output}\n`);
       }
     };
+    let queue: Promise<void> = Promise.resolve();
+    const answer = (output: () => Promise<string | null> | string | null): void => {
+      queue = queue.then(async () => write(await output()));
+    };
     const framer = new LineFramer(
       MAX_REQUEST_BYTES,
-      (line) => write(this.handleLine(line)),
-      () => write(oversizeError()),
+      (line) => answer(() => this.handleLine(line)),
+      () => answer(oversizeError),
     );
     process.stdin.on('data', (chunk: Buffer) => framer.push(chunk));
     process.stdin.on('end', () => framer.end());
   }
 
   /** One line of the stdio protocol: the JSON to answer with, or null when no answer is due. */
-  handleLine(line: string): string | null {
+  async handleLine(line: string): Promise<string | null> {
     if (Buffer.byteLength(line, 'utf8') > MAX_REQUEST_BYTES) {
       return oversizeError();
     }
@@ -222,7 +242,7 @@ class FredoQaMcpServer {
           errorResponse(idFromUnknown(parsed), INVALID_REQUEST, 'Invalid Request'),
         );
       }
-      const response = this.handleRequest(parsed);
+      const response = await this.handleRequest(parsed);
       return parsed.id === undefined ? null : JSON.stringify(response);
     } catch (error) {
       const message = errorMessage(error);

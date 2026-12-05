@@ -30,6 +30,9 @@ async function ciGate(ctx, pkg, sha) {
   }
 }
 
+/** trust.ts ships no status key: every paid call of that build would fall back to the free tier (D42). */
+const NO_STATUS_KEY = /STATUS_PUBLIC_KEYS[^=]*=\s*Object\.freeze\(\{\s*\}\)/u;
+
 /** Problems that make a release unsafe. In dry-run they are reported, not thrown. */
 async function preflight(ctx, pkg, version, { dryRun }) {
   const problems = [];
@@ -62,6 +65,11 @@ async function preflight(ctx, pkg, version, { dryRun }) {
   const dependencies = dependencyProblem(ctx);
   if (dependencies) {
     problems.push(dependencies);
+  }
+  if (NO_STATUS_KEY.test(ctx.readFile(ctx.join(ctx.pkgDir, TRUST_FILE)) ?? '')) {
+    problems.push(
+      `${TRUST_FILE} lists no STATUS_PUBLIC_KEYS: paid tiers would never unlock. Add the public status key first.`,
+    );
   }
   if (problems.length > 0) {
     const report = problems.map((problem) => `  - ${problem}`).join('\n');

@@ -7,7 +7,7 @@ import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { runStdio } from '../helpers/mcp-fixture.ts';
 
 describe('server › server', () => {
-  test('MCP Server: Handles initialize handshake', () => {
+  test('MCP Server: Handles initialize handshake', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -15,13 +15,13 @@ describe('server › server', () => {
       method: 'initialize',
       params: {},
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 1);
     const result = res.result as { serverInfo: { name: string } };
     assert.strictEqual(result.serverInfo.name, '@illicomedia/skills-mcp-server');
   });
 
-  test('MCP Server: tools/list returns all registered MCP tools', () => {
+  test('MCP Server: tools/list returns all registered MCP tools', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -29,7 +29,7 @@ describe('server › server', () => {
       method: 'tools/list',
       params: {},
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     const { tools } = res.result as { tools: Array<{ name: string }> };
     assert.strictEqual(tools.length, 9);
     const names = tools.map((t) => t.name);
@@ -44,9 +44,9 @@ describe('server › server', () => {
     assert.ok(names.includes('get_version'));
   });
 
-  test('Server: handleRequest ping and initialized notifications', () => {
+  test('Server: handleRequest ping and initialized notifications', async () => {
     const server = new FredoQaMcpServer();
-    const pingRes = server.handleRequest({
+    const pingRes = await server.handleRequest({
       jsonrpc: '2.0',
       id: 10,
       method: 'ping',
@@ -54,7 +54,7 @@ describe('server › server', () => {
     assert.strictEqual(pingRes.id, 10);
     assert.deepStrictEqual(pingRes.result, {});
 
-    const initRes = server.handleRequest({
+    const initRes = await server.handleRequest({
       jsonrpc: '2.0',
       id: 11,
       method: 'notifications/initialized',
@@ -62,7 +62,7 @@ describe('server › server', () => {
     assert.strictEqual(initRes.id, 11);
   });
 
-  test('Server: handleRequest captures tool execution exceptions gracefully', () => {
+  test('Server: handleRequest captures tool execution exceptions gracefully', async () => {
     const server = new FredoQaMcpServer();
     // Pass an invalid project path or induce an error in tool execution
     const originalExecute = ToolExecutor.execute;
@@ -70,7 +70,7 @@ describe('server › server', () => {
       throw new Error('Forced execution failure');
     };
     try {
-      const res = server.handleRequest({
+      const res = await server.handleRequest({
         jsonrpc: '2.0',
         id: 99,
         method: 'tools/call',
@@ -113,9 +113,9 @@ describe('server › server', () => {
     assert.strictEqual(lines[1].error.code, -32_700);
   });
 
-  test('tools/call works without arguments', () => {
+  test('tools/call works without arguments', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    const response = server.handleRequest({
+    const response = await server.handleRequest({
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
@@ -124,16 +124,20 @@ describe('server › server', () => {
     assert.equal(response.error, undefined);
   });
 
-  test('stdio lines: size limit, blank lines, notifications, bad JSON, requests', () => {
+  test('stdio lines: size limit, blank lines, notifications, bad JSON, requests', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS);
-    const tooLong = JSON.parse(String(server.handleLine('x'.repeat(MAX_REQUEST_BYTES + 1))));
+    const tooLong = JSON.parse(String(await server.handleLine('x'.repeat(MAX_REQUEST_BYTES + 1))));
     assert.equal(tooLong.error.code, -32_700);
     assert.match(tooLong.error.message, /maximum allowed size/u);
-    assert.equal(server.handleLine('   '), null);
-    assert.equal(server.handleLine('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);
-    assert.match(String(server.handleLine('{oops')), /Parse error/u);
+    assert.equal(await server.handleLine('   '), null);
     assert.equal(
-      JSON.parse(String(server.handleLine('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'))).id,
+      await server.handleLine('{"jsonrpc":"2.0","method":"notifications/initialized"}'),
+      null,
+    );
+    assert.match(String(await server.handleLine('{oops')), /Parse error/u);
+    assert.equal(
+      JSON.parse(String(await server.handleLine('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')))
+        .id,
       1,
     );
   });

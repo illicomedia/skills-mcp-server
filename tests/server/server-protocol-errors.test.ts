@@ -4,9 +4,11 @@ import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 
 describe('server › server-protocol-errors', () => {
-  test('MCP Protocol Negative: missing method returns code -32600', () => {
+  test('MCP Protocol Negative: missing method returns code -32600', async () => {
     const server = new FredoQaMcpServer();
-    const res = JSON.parse(String(server.handleLine('{"jsonrpc":"2.0","id":100,"params":{}}'))) as {
+    const res = JSON.parse(
+      String(await server.handleLine('{"jsonrpc":"2.0","id":100,"params":{}}')),
+    ) as {
       id: number;
       error: { code: number; message: string };
     };
@@ -15,17 +17,17 @@ describe('server › server-protocol-errors', () => {
     assert.match(res.error.message, /Invalid Request/iu);
   });
 
-  test('MCP Protocol Negative: wrong jsonrpc version returns code -32600', () => {
+  test('MCP Protocol Negative: wrong jsonrpc version returns code -32600', async () => {
     const server = new FredoQaMcpServer();
     const res = JSON.parse(
-      String(server.handleLine('{"jsonrpc":"1.0","id":100,"method":"ping"}')),
+      String(await server.handleLine('{"jsonrpc":"1.0","id":100,"method":"ping"}')),
     ) as { id: number; error: { code: number; message: string } };
     assert.strictEqual(res.id, 100);
     assert.strictEqual(res.error.code, -32_600);
     assert.match(res.error.message, /Invalid Request/iu);
   });
 
-  test('MCP Protocol Negative: Unknown JSON-RPC method returns code -32601', () => {
+  test('MCP Protocol Negative: Unknown JSON-RPC method returns code -32601', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -33,17 +35,17 @@ describe('server › server-protocol-errors', () => {
       method: 'unsupported/method',
       params: {},
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 101);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_601);
     assert.match(res.error.message, /Method not found/iu);
   });
 
-  test('tools/call: an unknown tool is -32602 "Unknown tool", as the MCP tools page says', () => {
+  test('tools/call: an unknown tool is -32602 "Unknown tool", as the MCP tools page says', async () => {
     const server = new FredoQaMcpServer();
     for (const name of ['non_existent_tool_xyz', 'constructor', '__proto__', 'toString', '']) {
-      const res = server.handleRequest({
+      const res = await server.handleRequest({
         jsonrpc: '2.0',
         id: 102,
         method: 'tools/call',
@@ -54,10 +56,10 @@ describe('server › server-protocol-errors', () => {
     }
   });
 
-  test('tools/call: a name that is not a string, or arguments that are not an object, is -32602 (A53)', () => {
+  test('tools/call: a name that is not a string, or arguments that are not an object, is -32602 (A53)', async () => {
     const server = new FredoQaMcpServer();
-    const call = (params: Record<string, unknown>) =>
-      server.handleRequest({ jsonrpc: '2.0', id: 7, method: 'tools/call', params }).error;
+    const call = async (params: Record<string, unknown>) =>
+      (await server.handleRequest({ jsonrpc: '2.0', id: 7, method: 'tools/call', params })).error;
     // An array would be coerced to "verify_license" by a property lookup.
     for (const name of [
       ['verify_license'],
@@ -67,22 +69,22 @@ describe('server › server-protocol-errors', () => {
       { toString: () => 'get_version' },
     ]) {
       assert.deepEqual(
-        call({ name, arguments: {} }),
+        await call({ name, arguments: {} }),
         { code: -32_602, message: 'Invalid params: name must be a tool name (a string).' },
         JSON.stringify(name),
       );
     }
     for (const args of [[], 'x', 1, null, true]) {
       assert.deepEqual(
-        call({ name: 'get_version', arguments: args }),
+        await call({ name: 'get_version', arguments: args }),
         { code: -32_602, message: 'Invalid params: arguments must be an object.' },
         JSON.stringify(args),
       );
     }
-    assert.equal(call({ name: 'get_version' }), undefined, 'arguments may be left out');
+    assert.equal(await call({ name: 'get_version' }), undefined, 'arguments may be left out');
   });
 
-  test('MCP Protocol Negative: Missing required parameter returns code -32602', () => {
+  test('MCP Protocol Negative: Missing required parameter returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -93,14 +95,14 @@ describe('server › server-protocol-errors', () => {
         arguments: {}, // Missing required 'skill_id'
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 103);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
     assert.match(res.error.message, /Missing required parameter: 'skill_id'/iu);
   });
 
-  test('MCP Protocol Negative: Undeclared property violates additionalProperties: false with code -32602', () => {
+  test('MCP Protocol Negative: Undeclared property violates additionalProperties: false with code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -114,14 +116,14 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 104);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
     assert.match(res.error.message, /does not allow additional properties/iu);
   });
 
-  test('MCP Protocol Negative: String passed where boolean is expected returns code -32602', () => {
+  test('MCP Protocol Negative: String passed where boolean is expected returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -135,7 +137,7 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 105);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
@@ -145,7 +147,7 @@ describe('server › server-protocol-errors', () => {
     );
   });
 
-  test('MCP Protocol Negative: Number 0 passed where boolean is expected returns code -32602', () => {
+  test('MCP Protocol Negative: Number 0 passed where boolean is expected returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -159,7 +161,7 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 1051);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
@@ -169,7 +171,7 @@ describe('server › server-protocol-errors', () => {
     );
   });
 
-  test('MCP Protocol Negative: Number passed where string is expected returns code -32602', () => {
+  test('MCP Protocol Negative: Number passed where string is expected returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -182,7 +184,7 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 106);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
@@ -192,7 +194,7 @@ describe('server › server-protocol-errors', () => {
     );
   });
 
-  test('MCP Protocol Negative: String passed where array is expected returns code -32602', () => {
+  test('MCP Protocol Negative: String passed where array is expected returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -205,7 +207,7 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 107);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);
@@ -215,7 +217,7 @@ describe('server › server-protocol-errors', () => {
     );
   });
 
-  test('MCP Protocol Negative: Non-string item in array parameter returns code -32602', () => {
+  test('MCP Protocol Negative: Non-string item in array parameter returns code -32602', async () => {
     const server = new FredoQaMcpServer();
     const req: JsonRpcRequest = {
       jsonrpc: '2.0',
@@ -228,7 +230,7 @@ describe('server › server-protocol-errors', () => {
         },
       },
     };
-    const res = server.handleRequest(req);
+    const res = await server.handleRequest(req);
     assert.strictEqual(res.id, 108);
     assert.ok(res.error);
     assert.strictEqual(res.error.code, -32_602);

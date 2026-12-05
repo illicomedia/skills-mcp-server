@@ -24,12 +24,12 @@ function addSkills(project: string, skills: Record<string, string>): void {
 }
 
 /** Calls an MCP tool through the server's JSON-RPC handler: its text answer, and whether it failed. */
-export function callTool(
+export async function callTool(
   server: FredoQaMcpServer,
   name: string,
   args: Record<string, unknown> = {},
-): { isError: boolean; text: string } {
-  const res = server.handleRequest({
+): Promise<{ isError: boolean; text: string }> {
+  const res = await server.handleRequest({
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
@@ -40,12 +40,12 @@ export function callTool(
 }
 
 /** Calls an MCP tool through the server's JSON-RPC handler and returns its text answer. */
-export function callToolText(
+export async function callToolText(
   server: FredoQaMcpServer,
   name: string,
   args: Record<string, unknown> = {},
-): string {
-  return callTool(server, name, args).text;
+): Promise<string> {
+  return (await callTool(server, name, args)).text;
 }
 
 /**
@@ -53,14 +53,17 @@ export function callToolText(
  * get_skill_rules (an error, never a watermark), install_skill in preview and confirmed, and
  * sync_workspace_skills; and that nothing is written. Returns get_skill_rules' answer.
  */
-export function assertRefusedEverywhere(
+export async function assertRefusedEverywhere(
   dir: string,
   skillId: string,
   reason: RegExp,
   catalog?: SkillCatalog,
-): string {
+): Promise<string> {
   const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, catalog);
-  const answer = callTool(server, 'get_skill_rules', { skill_id: skillId, project_path: dir });
+  const answer = await callTool(server, 'get_skill_rules', {
+    skill_id: skillId,
+    project_path: dir,
+  });
   assert.equal(answer.isError, true);
   assert.match(answer.text, reason);
   assert.doesNotMatch(answer.text, /Provenance/u);
@@ -76,14 +79,30 @@ export function assertRefusedEverywhere(
   return answer.text;
 }
 
-/** Runs `run` in a fresh temporary folder, removed afterwards even when the test fails. */
-export function withTempDir(prefix: string, run: (dir: string) => void): void {
+/**
+ * Runs `run` in a fresh temporary folder, removed afterwards even when the test fails: at once for
+ * a synchronous `run`, once its promise settles for an asynchronous one.
+ */
+export function withTempDir(prefix: string, run: (dir: string) => Promise<unknown>): Promise<void>;
+export function withTempDir(prefix: string, run: (dir: string) => void): void;
+export function withTempDir(
+  prefix: string,
+  run: (dir: string) => unknown,
+): Promise<void> | undefined {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const remove = (): void => fs.rmSync(dir, { recursive: true, force: true });
+  let result: unknown;
   try {
-    run(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    result = run(dir);
+  } catch (error) {
+    remove();
+    throw error;
   }
+  if (result instanceof Promise) {
+    return result.then(() => undefined).finally(remove);
+  }
+  remove();
+  return undefined;
 }
 
 /** A Go project (go.mod) with fake installed skills, the setup the prune tests share. */

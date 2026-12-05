@@ -30,22 +30,44 @@ describe('security › capabilities', () => {
     assert.deepStrictEqual(reads, []);
   });
 
-  test('Capabilities: no network, no child processes, no dynamic code', () => {
+  test('Capabilities: no child processes, no dynamic code, no network module', () => {
     const forbidden =
-      /from 'node:(?:http|https|net|tls|dgram|dns|child_process|worker_threads|vm)'|\bfetch\(|\beval\(|new Function\(|\brequire\(/u;
+      /from 'node:(?:http|https|net|tls|dgram|dns|child_process|worker_threads|vm)'|\beval\(|new Function\(|\brequire\(|\bXMLHttpRequest\b|\bWebSocket\b/u;
     const offenders = shippedCode()
       .filter(({ code }) => forbidden.test(code))
       .map(({ file }) => file);
     assert.deepStrictEqual(offenders, []);
   });
 
-  test('Capabilities: the only URLs shipped are the declared links shown to people, never fetched', () => {
+  // D42: a paid license is confirmed with the website on every call. That check is the only
+  // network code, in one module, and it requests one pinned URL.
+  test('Capabilities: only the license status check uses the network (one audited module)', () => {
+    const users = shippedCode()
+      .filter(({ code }) => /\bfetch\b/u.test(code))
+      .map(({ file }) => file);
+    assert.deepStrictEqual(users, [path.join('license', 'status.js')]);
+  });
+
+  test('Capabilities: the status check requests one pinned HTTPS URL, POST only, no redirect', () => {
+    const code = fs.readFileSync(path.join(DIST, 'license', 'status.js'), 'utf8');
+    assert.deepStrictEqual(
+      [...code.matchAll(/https?:\/\/[^\s'"`)<>\\]+/gu)].map((m) => m[0]),
+      ['https://www.illicomedia.com/api/v1/license/status'],
+    );
+    assert.match(code, /method: 'POST'/u);
+    assert.match(code, /redirect: 'error'/u);
+    assert.match(code, /cache: 'no-store'/u);
+    assert.match(code, /AbortSignal\.timeout\(TIMEOUT_MS\)/u);
+  });
+
+  test('Capabilities: the only URLs shipped are the declared links, and the status URL', () => {
     const urls = new Set(
       shippedCode().flatMap(({ code }) =>
         [...code.matchAll(/https?:\/\/[^\s'"`)<>\\]+/gu)].map((m) => m[0].replace(/[.,]$/u, '')),
       ),
     );
     assert.deepStrictEqual(sortedText(urls), [
+      'https://www.illicomedia.com/api/v1/license/status',
       'https://www.illicomedia.com/qa-skills/',
       'https://www.illicomedia.com/qa-skills/pricing',
       'https://www.illicomedia.com/qa-skills/skills',

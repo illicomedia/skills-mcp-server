@@ -5,6 +5,7 @@
 
 import type { SkillTier } from '../skills/catalog.types.js';
 import type { TrustAnchors } from './keys.js';
+import type { StatusCheckOptions } from './status.js';
 
 /** How the tier was established: a verified signature, or free-tier fallback. */
 type LicenseKeyType = 'none' | 'signed';
@@ -45,4 +46,6 @@ export interface LicenseOptions {
   projectRoot?: string;
   /** The clock seat files are checked against, in milliseconds since the epoch: Date.now by default. */
   now?: () => number;
+  /** How a paid license is confirmed with the website (D42): the real service by default. */
+  status?: StatusCheckOptions;
 }

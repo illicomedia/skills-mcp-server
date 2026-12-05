@@ -19,12 +19,12 @@ import {
 describe('skills › installer', () => {
   const { root, project } = suiteProjects('fqa-installer-');
 
-  test('MCP Server: install_skill allows free skills without license key', () => {
+  test('MCP Server: install_skill allows free skills without license key', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // no license key
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-free-'));
     writeSkillSources(tmpDir, ['qa-go']);
     try {
-      const text = callToolText(server, 'install_skill', {
+      const text = await callToolText(server, 'install_skill', {
         skill_id: 'qa-go',
         project_path: tmpDir,
         confirm: true,
@@ -45,12 +45,12 @@ describe('skills › installer', () => {
     }
   });
 
-  test('MCP Server: install_skill without confirm returns preview and writes 0 files to disk', () => {
+  test('MCP Server: install_skill without confirm returns preview and writes 0 files to disk', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-preview-'));
     writeSkillSources(tmpDir, ['qa-go']);
     try {
-      const text = callToolText(server, 'install_skill', {
+      const text = await callToolText(server, 'install_skill', {
         skill_id: 'qa-go',
         project_path: tmpDir,
       });
@@ -66,10 +66,10 @@ describe('skills › installer', () => {
     }
   });
 
-  test('MCP Server: install_skill blocks paid skill without auth and reports required tier', () => {
+  test('MCP Server: install_skill blocks paid skill without auth and reports required tier', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG); // no license key
-    withTempDir('fredo-qa-test-paid-block-', (tmpDir) => {
-      const text = callToolText(server, 'install_skill', {
+    await withTempDir('fredo-qa-test-paid-block-', async (tmpDir) => {
+      const text = await callToolText(server, 'install_skill', {
         skill_id: 'qa-security',
         project_path: tmpDir,
       });
@@ -82,7 +82,7 @@ describe('skills › installer', () => {
     });
   });
 
-  test('MCP Server: install_skill succeeds for paid skill with valid license key', () => {
+  test('MCP Server: install_skill succeeds for paid skill with valid license key', async () => {
     const server = new FredoQaMcpServer(
       signedLicense({ licensee: 'acmecorp' }),
       TEST_LICENSE_OPTIONS,
@@ -91,7 +91,7 @@ describe('skills › installer', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fredo-qa-test-paid-ok-'));
     writeSkillSources(tmpDir, ['qa-security']);
     try {
-      const text = callToolText(server, 'install_skill', {
+      const text = await callToolText(server, 'install_skill', {
         skill_id: 'qa-security',
         project_path: tmpDir,
         confirm: true,

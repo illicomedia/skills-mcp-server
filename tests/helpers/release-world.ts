@@ -9,8 +9,10 @@ import { settled } from './settled.ts';
 /** The repository's lockfile as a release finds it. */
 const LOCKFILE = "lockfileVersion: '9.0'\n";
 
-/** The repository's trust.ts as a release finds it: the release date of the previous build. */
-const TRUST_TS = "export const RELEASE_DATE = '2026-10-23T00:00:00Z';\n";
+/** The repository's trust.ts as a release finds it: the previous build's date, and a status key. */
+const TRUST_TS =
+  "export const RELEASE_DATE = '2026-10-23T00:00:00Z';\n" +
+  "export const STATUS_PUBLIC_KEYS = Object.freeze({ 'status-1': 'PEM' });\n";
 
 export const NAME = '@illicomedia/skills-mcp-server';
 export const PKG_DIR = '/repo';
