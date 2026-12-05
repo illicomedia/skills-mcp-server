@@ -4,13 +4,13 @@ import process from 'node:process';
 
 const PROBE = '/api/v1/skills?locale=en';
 const TIMEOUT_MS = 3000;
-/** The origin `pnpm dev` serves in the skills repo (self-signed certificate). */
-const LOCAL_SITE = 'https://local.www.illicomedia.com:4174';
+/** `pnpm dev` in the skills repo serves here too (self-signed certificate, no hosts entry needed). */
+const LOCAL_SITE = 'https://localhost:4174';
 
 function reasonOf(error: unknown): string {
   const { cause } = error as { cause?: { code?: string } };
   const code = cause?.code ?? (error instanceof Error ? error.name : String(error));
-  return /CERT|SELF_SIGNED/u.test(code)
+  return /CERT|SELF_SIGNED|VERIFY/u.test(code)
     ? `${code}: the local certificate is self-signed, run with NODE_TLS_REJECT_UNAUTHORIZED=0`
     : code;
 }
