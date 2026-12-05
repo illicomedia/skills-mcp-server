@@ -35,11 +35,11 @@ describe('server › tool-list-skills', () => {
     const text = await listSkillsText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS));
     assert.match(text, /\| Skill \| Tier \| Access \| Category \| Description \|/u);
     assert.match(text, /11 accessible under FREE plan, 25 listed/u);
-    assert.match(text, /\| `qa-core` \| FREE \| ✅ Available \|/u);
-    assert.match(text, /\| `qa-security` \| PRO \| 🔒 Requires Pro license \|/u);
+    assert.match(text, /\| `qa-core` \| FREE \| Available \|/u);
+    assert.match(text, /\| `qa-security` \| PRO \| Requires Pro license \|/u);
     assert.match(
       text,
-      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/u,
+      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| Requires Enterprise license \|/u,
     );
     assert.match(text, /\.qa-license\.json/u);
   });
@@ -50,7 +50,7 @@ describe('server › tool-list-skills', () => {
     );
     assert.match(text, /11 accessible under FREE plan/u);
     assert.match(text, /could not be used/u);
-    assert.match(text, /🔒 Requires Pro license/u);
+    assert.match(text, /Requires Pro license/u);
   });
 
   test('MCP Server: list_skills under Pro tier unlocks Pro rows and keeps Enterprise rows locked', async () => {
@@ -60,10 +60,10 @@ describe('server › tool-list-skills', () => {
         TEST_LICENSE_OPTIONS,
       ),
     );
-    assert.match(text, /\| `qa-security` \| PRO \| ✅ Available \|/u);
+    assert.match(text, /\| `qa-security` \| PRO \| Available \|/u);
     assert.match(
       text,
-      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| 🔒 Requires Enterprise license \|/u,
+      /\| `qa-ai-infrastructure-compliance` \| ENTERPRISE \| Requires Enterprise license \|/u,
     );
   });
 
@@ -73,7 +73,7 @@ describe('server › tool-list-skills', () => {
       TEST_LICENSE_OPTIONS,
     );
     const text = await listSkillsText(server, { category: 'compliance' });
-    assert.ok(!text.includes('🔒'));
+    assert.ok(!text.includes('| Requires '));
     assert.ok(!text.includes('[!NOTE]'));
     assert.ok(!text.includes('`qa-core`'));
   });

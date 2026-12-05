@@ -52,11 +52,8 @@ function syncSummary(
   ];
   if (installed.length > 0) {
     const title = confirmed ? 'Successfully Installed' : 'Skills Ready to Install';
-    const mark = confirmed ? '✓' : '📋';
     const list = installed
-      .map(
-        (r) => `  - ${mark} **\`${r.skillId}\`** [${String(r.tier).toUpperCase()}]: ${r.skillName}`,
-      )
+      .map((r) => `  - **\`${r.skillId}\`** [${String(r.tier).toUpperCase()}]: ${r.skillName}`)
       .join('\n');
     sections.push(`### ${title} (${installed.length}):\n${list}\n\n`);
   }
@@ -64,7 +61,7 @@ function syncSummary(
     const list = skippedUnauthorized
       .map(
         (r) =>
-          `  - 🔒 **\`${r.skillId}\`** [${String(r.requiredTier).toUpperCase()}]: Authentication required (see below)`,
+          `  - **\`${r.skillId}\`** [${String(r.requiredTier).toUpperCase()}]: Authentication required (see below)`,
       )
       .join('\n');
     sections.push(
@@ -74,7 +71,7 @@ function syncSummary(
     );
   }
   if (failed.length > 0) {
-    const list = failed.map((r) => `  - ✗ **\`${r.skillId}\`**: ${r.message}`).join('\n');
+    const list = failed.map((r) => `  - **\`${r.skillId}\`**: ${r.message}`).join('\n');
     sections.push(`### Not Installed (${failed.length}):\n${list}\n\n`);
   }
   sections.push(

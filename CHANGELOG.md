@@ -36,6 +36,8 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 - Every "how to unlock a paid skill" message (`verify_license`, `get_skill_rules`, `install_skill`, `sync_workspace_skills`) names the license file first, then the `license_key` argument, and `set_license_key` only as the way of clients that use the `initialize` handshake: a `2026-07-28` client has none.
 - The published `package.json` no longer lists the GitHub repository tools (`github:check`, `github:apply`, `github:audit`): they manage the repository, not the package. Maintainers run `node scripts/github-settings.mjs --check` / `--apply` and `bash scripts/github-audit.sh`. A test keeps the published manifest free of install hooks (`preinstall`, `install`, `postinstall`, `prepare`, ...): installing the package runs nothing.
 - The package `author` is the owner's full name, Frédéric Charles Viallet.
+- Tool answers carry no emojis: `list_skills` says `Available` or `Requires Pro license` / `Requires Enterprise license`, and the install, sync and prune reports list skill names without symbols.
+- The provenance mark's token is an HMAC-SHA3-512 (key `fredo-qa-skills-provenance-v2`), no longer HMAC-SHA256: a copy installed by 4.0.0 carries a different token than one installed by 3.x on the same day.
 - Internal modules are reorganized: one module per concern, under a stricter lint.
 - The published `package.json` holds only what users and the registries read: the build scripts, the dev tools (`devDependencies`) and the package manager pin stay in the repository. A pnpm hook (`beforePacking` in `.pnpmfile.cjs`) keeps an allowlist of fields; a test fails on any `package.json` field that is neither published nor kept back, and the release rehearsal packs the same manifest.
 

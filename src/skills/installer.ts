@@ -101,7 +101,7 @@ function previewResult({
       'Files planned:\n' +
       `  - ${skillFilePath} (declarative quality directives & HMAC provenance watermark)\n` +
       `  - ${licenseFilePath} (${meta.tier.toUpperCase()} legal notice)\n\n` +
-      '⚠️ USER CONFIRMATION REQUIRED: Ask the developer for explicit confirmation in chat before modifying workspace files.\n' +
+      'USER CONFIRMATION REQUIRED: Ask the developer for explicit confirmation in chat before modifying workspace files.\n' +
       `Call 'install_skill' with 'confirm: true' only after the developer explicitly approves.`,
     promptRecommendation: `Ask developer: "Would you like me to install '${meta.name}' (${meta.id}) into .agents/skills/${meta.id}/?"`,
   };

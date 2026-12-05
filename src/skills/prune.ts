@@ -134,9 +134,9 @@ class PrunePlan {
 
   #previewMessage(): string {
     const unneededList = this.#unneeded
-      .map((s) => `  - 📦 **\`${s}\`** (Not detected in project files)`)
+      .map((s) => `  - **\`${s}\`** (Not detected in project files)`)
       .join('\n');
-    const retainedList = this.#retained.map((s) => `  - ✓ **\`${s}\`** (Active stack)`).join('\n');
+    const retainedList = this.#retained.map((s) => `  - **\`${s}\`** (Active stack)`).join('\n');
     let message = '# [DRY-RUN PREVIEW] Safe Skill Archiving (Prune)\n\n';
     message +=
       '> [!NOTE] **Non-Destructive Archiving**: Files will be moved to `.agents/.archive/`, not deleted.\n';
@@ -156,9 +156,9 @@ class PrunePlan {
 
   #archivedMessage(archived: string[], failed: string[]): string {
     const archivedList = archived
-      .map((s) => `  - 📦 **\`${s}\`** -> \`.agents/.archive/${s}/\``)
+      .map((s) => `  - **\`${s}\`** -> \`.agents/.archive/${s}/\``)
       .join('\n');
-    const retainedList = this.#retained.map((s) => `  - ✓ **\`${s}\`** (Active)`).join('\n');
+    const retainedList = this.#retained.map((s) => `  - **\`${s}\`** (Active)`).join('\n');
     let message = `# Fredo QA Skills: Successfully Archived (${archived.length})\n\n`;
     message +=
       '> [!NOTE] **Non-Destructive**: Skills have been moved from `.agents/skills/` to `.agents/.archive/`.\n';
@@ -170,7 +170,7 @@ class PrunePlan {
       message += `### Active Retained Skills (${this.#retained.length}):\n${retainedList}\n\n`;
     }
     if (failed.length > 0) {
-      message += `⚠️ Failed to move: ${failed.join(', ')}\n`;
+      message += `Warning: failed to move: ${failed.join(', ')}\n`;
     }
     return message;
   }

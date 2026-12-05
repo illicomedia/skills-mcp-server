@@ -63,11 +63,12 @@ describe('license › watermark', () => {
     assert.equal(
       markOf('LIC-2026-000123', 'qa-security'),
       // biome-ignore lint/security/noSecrets: a pinned canary token of a test mark, not a secret.
-      '<!-- Fredo QA Skills Provenance: License=LIC-2026-000123; Skill=qa-security; Token=efc5367951c31aa6; Copyright (c) Frédéric Charles Viallet -->',
+      '<!-- Fredo QA Skills Provenance: License=LIC-2026-000123; Skill=qa-security; Token=da496a991091ea73; Copyright (c) Frédéric Charles Viallet -->',
     );
     assert.equal(
       markOf(undefined, 'qa-core'),
-      '<!-- Fredo QA Skills Provenance: License=community; Skill=qa-core; Token=22ff75f77f763e38; Copyright (c) Frédéric Charles Viallet -->',
+      // biome-ignore lint/security/noSecrets: a pinned canary token of a test mark, not a secret.
+      '<!-- Fredo QA Skills Provenance: License=community; Skill=qa-core; Token=e8c334a2b1370b11; Copyright (c) Frédéric Charles Viallet -->',
     );
   });
 
@@ -77,7 +78,7 @@ describe('license › watermark', () => {
       markOf('LIC-2026-000123', 'qa-security', later),
       markOf('LIC-2026-000123', 'qa-security'),
     );
-    assert.match(markOf('LIC-2026-000123', 'qa-security', NEXT_DAY), /Token=2e93827641619203;/u);
+    assert.match(markOf('LIC-2026-000123', 'qa-security', NEXT_DAY), /Token=0e3f5acb997707ea;/u);
   });
 
   test('the mark carries the license id, never a name or an email; without a license, "community"', () => {

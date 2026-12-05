@@ -12,7 +12,7 @@ import { dayOf } from '../dates.js';
 import type { LicenseValidationResult } from './license.types.js';
 
 /** Key of the canary token's HMAC: public by design (see the module header). */
-const CANARY_KEY = 'fredo-qa-skills-provenance-v1';
+const CANARY_KEY = 'fredo-qa-skills-provenance-v2';
 
 /** Hex characters of the HMAC kept in a mark. */
 const TOKEN_LENGTH = 16;
@@ -85,7 +85,7 @@ class ProvenanceWatermark {
     }
     const license = Array.from(provenance, (char) => (LICENSE_ID.test(char) ? char : '_')).join('');
     const token = crypto
-      .createHmac('sha256', CANARY_KEY)
+      .createHmac('sha3-512', CANARY_KEY)
       .update(`${license}:${skillId}:${day}`)
       .digest('hex')
       .slice(0, TOKEN_LENGTH);
