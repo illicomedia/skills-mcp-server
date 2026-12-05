@@ -1,8 +1,8 @@
 Feature: The live website answers what the server sends people to (D39, local run only)
   As a user following the server's answers, I want every link, page and download to work in
   production, and as a customer, I want the license the website issued to work offline.
-  The suite makes the requests (GET only); the server under test stays offline (D32).
-  Runs when FQA_E2E_LIVE=1; skipped, with that reason, anywhere else (CI never depends on it).
+  Suite: tests/e2e/website.test.ts, against the local website (pnpm dev in the skills repo) or
+  FQA_E2E_SITE; skipped with a console warning when it does not answer (CI never depends on it).
 
   Scenario: WEB-01 Every link the server gives out answers over HTTPS
     Given the links of the packed server: pricing, help, the product page, and the skill page of every catalog skill
@@ -21,7 +21,7 @@ Feature: The live website answers what the server sends people to (D39, local ru
   Scenario: WEB-04 A free skill downloaded from the website installs and serves its rules
     Given an empty project
     When the suite downloads "/api/v1/skills/qa-core/download" and unpacks it as the skill page says
-    Then the archive holds SKILL.md and LICENSE
+    Then the archive holds SKILL.md and LICENSE (and may hold its manifest and integrity files)
     And "install_skill" for "qa-core", confirmed, writes both files
     And "get_skill_rules" for "qa-core" returns the downloaded SKILL.md
 
@@ -33,11 +33,21 @@ Feature: The live website answers what the server sends people to (D39, local ru
     When the suite requests "/api/v1/skills/qa-security/download" without signing in
     Then the website refuses it with "auth_required" and no archive
 
-  Scenario: WEB-07 The license schema the server names is the one it ships
-    When the suite requests the license schema URL the server gives
-    Then the JSON answer equals the package's schemas/qa-license-v1.schema.json
+  Scenario: WEB-07 The schemas the server names are the ones it ships
+    When the suite requests each schema URL the server gives: license v1, license v2, skills catalog v1
+    Then each JSON answer equals the package's file in schemas/
 
-  Scenario: WEB-08 The license the website issued verifies in the packed production build
-    Given the owner's license file
-    When the client calls the tool "verify_license" with {}
-    Then the answer gives the license's tier, and its license id, never a name or an email
+  Scenario: WEB-08 The license the website issued verifies offline
+    Given a license file the website issued (FQA_E2E_LICENSE; FQA_E2E_LICENSE_KEY for a dev website's key)
+    When the built server checks it
+    Then it is valid, paid, and carries the license id the file states
+
+  Scenario: WEB-09 The website confirms a paid call (D42), and only for a build that trusts its status key
+    Given the same license (FQA_E2E_STATUS_KEY for a dev website's status key)
+    When the built server confirms it with the website's status endpoint
+    Then the license keeps its tier
+    And a build that ships only the production status key gets the free tier from a dev website
+
+  Scenario: WEB-10 The status endpoint answers an unknown license with a signed "unknown"
+    When the suite posts an unknown license id and a fresh nonce to "/api/v1/license/status"
+    Then the answer is 200, "unknown", echoes the nonce and is signed

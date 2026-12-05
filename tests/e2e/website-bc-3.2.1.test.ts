@@ -4,7 +4,7 @@
 // Runs against the local website (tests/helpers/website.ts) or FQA_BC_321_SITE=<origin>; when it does
 // not answer, the suite is skipped with a console warning. [FQA_BC_321_LICENSE=<license.json>]
 //   pnpm exec node --test tests/e2e/website-bc-3.2.1.test.ts
-// The local website (self-signed certificate) needs NODE_TLS_REJECT_UNAUTHORIZED=0 as well.
+// The local website (mkcert certificate) needs NODE_USE_SYSTEM_CA=1 as well.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,14 +13,19 @@ import path from 'node:path';
 import process from 'node:process';
 import { after, before, describe, test } from 'node:test';
 import { type JsonRpcMessage, StdioMcpClient } from '../helpers/stdio-client.ts';
-import { websiteUnderTest } from '../helpers/website.ts';
+import {
+  assertPagesAnswer,
+  get,
+  onSite,
+  PRODUCTION,
+  websiteUnderTest,
+} from '../helpers/website.ts';
 
 const { origin: SITE, skip: SITE_SKIP } = await websiteUnderTest(
   'FQA_BC_321_SITE',
   'e2e website-bc-3.2.1',
 );
 const LICENSE = process.env.FQA_BC_321_LICENSE;
-const PRODUCTION = 'https://www.illicomedia.com';
 const PACKAGE = '@illicomedia/skills-mcp-server';
 const TOOLS = [
   'get_skill_rules',
@@ -37,18 +42,6 @@ const TOOLS = [
 interface CatalogSkill {
   id: string;
   tier: string;
-}
-
-/** A production URL 3.2.1 gives out, on the website under test. */
-const onSite = (url: string): string => `${SITE}${url.slice(PRODUCTION.length)}`;
-
-async function get(url: string): Promise<{ status: number; type: string; body: Buffer }> {
-  const response = await fetch(url, { redirect: 'follow' });
-  return {
-    status: response.status,
-    type: response.headers.get('content-type') ?? '',
-    body: Buffer.from(await response.arrayBuffer()),
-  };
 }
 
 /** The text of a tool's answer; fails the test on a protocol error. */
@@ -115,17 +108,11 @@ describe('e2e › website-bc-3.2.1', {
       `${PRODUCTION}/qa-skills/pricing`,
       ...catalog.map((skill) => `${PRODUCTION}/qa-skills/skills/${skill.id}`),
     ];
-    const pages = await Promise.all(
-      links.map(async (link) => ({ link, page: await get(onSite(link)) })),
-    );
-    for (const { link, page } of pages) {
-      assert.equal(page.status, 200, link);
-      assert.match(page.type, /^text\/html/u, link);
-    }
+    await assertPagesAnswer(SITE, links);
   });
 
   test('BC3-03 The license schema 3.2.1 names is the one it ships', async () => {
-    const served = await get(onSite(`${PRODUCTION}/schemas/qa-license-v1.schema.json`));
+    const served = await get(onSite(SITE, `${PRODUCTION}/schemas/qa-license-v1.schema.json`));
     assert.equal(served.status, 200);
     // The package ships no schema file, only its URL: the schema of record is the release tag's.
     const shipped = execFileSync('git', ['show', 'v3.2.1:schemas/qa-license-v1.schema.json'], {
