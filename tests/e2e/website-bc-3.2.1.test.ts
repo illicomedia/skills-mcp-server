@@ -1,9 +1,10 @@
 // TEMPORARY: backward compatibility with MCP 3.2.1 (tests/e2e/features/12-website-bc-3.2.1.feature).
 // When 3.2.1 is deprecated, delete this file, that feature and its README row.
 //
-// Local run only: FQA_BC_321_SITE=<website origin> [FQA_BC_321_LICENSE=<license.json>]
+// Runs against the local website (tests/helpers/website.ts) or FQA_BC_321_SITE=<origin>; when it does
+// not answer, the suite is skipped with a console warning. [FQA_BC_321_LICENSE=<license.json>]
 //   pnpm exec node --test tests/e2e/website-bc-3.2.1.test.ts
-// A local website (self-signed certificate) needs NODE_TLS_REJECT_UNAUTHORIZED=0 as well.
+// The local website (self-signed certificate) needs NODE_TLS_REJECT_UNAUTHORIZED=0 as well.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,8 +13,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { after, before, describe, test } from 'node:test';
 import { type JsonRpcMessage, StdioMcpClient } from '../helpers/stdio-client.ts';
+import { websiteUnderTest } from '../helpers/website.ts';
 
-const SITE = process.env.FQA_BC_321_SITE?.replace(/\/+$/u, '');
+const { origin: SITE, skip: SITE_SKIP } = await websiteUnderTest(
+  'FQA_BC_321_SITE',
+  'e2e website-bc-3.2.1',
+);
 const LICENSE = process.env.FQA_BC_321_LICENSE;
 const PRODUCTION = 'https://www.illicomedia.com';
 const PACKAGE = '@illicomedia/skills-mcp-server';
@@ -54,7 +59,7 @@ function textOf(answer: JsonRpcMessage): { text: string; isError: boolean } {
 }
 
 describe('e2e › website-bc-3.2.1', {
-  skip: SITE ? false : 'set FQA_BC_321_SITE to the website origin to run (local run only)',
+  skip: SITE_SKIP,
 }, () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-bc-321-'));
   const project = path.join(work, 'project');
