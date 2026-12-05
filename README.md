@@ -119,15 +119,15 @@ These tools modify files or directory structures in the target project's `.agent
 
 | Tool Name | Type | Parameters | Description |
 |---|---|---|---|
-| `list_skills` | 🔍 Read-Only | `{ category?: string }` | Lists the whole built-in catalog with tier and category, and marks which skills your current license unlocks. |
-| `get_skill_rules` | 🔍 Read-Only | `{ skill_id: string, project_path?: string }` | Returns the `SKILL.md` of a skill you have already downloaded into the project (e.g. `qa-security`, `qa-accessibility`), if your license covers its tier. Fails with instructions when the file is missing. |
-| `quick_check` | 🔍 Traversal | `{ project_path: string, confirm?: boolean }` | Preflight audit for AI agents. Evaluates 5 domains across 8 language stacks plus a generic fallback. **Requires `confirm: true`** to scan directory files; otherwise returns scope preview. |
-| `install_skill` | ✏️ Mutating | `{ skill_id: string, project_path?: string, license_key?: string, confirm?: boolean }` | Installs a skill into `.agents/skills/<skill_id>/`. **Requires `confirm: true`** to write files; otherwise returns a safe preview. |
-| `sync_workspace_skills` | ✏️ Mutating | `{ project_path?: string, skills?: string[], license_key?: string, confirm?: boolean }` | Auto-detects project stack and installs matching skills. **Requires `confirm: true`** to write files; otherwise returns a dry-run preview. |
-| `prune_skills` | 📦 Archiving | `{ project_path?: string, keep_skills?: string[], confirm?: boolean }` | Safely archives unneeded skills from `.agents/skills/` to `.agents/.archive/` based on project stacks. **Non-destructive** (moves files). **Requires `confirm: true`**; otherwise returns safe preview. |
-| `verify_license` | 🔍 In-Memory | `{ license_key?: string }` | Validates the license signature, tier (Free, Pro, Enterprise), licensee, expiration, and version retention status. |
-| `set_license_key` | ⚙️ In-Memory | `{ license_key: string }` | Legacy clients only (`initialize`; a `2026-07-28` request has no session). Sets the signed license file (path or JSON content) in memory for the active session without restarting. A license that does not verify is reported and leaves the session license unchanged (`sessionUpdated: false`). |
-| `get_version` | 🔍 In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2026-07-28`; `supportedProtocolVersions` lists `2026-07-28` and `2024-11-05`), Node runtime, skills catalog count, `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`), and `releasedOn`. A build more than 90 days old also gives `updateAdvice` (here, in `verify_license` and on the startup line): the server never asks for its own updates, so it says a newer version is probably available, with the exact update commands. |
+| `list_skills` | Read-Only | `{ category?: string }` | Lists the whole built-in catalog with tier and category, and marks which skills your current license unlocks. |
+| `get_skill_rules` | Read-Only | `{ skill_id: string, project_path?: string }` | Returns the `SKILL.md` of a skill you have already downloaded into the project (e.g. `qa-security`, `qa-accessibility`), if your license covers its tier. Fails with instructions when the file is missing. |
+| `quick_check` | Traversal | `{ project_path: string, confirm?: boolean }` | Preflight audit for AI agents. Evaluates 5 domains across 8 language stacks plus a generic fallback. **Requires `confirm: true`** to scan directory files; otherwise returns scope preview. |
+| `install_skill` | Mutating | `{ skill_id: string, project_path?: string, license_key?: string, confirm?: boolean }` | Installs a skill into `.agents/skills/<skill_id>/`. **Requires `confirm: true`** to write files; otherwise returns a safe preview. |
+| `sync_workspace_skills` | Mutating | `{ project_path?: string, skills?: string[], license_key?: string, confirm?: boolean }` | Auto-detects project stack and installs matching skills. **Requires `confirm: true`** to write files; otherwise returns a dry-run preview. |
+| `prune_skills` | Archiving | `{ project_path?: string, keep_skills?: string[], confirm?: boolean }` | Safely archives unneeded skills from `.agents/skills/` to `.agents/.archive/` based on project stacks. **Non-destructive** (moves files). **Requires `confirm: true`**; otherwise returns safe preview. |
+| `verify_license` | In-Memory | `{ license_key?: string }` | Validates the license signature, tier (Free, Pro, Enterprise), licensee, expiration, and version retention status. |
+| `set_license_key` | In-Memory | `{ license_key: string }` | Legacy clients only (`initialize`; a `2026-07-28` request has no session). Sets the signed license file (path or JSON content) in memory for the active session without restarting. A license that does not verify is reported and leaves the session license unchanged (`sessionUpdated: false`). |
+| `get_version` | In-Memory | `{}` | Returns the active package version (e.g. `3.1.0`), MCP revisions implemented (latest `2026-07-28`; `supportedProtocolVersions` lists `2026-07-28` and `2024-11-05`), Node runtime, skills catalog count, `helpUrl`, the website to visit in case of a problem (`https://www.illicomedia.com/qa-skills/`), and `releasedOn`. A build more than 90 days old also gives `updateAdvice` (here, in `verify_license` and on the startup line): the server never asks for its own updates, so it says a newer version is probably available, with the exact update commands. |
 
 ---
 
@@ -194,27 +194,27 @@ During rapid **vibe coding**, simply prompt the assistant naturally in chat:
 ### 1. Preflight Codebase Audit
 > **Prompt:** *"Audit this repository before I commit my work."*  
 > **Prompt:** *"Run a quick preflight sanity check on this codebase."*  
-> 🤖 **What happens:** The agent triggers `quick_check`. It inspects repository governance, test suites, secret hygiene, lockfiles, and CI configuration across your tech stack in milliseconds, reporting readiness and any blocker or warning findings.
+> **What happens:** The agent triggers `quick_check`. It inspects repository governance, test suites, secret hygiene, lockfiles, and CI configuration across your tech stack in milliseconds, reporting readiness and any blocker or warning findings.
 
 ### 2. Auto-Detecting Stack & Installing Skills
 > **Prompt:** *"Detect the tech stack of this project and install the matching QA engineering skills."*  
 > **Prompt:** *"Set up standard QA quality gates for this TypeScript and Python repository."*  
-> 🤖 **What happens:** The agent asks for your approval (`confirm: true`), runs `sync_workspace_skills`, and copies the matching engineering profiles (e.g., `qa-javascript-typescript`, `qa-python`) into `.agents/skills/`. This works for skills whose files you have already downloaded into the project (see "Skill files are not bundled" above) and, for Pro and Enterprise skills such as `qa-security`, only with a valid license; the others are reported as not installed.
+> **What happens:** The agent asks for your approval (`confirm: true`), runs `sync_workspace_skills`, and copies the matching engineering profiles (e.g., `qa-javascript-typescript`, `qa-python`) into `.agents/skills/`. This works for skills whose files you have already downloaded into the project (see "Skill files are not bundled" above) and, for Pro and Enterprise skills such as `qa-security`, only with a valid license; the others are reported as not installed.
 
 ### 3. Enforcing Deterministic Engineering Contracts
 > **Prompt (Free):** *"Apply the `qa-rust` (or `qa-javascript-typescript`) `standard` gate to this module—zero suppressions—and output the `qa-core` evidence block."*  
 > **Prompt (Pro):** *"Audit this frontend against `qa-accessibility` (WCAG 2.2 AA) and `qa-gdpr-rgpd` (CNIL equal accept/refuse & Art. 13 forms) and fix every blocker."*  
-> 🤖 **What happens:** Rather than relying on generic LLM advice or taking shortcuts, the agent calls `get_skill_rules` to load, from the skill files you downloaded, the exact profile thresholds, toolchain flags, exception rules, and mandatory `qa-core` evidence format before writing or validating code.
+> **What happens:** Rather than relying on generic LLM advice or taking shortcuts, the agent calls `get_skill_rules` to load, from the skill files you downloaded, the exact profile thresholds, toolchain flags, exception rules, and mandatory `qa-core` evidence format before writing or validating code.
 
 ### 4. Cleaning Up Unused Skills (Archiving)
 > **Prompt:** *"Clean up any installed QA skills that don't match our active stack."*  
 > **Prompt:** *"Prune unneeded skills from our .agents directory."*  
-> 🤖 **What happens:** The agent invokes `prune_skills` with `confirm: true`. Skills not matching the current stack are safely moved to `.agents/.archive/` (non-destructive archiving) to keep the AI context window lean.
+> **What happens:** The agent invokes `prune_skills` with `confirm: true`. Skills not matching the current stack are safely moved to `.agents/.archive/` (non-destructive archiving) to keep the AI context window lean.
 
 ### 5. Checking License & Commercial Skills
 > **Prompt:** *"Verify our Fredo QA license status and expiration."*  
 > **Prompt:** *"Check if our Pro skills are activated."*  
-> 🤖 **What happens:** The agent calls `verify_license` to validate the license signature, tier, licensee details, and version retention status.
+> **What happens:** The agent calls `verify_license` to validate the license signature, tier, licensee details, and version retention status.
 
 ---
 

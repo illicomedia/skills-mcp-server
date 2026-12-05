@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | :--- | :--- |
-| Latest major version (`latest` on npm), newest patch | ✅ All fixes |
-| Older major versions | ❌ End of life as soon as the next major ships, and deprecated on npm with the version to use instead |
+| Latest major version (`latest` on npm), newest patch | Yes, all fixes |
+| Older major versions | No: end of life as soon as the next major ships, and deprecated on npm with the version to use instead |
 
 Since 3.0.1, only the latest major is supported: 1.x and 2.x are end of life. (3.0.0 had announced
 six months of security fixes for 2.x; that window is withdrawn so that every user runs the
