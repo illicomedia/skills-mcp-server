@@ -177,6 +177,6 @@ export function fakeWorld(overrides: Partial<World> = {}) {
 export const PKG: Pkg = {
   name: NAME,
   version: '1.4.0',
-  files: ['dist', 'README.md', 'CHANGELOG.md', 'LICENSE'],
+  files: ['dist', '!dist/**/*.d.ts', 'README.md', 'CHANGELOG.md', 'LICENSE'],
   repository: { type: 'git', url: 'git+https://github.com/illicomedia/skills-mcp-server.git' },
 };

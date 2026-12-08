@@ -143,7 +143,8 @@ export function rehearse(ctx, pkg, { tarballDir }) {
   const work = ctx.makeTempDir();
   const out = ctx.makeTempDir();
   try {
-    for (const file of pkg.files) {
+    // "!..." entries are exclusions, not paths: npm pack applies them from the copied manifest
+    for (const file of pkg.files.filter((entry) => !entry.startsWith('!'))) {
       ctx.copy(ctx.join(ctx.pkgDir, file), ctx.join(work, file));
     }
     ctx.writeFile(ctx.join(work, 'package.json'), `${JSON.stringify(rehearsal, null, 2)}\n`);

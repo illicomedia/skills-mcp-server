@@ -82,17 +82,17 @@ describe('scripts › release › ci', () => {
     dirs.set('packed', ['illicomedia-skills-mcp-server-1.4.0.tgz']);
     const source = { ...PKG, scripts: { build: 'tsc' }, devDependencies: { tool: '1.0.0' } };
     rehearse(ctx, source, { tarballDir: 'packed' });
+    // what is copied are the paths; npm pack applies the exclusions ("!...") from the manifest
     for (const file of PKG.files as string[]) {
-      assert.ok(
-        calls.some((call) => call.startsWith(`copy /repo/${file} `)),
-        file,
-      );
+      const copiedFile = calls.some((call) => call.startsWith(`copy /repo/${file} `));
+      assert.strictEqual(copiedFile, !file.startsWith('!'), file);
     }
     const copied = [...files.entries()].find(
       ([file]) => file.endsWith('/package.json') && file !== '/repo/package.json',
     );
     const rehearsed = JSON.parse(copied?.[1] as string);
     assert.strictEqual(rehearsed.version, '1.4.0-ci.42.2');
+    assert.deepStrictEqual(rehearsed.files, PKG.files);
     // the rehearsal packs the manifest that is published: no scripts, no dev tools
     assert.strictEqual(rehearsed.scripts, undefined);
     assert.strictEqual(rehearsed.devDependencies, undefined);
