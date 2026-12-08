@@ -6,6 +6,8 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+## 4.0.0 - 2026-12-08
+
 ### Added
 
 - The skills catalog is the one the website exports from its manifests (`/mcp/skills-catalog.json`, written by the skills repository's `export-mcp-catalog.php`), no longer interim data: 26 skills, with `qa-css` 1.0.0 (free) added and 16 skills at their published versions (`qa-core` 1.11.0, CRA, IAM/SSO, health data and PCI DSS 2.0.0, among others). The versions pinned before stay accepted, with a notice naming the current one. The e2e scenario WEB-02 checks that the website's export is byte for byte the catalog the package ships.
