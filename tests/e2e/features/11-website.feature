@@ -13,6 +13,7 @@ Feature: The live website answers what the server sends people to (D39, local ru
     When the suite requests "/api/v1/skills?locale=en"
     Then it lists exactly the skill ids of the packed catalog, each with the same tier
     And "/api/v1/skills/<id>?locale=en" answers 200 for every catalog skill
+    And "/mcp/skills-catalog.json" is byte for byte the catalog the package ships
 
   Scenario: WEB-03 Searching the website finds the skills by name
     When the suite searches the website for "security"

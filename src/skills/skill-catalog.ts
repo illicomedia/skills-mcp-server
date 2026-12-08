@@ -14,7 +14,7 @@ const SKILLS_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 const CATALOG_FILE = 'skills-catalog.json';
 
-/** Largest catalog accepted (25 skills take about 20 KiB). */
+/** Largest catalog accepted (about 1 KiB a skill). */
 const MAX_CATALOG_BYTES = 1_048_576;
 
 /** The skill tiers each license tier unlocks. */

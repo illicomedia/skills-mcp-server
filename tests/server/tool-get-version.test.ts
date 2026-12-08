@@ -6,6 +6,7 @@ import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { SERVER_VERSION } from '../../dist/version.js';
 import { signedSeat, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
+import { planCounts } from '../helpers/skill-fixture.ts';
 
 /** Seat dates come from the real clock here: the server reads it. */
 const MONTH = 30 * 86_400_000;
@@ -68,7 +69,7 @@ describe('server › tool-get-version', () => {
     assert.strictEqual(parsed.package, '@illicomedia/skills-mcp-server');
     assert.strictEqual(parsed.protocolVersion, '2026-07-28');
     assert.deepEqual(parsed.supportedProtocolVersions, ['2026-07-28', '2024-11-05']);
-    assert.strictEqual(parsed.skillsCount, 25);
+    assert.strictEqual(parsed.skillsCount, planCounts().enterprise);
     assert.strictEqual(parsed.licenseTier, 'FREE');
   });
 

@@ -5,7 +5,11 @@ import { describe, test } from 'node:test';
 import { SKILL_CATALOG, SkillCatalog } from '../../dist/skills/skill-catalog.js';
 import { catalogProblems } from '../../scripts/catalog/check.mjs';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
-import { SHIPPED_CATALOG_FILE as SHIPPED_FILE, shippedCatalog } from '../helpers/skill-fixture.ts';
+import {
+  planCounts,
+  SHIPPED_CATALOG_FILE as SHIPPED_FILE,
+  shippedCatalog,
+} from '../helpers/skill-fixture.ts';
 
 describe('skills › skill-catalog', () => {
   const { root } = suiteProjects('fqa-skill-catalog-');
@@ -14,11 +18,12 @@ describe('skills › skill-catalog', () => {
     assert.deepEqual(catalogProblems(shippedCatalog()), []);
   });
 
-  test('the shipped catalog: 25 skills by tier, found by id, deeply frozen', () => {
-    assert.equal(SKILL_CATALOG.all.length, 25);
-    assert.equal(SKILL_CATALOG.availableTo('free').length, 11);
-    assert.equal(SKILL_CATALOG.availableTo('pro').length, 19);
-    assert.equal(SKILL_CATALOG.availableTo('enterprise').length, 25);
+  test('the shipped catalog: its skills by tier, found by id, deeply frozen', () => {
+    const plan = planCounts();
+    assert.equal(SKILL_CATALOG.all.length, plan.enterprise);
+    assert.equal(SKILL_CATALOG.availableTo('free').length, plan.free);
+    assert.equal(SKILL_CATALOG.availableTo('pro').length, plan.pro);
+    assert.equal(SKILL_CATALOG.availableTo('enterprise').length, plan.enterprise);
     assert.equal(SKILL_CATALOG.find('qa-core')?.tier, 'free');
     assert.equal(SKILL_CATALOG.has('qa-core'), true);
     assert.equal(SKILL_CATALOG.find('qa-unknown'), undefined);

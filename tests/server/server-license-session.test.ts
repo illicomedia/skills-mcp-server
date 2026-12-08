@@ -7,7 +7,7 @@ import type { JsonRpcRequest } from '../../dist/server/protocol.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
-import { writeSkillSources } from '../helpers/skill-fixture.ts';
+import { planCounts, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › server-license-session', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fqa-session-'));
@@ -198,6 +198,9 @@ describe('server › server-license-session', () => {
     };
     const res2 = await server.handleRequest(req2);
     const text2 = (res2.result as { content: Array<{ text: string }> }).content[0].text;
-    assert.match(text2, /25 accessible under ENTERPRISE plan/u);
+    assert.match(
+      text2,
+      new RegExp(`${planCounts().enterprise} accessible under ENTERPRISE plan`, 'u'),
+    );
   });
 });

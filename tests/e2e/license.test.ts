@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText as callTool, withTempDir } from '../helpers/mcp-fixture.ts';
-import { FIXTURE_CATALOG, writeSkillSources } from '../helpers/skill-fixture.ts';
+import { FIXTURE_CATALOG, planCounts, writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('e2e › license', () => {
   const CLI = fileURLToPath(new URL('../../dist/index.js', import.meta.url));
@@ -78,7 +78,10 @@ describe('e2e › license', () => {
       assert.equal(status.customer, 'Example Licensee Ltd');
       assert.equal(status.licenseId, 'LIC-2026-000123');
 
-      assert.match(await callTool(server, 'list_skills'), /25 accessible under ENTERPRISE plan/u);
+      assert.match(
+        await callTool(server, 'list_skills'),
+        new RegExp(`${planCounts().enterprise} accessible under ENTERPRISE plan`, 'u'),
+      );
 
       const install = JSON.parse(
         await callTool(server, 'install_skill', {

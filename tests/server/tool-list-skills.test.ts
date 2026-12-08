@@ -3,12 +3,17 @@ import test, { describe } from 'node:test';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
 import { signedLicense, TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
 import { callToolText } from '../helpers/mcp-fixture.ts';
+import { planCounts } from '../helpers/skill-fixture.ts';
+
+const PLAN = planCounts();
+const opened = (count: number, plan: string, listed = ''): RegExp =>
+  new RegExp(`${count} accessible under ${plan} plan${listed}`, 'u');
 
 describe('server › tool-list-skills', () => {
-  test('MCP Server: list_skills under Free tier returns exactly 11 MIT skills', async () => {
+  test('MCP Server: list_skills under Free tier returns exactly the MIT skills', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS); // no key
     const text = await callToolText(server, 'list_skills');
-    assert.match(text, /11 accessible under FREE plan/u);
+    assert.match(text, opened(PLAN.free, 'FREE'));
     assert.match(text, /qa-core/u);
     assert.match(text, /dev-flow/u);
     assert.match(text, /qa-c-cpp/u);
@@ -34,7 +39,7 @@ describe('server › tool-list-skills', () => {
   test('MCP Server: list_skills renders every tier in a table with Tier and Access columns', async () => {
     const text = await listSkillsText(new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS));
     assert.match(text, /\| Skill \| Tier \| Access \| Category \| Description \|/u);
-    assert.match(text, /11 accessible under FREE plan, 25 listed/u);
+    assert.match(text, opened(PLAN.free, 'FREE', `, ${PLAN.enterprise} listed`));
     assert.match(text, /\| `qa-core` \| FREE \| Available \|/u);
     assert.match(text, /\| `qa-security` \| PRO \| Requires Pro license \|/u);
     assert.match(
@@ -48,7 +53,7 @@ describe('server › tool-list-skills', () => {
     const text = await listSkillsText(
       new FredoQaMcpServer('fqa_pro_0123abcd_deadbeef0000', TEST_LICENSE_OPTIONS),
     );
-    assert.match(text, /11 accessible under FREE plan/u);
+    assert.match(text, opened(PLAN.free, 'FREE'));
     assert.match(text, /could not be used/u);
     assert.match(text, /Requires Pro license/u);
   });
@@ -78,22 +83,22 @@ describe('server › tool-list-skills', () => {
     assert.ok(!text.includes('`qa-core`'));
   });
 
-  test('MCP Server: list_skills under Pro tier returns 18 skills', async () => {
+  test('MCP Server: list_skills under Pro tier returns the free and pro skills', async () => {
     const server = new FredoQaMcpServer(signedLicense({ licensee: 'team' }), TEST_LICENSE_OPTIONS);
     const text = await callToolText(server, 'list_skills');
-    assert.match(text, /19 accessible under PRO plan/u);
+    assert.match(text, opened(PLAN.pro, 'PRO'));
     assert.match(text, /qa-security/u);
     assert.match(text, /qa-accessibility/u);
     assert.match(text, /qa-c-cpp/u);
   });
 
-  test('MCP Server: list_skills under Enterprise tier returns 25 skills', async () => {
+  test('MCP Server: list_skills under Enterprise tier returns every skill', async () => {
     const server = new FredoQaMcpServer(
       signedLicense({ tier: 'enterprise', licensee: 'bigcorp' }),
       TEST_LICENSE_OPTIONS,
     );
     const text = await callToolText(server, 'list_skills');
-    assert.match(text, /25 accessible under ENTERPRISE plan/u);
+    assert.match(text, opened(PLAN.enterprise, 'ENTERPRISE'));
     assert.match(text, /qa-gdpr-rgpd/u);
     assert.match(text, /qa-ai-infrastructure-compliance/u);
   });

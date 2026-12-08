@@ -5,7 +5,7 @@ import { type CatalogSkill as Skill, shippedCatalog } from '../../helpers/skill-
 
 const SHIPPED = shippedCatalog();
 
-const [CORE] = SHIPPED.skills;
+const CORE = SHIPPED.skills.find(({ id }) => id === 'qa-core') as Skill;
 
 /** The shipped catalog with its skills replaced by `skills`. */
 const withSkills = (skills: object[]): object => ({ ...SHIPPED, skills });

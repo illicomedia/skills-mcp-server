@@ -164,6 +164,17 @@ function copiedServer(pins: Record<string, PinnedTexts[]>): { root: string; cli:
   return { root, cli: path.join(root, 'dist', 'index.js') };
 }
 
+/** How many shipped skills each plan opens: free, pro (free and pro), enterprise (every one). */
+function planCounts(): { free: number; pro: number; enterprise: number } {
+  const { skills } = shippedCatalog();
+  const free = skills.filter(({ tier }) => tier === 'free').length;
+  return {
+    free,
+    pro: free + skills.filter(({ tier }) => tier === 'pro').length,
+    enterprise: skills.length,
+  };
+}
+
 export type { CatalogSkill };
 export {
   catalogFiles,
@@ -173,6 +184,7 @@ export {
   fixtureCatalog,
   PUBLISHED_TERMS,
   pinsOf,
+  planCounts,
   SHIPPED_CATALOG_FILE,
   shippedCatalog,
   writeSkillSources,

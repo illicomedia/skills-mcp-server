@@ -9,7 +9,7 @@ import { installSkill } from '../../dist/skills/installer.js';
 import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { TEST_LICENSE_OPTIONS } from '../helpers/license-fixture.ts';
-import { catalogTrusting } from '../helpers/skill-fixture.ts';
+import { catalogTrusting, planCounts } from '../helpers/skill-fixture.ts';
 
 describe('skills › catalog', () => {
   const { project } = suiteProjects('fqa-catalog-');
@@ -44,12 +44,10 @@ describe('skills › catalog', () => {
     }
 
     // Skills by tier
-    const freeSkills = SKILL_CATALOG.availableTo('free');
-    assert.strictEqual(freeSkills.length, 11);
-    const proSkills = SKILL_CATALOG.availableTo('pro');
-    assert.strictEqual(proSkills.length, 19);
-    const entSkills = SKILL_CATALOG.availableTo('enterprise');
-    assert.strictEqual(entSkills.length, 25);
+    const plan = planCounts();
+    assert.strictEqual(SKILL_CATALOG.availableTo('free').length, plan.free);
+    assert.strictEqual(SKILL_CATALOG.availableTo('pro').length, plan.pro);
+    assert.strictEqual(SKILL_CATALOG.availableTo('enterprise').length, plan.enterprise);
   });
 
   test('Catalog: loadSkillFiles reads a real copy from disk', () => {

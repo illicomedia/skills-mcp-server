@@ -133,6 +133,14 @@ describe('e2e › website', { skip: SITE_SKIP }, () => {
     for (const { id, page } of pages) {
       assert.equal(page.status, 200, id);
     }
+    // The catalog the website exports from its manifests is the one this package pins.
+    const exported = await get(`${SITE}/mcp/skills-catalog.json`);
+    assert.equal(exported.status, 200);
+    assert.equal(
+      exported.body.toString(),
+      fs.readFileSync(path.join(ROOT, 'src/skills/skills-catalog.json'), 'utf8'),
+      'the website exports another catalog: import it (docs/operations/skills-catalog.md)',
+    );
   });
 
   test('WEB-03 Searching the website finds the skills by name', async () => {

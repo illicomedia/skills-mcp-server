@@ -9,6 +9,14 @@ import { type CatalogSkill as Skill, shippedCatalog } from '../../helpers/skill-
 
 const SHIPPED = shippedCatalog();
 
+/** qa-core, the skills around it, its current version and the next one: none of it hard-coded. */
+const CORE = SHIPPED.skills.find(({ id }) => id === 'qa-core') as Skill;
+const OTHERS = SHIPPED.skills.filter((skill) => skill !== CORE);
+const CURRENT = CORE.versions[0].version;
+const [MAJOR, MINOR] = CURRENT.split('.').map(Number);
+const NEXT = `${MAJOR}.${MINOR + 1}.0`;
+const escaped = (text: string): string => text.replaceAll('.', '\\.');
+
 const fingerprint = (text: string): string =>
   `sha3-512:${crypto.createHash('sha3-512').update(text).digest('hex')}`;
 
@@ -56,30 +64,35 @@ describe('scripts › catalog › import', () => {
       [[], [], [], []],
     );
     assert.deepEqual(fs.readdirSync(targetDir), [CATALOG_FILE]);
-    assert.match(log[0], /^Imported 25 skills: 0 added, 0 upgraded, 0 removed, 25 unchanged\.$/u);
+    const count = SHIPPED.skills.length;
+    assert.equal(
+      log[0],
+      `Imported ${count} skills: 0 added, 0 upgraded, 0 removed, ${count} unchanged.`,
+    );
   });
 
   test('a newer version and a new skill are imported and listed', () => {
-    const [core, ...others] = SHIPPED.skills;
-    const added = { ...core, id: 'qa-new-skill' };
-    const { change, log } = run(exportOf([withVersion(core, '1.11.0'), ...others, added]));
-    assert.deepEqual(change.upgraded, ['qa-core 1.10.0 -> 1.11.0']);
-    assert.deepEqual(change.added, ['qa-new-skill 1.10.0']);
-    assert.ok(log.includes('  ^ qa-core 1.10.0 -> 1.11.0'));
-    assert.ok(log.includes('  + qa-new-skill 1.10.0'));
+    const added = { ...CORE, id: 'qa-new-skill' };
+    const { change, log } = run(exportOf([withVersion(CORE, NEXT), ...OTHERS, added]));
+    assert.deepEqual(change.upgraded, [`qa-core ${CURRENT} -> ${NEXT}`]);
+    assert.deepEqual(change.added, [`qa-new-skill ${CURRENT}`]);
+    assert.ok(log.includes(`  ^ qa-core ${CURRENT} -> ${NEXT}`));
+    assert.ok(log.includes(`  + qa-new-skill ${CURRENT}`));
   });
 
   test('refused, and nothing copied: an older version, the same version with other files, a removal', () => {
-    const [core, ...others] = SHIPPED.skills;
-    const older = { ...core, versions: [{ ...core.versions[0], version: '1.9.0' }] };
+    const older = { ...CORE, versions: [{ ...CORE.versions[0], version: '0.0.1' }] };
     const republished = {
-      ...core,
-      versions: [{ ...core.versions[0], skill: fingerprint('edited') }],
+      ...CORE,
+      versions: [{ ...CORE.versions[0], skill: fingerprint('edited') }],
     };
     for (const [skills, reason] of [
-      [[older, ...others], /qa-core: 1\.9\.0 is older than 1\.10\.0/u],
-      [[republished, ...others], /qa-core: 1\.10\.0 is published again with other files/u],
-      [others, /qa-core: removed \(pass --allow-removal\)/u],
+      [[older, ...OTHERS], new RegExp(`qa-core: 0\\.0\\.1 is older than ${escaped(CURRENT)}`, 'u')],
+      [
+        [republished, ...OTHERS],
+        new RegExp(`qa-core: ${escaped(CURRENT)} is published again with other files`, 'u'),
+      ],
+      [OTHERS, /qa-core: removed \(pass --allow-removal\)/u],
     ] as const) {
       const targetDir = fs.mkdtempSync(path.join(root, 'target-'));
       assert.throws(
@@ -91,8 +104,7 @@ describe('scripts › catalog › import', () => {
   });
 
   test('a removal is accepted with allowRemoval, and listed', () => {
-    const [, ...others] = SHIPPED.skills;
-    const { change, log } = run(exportOf(others), true);
+    const { change, log } = run(exportOf(OTHERS), true);
     assert.deepEqual(change.removed, ['qa-core']);
     assert.ok(log.includes('  - qa-core'));
   });
@@ -110,7 +122,6 @@ describe('scripts › catalog › import', () => {
     fs.writeFileSync(path.join(notJson, `${CATALOG_FILE}.sha3-512`), `${fingerprint('{')}\n`);
     assert.throws(() => run(notJson), /skills-catalog\.json is not valid JSON/u);
 
-    const [core] = SHIPPED.skills;
-    assert.throws(() => run(exportOf([core, core])), /skill "qa-core" is listed twice/u);
+    assert.throws(() => run(exportOf([CORE, CORE])), /skill "qa-core" is listed twice/u);
   });
 });

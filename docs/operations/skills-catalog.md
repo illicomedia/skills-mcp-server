@@ -67,10 +67,13 @@ upgraded, removed. Commit it with the release. The logic is in `scripts/catalog/
 `$id`. A change to it is a change to the contract: the exporter follows it in the same release.
 The import validates against it with Ajv (a development dependency: nothing of it ships).
 
-## Status
+## Where the export comes from
 
-The first catalog was generated once, on 2026-11-20:
-- the metadata comes from the former `catalog-data.ts`;
-- the current version of each skill and its fingerprints come from the skills repository's `skills/` tree at `b47277a`.
+In the skills repository, `php php-src/bin/export-mcp-catalog.php` writes the export to
+`website/public/mcp/` (run by `pnpm -C website run catalog:sync`; a test there fails when the
+committed export no longer matches the skills). The website serves it at `/mcp/skills-catalog.json`,
+and the e2e scenario WEB-02 checks that it is byte for byte the catalog this package ships.
 
-It is interim data until the exporter writes the catalog from a tagged release of the skills repository.
+```bash
+node scripts/import-skills-catalog.mjs ../skills/website/public/mcp
+```
