@@ -146,7 +146,7 @@ class FredoQaMcpServer {
       },
       gate: () => RUN_AS_ASKED,
       invalidArguments: (id, message) => errorResponse(id, INVALID_PARAMS, message),
-      result: (id, output) => toolResult(id, output, false),
+      result: (id, output, failed) => toolResult(id, output, false, failed),
     };
   }
 
@@ -162,7 +162,7 @@ class FredoQaMcpServer {
       session: { licenseKey: this.configuredLicense },
       gate: (tool, args) => confirmationGate(confirmation, tool, args, this.catalog),
       invalidArguments: (id, message) => toolError(id, message),
-      result: (id, output) => toolResult(id, output, true),
+      result: (id, output, failed) => toolResult(id, output, true, failed),
     };
   }
 
@@ -195,6 +195,9 @@ class FredoQaMcpServer {
     const gate = era.gate(tool, args);
     if ('error' in gate) {
       return errorResponse(id, gate.error.code, gate.error.message);
+    }
+    if ('refused' in gate) {
+      return era.result(id, gate.refused, true);
     }
     if ('answer' in gate) {
       return { jsonrpc: '2.0', id, result: gate.answer };

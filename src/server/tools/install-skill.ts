@@ -69,8 +69,14 @@ function question(project: string, args: ToolArguments, catalog: SkillCatalog): 
   return `Allow "install_skill" to install the skill ${quoted(args.skill_id)} into ${quoted(target)}? It writes SKILL.md and LICENSE there, replacing an existing copy.`;
 }
 
+/** The answer when the user refuses the install: a failed install, nothing written. */
+function refused(_project: string, args: ToolArguments, message: string) {
+  return { success: false, skillId: String(args.skill_id), installedFiles: [], message };
+}
+
 const installSkill: ToolHandler = {
   question,
+  refused,
   definition,
   title: 'Install a skill',
   annotations: OVERWRITES,

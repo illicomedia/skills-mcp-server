@@ -133,3 +133,5 @@ export function runComplianceAudit(projectPath: string, options?: AuditOptions):
     recommendations: buildRecommendations(ctx, checks),
   };
 }
+
+export { previewReport };

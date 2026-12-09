@@ -12,10 +12,17 @@ import type { SkillCatalog } from '../skills/skill-catalog.js';
 import { INVALID_PARAMS } from './protocol.js';
 import type { JsonRpcError } from './protocol.types.js';
 import { confirmOf, projectPathOf } from './tools/context.js';
-import type { ToolHandler } from './tools/types.js';
+import type { ToolHandler, ToolOutput } from './tools/types.js';
 
-/** What to do with a tool call: run it, answer without running it, or refuse the request. */
-type Gate = { run: true } | { answer: JsonObject } | { error: JsonRpcError };
+/**
+ * What to do with a tool call: run it, answer the user's refusal as the tool's failed answer,
+ * answer without running it, or refuse the request.
+ */
+type Gate =
+  | { run: true }
+  | { refused: ToolOutput }
+  | { answer: JsonObject }
+  | { error: JsonRpcError };
 
 /** What a modern request says about confirmations: its declared capabilities and its answers. */
 interface ConfirmationContext {
@@ -129,7 +136,9 @@ function confirmationGate(
     return { run: true };
   }
   const text = `The user did not allow "${name}": nothing was changed. Do not retry unless the user asks for it.`;
-  return { answer: { content: [{ type: 'text', text }], isError: true } };
+  // Structured when the tool can say it in its own answer: a code-mode script reads that, not text.
+  const project = validateSafeProjectPath(projectPathOf(args), name);
+  return { refused: tool.refused ? tool.refused(project, args, text) : text };
 }
 
 export type { ConfirmationContext, Gate };

@@ -24,8 +24,12 @@ interface Era {
   readonly gate: (tool: ToolHandler, args: JsonObject) => Gate;
   /** Arguments that fail the tool's input schema. */
   readonly invalidArguments: (id: JsonRpcId | undefined, message: string) => JsonRpcResponse;
-  /** What a tool answered, as this era's result. */
-  readonly result: (id: JsonRpcId | undefined, output: ToolOutput) => JsonRpcResponse;
+  /** What a tool answered, as this era's result; `failed` flags it isError. */
+  readonly result: (
+    id: JsonRpcId | undefined,
+    output: ToolOutput,
+    failed?: boolean,
+  ) => JsonRpcResponse;
 }
 
 /** The legacy era runs a tool as asked: `confirm: true` from the client is the confirmation. */
@@ -67,19 +71,20 @@ function resolveCall(
  * A tool's answer as a result: text as is; a JSON object as text and, when `structured` (a
  * modern client), as the same object in structuredContent (2026-07-28: a tool with an
  * outputSchema returns structuredContent, and should also return it serialized as text).
- * An answer with `success: false` (a refused install) is a failed call: flagged isError in both
- * eras, and structured like a success. The revision leaves structuredContent with isError
- * unspecified, but the answer follows the tool's outputSchema, and a code-mode client hands a
- * script the structuredContent: without it, the script would read an empty result.
+ * An answer with `success: false` (a refused install), or one the caller says `failed` (the user's
+ * refusal), is a failed call: flagged isError in both eras, and structured like a success. The
+ * revision leaves structuredContent with isError unspecified, but the answer follows the tool's
+ * outputSchema, and a code-mode client hands a script the structuredContent: without it, the
+ * script would read an empty result.
  */
 function toolResult(
   id: JsonRpcId | undefined,
   output: ToolOutput,
   structured: boolean,
+  failed = typeof output !== 'string' && (output as { success?: unknown }).success === false,
 ): JsonRpcResponse {
   const json = typeof output !== 'string';
   const content = [{ type: 'text', text: json ? JSON.stringify(output, null, 2) : output }];
-  const failed = json && (output as { success?: unknown }).success === false;
   return {
     jsonrpc: '2.0',
     id,

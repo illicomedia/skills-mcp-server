@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { describe, test } from 'node:test';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { MODERN_TOOLS } from '../../dist/server/tools/registry.js';
+import { findTool, MODERN_TOOLS } from '../../dist/server/tools/registry.js';
 import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 import {
   ACCEPT,
@@ -17,6 +17,25 @@ import {
   type Result,
   withProject,
 } from '../helpers/confirmation-fixture.ts';
+
+/** The user's no. */
+const DECLINE = { confirm: { action: 'decline' } };
+
+const ajv = new Ajv2020({ strict: true });
+
+/** Whether `value` follows the output schema of the tool `name`. */
+function conforms(name: string, value: unknown): boolean {
+  return ajv.validate(MODERN_TOOLS.find((t) => t.name === name)?.outputSchema ?? {}, value);
+}
+
+/** The structured answer of a refused install of qa-core. */
+const REFUSED_INSTALL = {
+  success: false,
+  skillId: 'qa-core',
+  installedFiles: [],
+  message:
+    'The user did not allow "install_skill": nothing was changed. Do not retry unless the user asks for it.',
+};
 
 /** The tools that take `confirm`: each one asks before it acts. */
 const CONFIRMABLE = ['install_skill', 'prune_skills', 'quick_check', 'sync_workspace_skills'];
@@ -109,11 +128,56 @@ describe('server › confirmation', () => {
           .result as Result;
         assert.equal(result.resultType, 'complete', label);
         assert.equal(result.isError, true, label);
-        assert.match(result.content?.[0].text ?? '', /nothing was changed/iu, label);
-        assert.equal('structuredContent' in result, false, label);
+        // Structured like any answer of the tool: a code-mode script reads structuredContent.
+        assert.deepEqual(result.structuredContent, REFUSED_INSTALL, label);
+        assert.deepEqual(JSON.parse(result.content?.[0].text ?? ''), result.structuredContent);
+        assert.ok(conforms('install_skill', result.structuredContent), label);
         assert.equal(installed(project), false, label);
       });
     }
+  });
+
+  test('a refused quick_check is its preview report, with the refusal as message', async () => {
+    await withProject(async (project) => {
+      const result = (
+        await call({
+          name: 'quick_check',
+          arguments: { project_path: project, confirm: true },
+          _meta: ELICIT,
+          inputResponses: DECLINE,
+        })
+      ).result as Result;
+      assert.equal(result.isError, true);
+      const report = result.structuredContent as Record<string, unknown>;
+      assert.ok(conforms('quick_check', report));
+      assert.equal(report.previewOnly, true);
+      assert.equal(report.totalChecks, 0, 'nothing was read');
+      assert.match(String(report.message), /did not allow "quick_check": nothing was changed/u);
+    });
+  });
+
+  test('every confirming tool with an output schema has a structured refusal', () => {
+    for (const name of CONFIRMABLE) {
+      const tool = findTool(name);
+      assert.ok(tool, name);
+      assert.equal(tool.refused !== undefined, tool.outputSchema !== undefined, name);
+    }
+  });
+
+  test('a refused text tool answers the refusal as text', async () => {
+    await withProject(async (project) => {
+      const result = (
+        await call({
+          name: 'prune_skills',
+          arguments: { project_path: project, confirm: true },
+          _meta: ELICIT,
+          inputResponses: DECLINE,
+        })
+      ).result as Result;
+      assert.equal(result.isError, true);
+      assert.equal('structuredContent' in result, false);
+      assert.match(result.content?.[0].text ?? '', /did not allow "prune_skills"/u);
+    });
   });
 
   test('a retry without the answer is asked again', async () => {

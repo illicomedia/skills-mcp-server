@@ -32,6 +32,12 @@ interface ToolCore {
   question?: (project: string, args: ToolArguments, catalog: SkillCatalog) => string;
   /** The schema of its answer, for a tool that answers a JSON object (modern tools/list). */
   outputSchema?: JsonSchema;
+  /**
+   * For a tool with a `question` and an `outputSchema`: its answer when the user refuses, from the
+   * checked project folder, following its outputSchema, with `message` saying so. It reads and
+   * writes nothing. Without it, the refusal is `message` as text.
+   */
+  refused?: (project: string, args: ToolArguments, message: string) => object;
   /** It reads the license it is given and never makes it the session license (verify_license). */
   inspectsLicense?: true;
   /** Its answer: text, or a JSON object (sent as text, and as structured content to a modern client). */

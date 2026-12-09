@@ -1,4 +1,4 @@
-import { runComplianceAudit } from '../../audit/run-audit.js';
+import { previewReport, runComplianceAudit } from '../../audit/run-audit.js';
 import { READS_ANY_FOLDER } from './annotations.js';
 import { confirmOf, projectPathOf, quoted } from './context.js';
 import { BOOLEAN, INTEGER, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
@@ -70,8 +70,14 @@ function question(project: string): string {
   return `Allow "quick_check" to read the files of ${quoted(project)} for its checks? Nothing is written.`;
 }
 
+/** The answer when the user refuses: the preview report, nothing read, saying so. */
+function refused(project: string, _args: unknown, message: string) {
+  return { ...previewReport(project), message };
+}
+
 const quickCheck: ToolHandler = {
   question,
+  refused,
   definition,
   title: 'Preflight QA audit',
   annotations: READS_ANY_FOLDER,
