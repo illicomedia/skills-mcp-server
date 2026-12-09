@@ -6,6 +6,10 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+### Changed
+
+- The tools' input and output schemas are a contract within a major version, written down in `docs/reference.md`: a minor or patch release may add an optional parameter, an answer field or a tool, and never removes a field, adds a value to an answer's enum or makes a parameter required. A test compares every build with the recorded 4.x contract.
+
 ## 4.0.0 - 2026-12-08
 
 ### Added

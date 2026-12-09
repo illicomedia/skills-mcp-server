@@ -21,6 +21,11 @@ In both eras an unknown tool is error `-32602` (`Unknown tool: <name>`). `ping` 
 `notifications/initialized` exist in the legacy revision only. Requests are answered one at a time,
 in the order received.
 
+The input and output schemas are a contract within a major version, for clients and for scripts
+that call the tools (code mode). A minor or patch release may add an optional parameter, an
+answer field or a tool; it never removes or renames a field, never adds a value to an answer's
+enum, and never makes a parameter required.
+
 ## Tools
 
 | Tool | Kind | Parameters | What it does |

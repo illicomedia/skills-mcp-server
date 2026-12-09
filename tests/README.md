@@ -62,3 +62,7 @@ neither holds test files.
    re-export private `*Inside` helpers for tests—call `ProjectRoot` instead.
 6. **Keep helpers honest.** Throwaway projects use `tests/helpers/` (e.g. `suiteProjects`); put
    static trees under `tests/fixtures/`. Avoid depending on the developer’s cwd.
+7. **Keep the tools contract.** `tests/fixtures/tools-contract.json` records the input and output
+   schemas of the current major (`tests/server/tools/registry-contract.test.ts`). A breaking change
+   fails the gate until the major is bumped; a compatible change fails until it is recorded on
+   purpose: `FQA_UPDATE_TOOLS_CONTRACT=1 pnpm test`, then review the fixture's diff.

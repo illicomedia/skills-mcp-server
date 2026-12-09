@@ -1,0 +1,477 @@
+{
+  "major": 4,
+  "tools": {
+    "list_skills": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "get_skill_rules": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "skill_id": {
+            "type": "string"
+          },
+          "project_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "install_skill": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "skill_id": {
+            "type": "string"
+          },
+          "project_path": {
+            "type": "string"
+          },
+          "license_key": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "skill_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "skillId": {
+            "type": "string"
+          },
+          "installedFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "skillName": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro",
+              "enterprise"
+            ]
+          },
+          "targetDirectory": {
+            "type": "string"
+          },
+          "requiresAuth": {
+            "type": "boolean"
+          },
+          "requiredTier": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro",
+              "enterprise"
+            ]
+          },
+          "promptRecommendation": {
+            "type": "string"
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "requiresConfirmation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "skillId",
+          "installedFiles",
+          "message"
+        ]
+      }
+    },
+    "sync_workspace_skills": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "license_key": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "prune_skills": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": {
+            "type": "string"
+          },
+          "keep_skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "verify_license": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "license_key": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SEAT_INACTIVE",
+              "UPDATES_ENDED",
+              "FREE_TIER"
+            ]
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "ENTERPRISE"
+            ]
+          },
+          "customer": {
+            "type": "string"
+          },
+          "licenseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seatId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatesUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fallbackMode": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "portal": {
+            "type": "string"
+          },
+          "updateAdvice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "tier",
+          "customer",
+          "licenseId",
+          "seatId",
+          "validUntil",
+          "updatesUntil",
+          "fallbackMode",
+          "message",
+          "portal"
+        ]
+      }
+    },
+    "quick_check": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_path"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "needs_attention"
+            ]
+          },
+          "prerequisites": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "totalChecks": {
+            "type": "integer"
+          },
+          "passedChecks": {
+            "type": "integer"
+          },
+          "failedChecks": {
+            "type": "integer"
+          },
+          "stack": {
+            "type": "object",
+            "properties": {
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "isWebProject": {
+                "type": "boolean"
+              },
+              "isOfflineCliProject": {
+                "type": "boolean"
+              },
+              "hasLocalQaRunner": {
+                "type": "boolean"
+              },
+              "hasManifest": {
+                "type": "boolean"
+              },
+              "detectedForge": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "languages",
+              "isWebProject",
+              "isOfflineCliProject",
+              "hasLocalQaRunner",
+              "hasManifest",
+              "detectedForge"
+            ]
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "attention": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ok",
+              "attention"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "blocker",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "details": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "category",
+                "name",
+                "passed",
+                "severity",
+                "details"
+              ]
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "requiresConfirmation": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectPath",
+          "timestamp",
+          "status",
+          "prerequisites",
+          "score",
+          "scope",
+          "totalChecks",
+          "passedChecks",
+          "failedChecks",
+          "stack",
+          "summary",
+          "results",
+          "recommendations"
+        ]
+      }
+    },
+    "get_version": {
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "string"
+          },
+          "supportedProtocolVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nodeVersion": {
+            "type": "string"
+          },
+          "skillsCount": {
+            "type": "integer"
+          },
+          "licenseTier": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "ENTERPRISE"
+            ]
+          },
+          "helpUrl": {
+            "type": "string"
+          },
+          "releasedOn": {
+            "type": "string"
+          },
+          "updateAdvice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "package",
+          "protocolVersion",
+          "supportedProtocolVersions",
+          "nodeVersion",
+          "skillsCount",
+          "licenseTier",
+          "helpUrl",
+          "releasedOn"
+        ]
+      }
+    }
+  }
+}
