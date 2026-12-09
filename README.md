@@ -76,6 +76,19 @@ stack"*, *"Apply qa-security to this module"*.
 Parameters, the protocol details and the audit's checks are in the
 [reference](https://github.com/illicomedia/skills-mcp-server/blob/main/docs/reference.md).
 
+### From scripts (code mode)
+
+Clients with a code mode, such as Claude Code's Code Mode, let the agent call these tools from a
+script it writes. There is nothing to set up: the script goes through the same MCP connection.
+
+- `quick_check`, `install_skill`, `verify_license` and `get_version` answer JSON that follows
+  their `outputSchema`; the other tools answer text.
+- Within a major version these schemas only grow: no field is removed, and no answer gains a new
+  enum value.
+- A script cannot approve for you: `confirm: true` still shows you the confirmation form on a
+  client that supports it, as Claude Code does in both modes.
+- Each paid call is confirmed with our website, as it is from a chat.
+
 ## Licenses
 
 Pro and Enterprise skills need a signed license file (Ed25519), from your account on the website:
