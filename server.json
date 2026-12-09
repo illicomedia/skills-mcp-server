@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://www.illicomedia.com/qa-skills/mcp",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@illicomedia/skills-mcp-server",
-      "version": "4.0.0",
+      "version": "4.1.0",
       "transport": {
         "type": "stdio"
       }

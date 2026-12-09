@@ -5,7 +5,7 @@
  */
 
 /** This build's release date: a license unlocks it when its updates_until is not earlier. */
-export const RELEASE_DATE = '2026-12-08T00:00:00Z';
+export const RELEASE_DATE = '2026-12-09T00:00:00Z';
 
 /** The public keys that may sign a license, by the key id a license names in key_id. */
 export const PUBLIC_KEYS: Readonly<Record<string, string>> = Object.freeze({

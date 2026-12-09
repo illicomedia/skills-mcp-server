@@ -6,6 +6,8 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+## 4.1.0 - 2026-12-09
+
 ### Added
 
 - Full code-mode support: every tool declares an `outputSchema` and answers `structuredContent` in the MCP 2026-07-28 era. `list_skills` (the catalog, with each skill's tier and availability), `get_skill_rules` (the rules and their version, or why they are closed), `sync_workspace_skills` (what was installed, skipped or failed) and `prune_skills` (what was archived or kept) keep their text answer unchanged and add the data beside it.
