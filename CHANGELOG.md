@@ -10,6 +10,7 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 - A failed call of a JSON tool (`success: false`, flagged `isError`) carries its answer in `structuredContent` too, in the MCP 2026-07-28 era, as a success does. A code-mode client hands a script the `structuredContent`, so a script calling `install_skill` read an empty result instead of the failure and its message (seen with Claude Code 2.1.340 in Code Mode).
 - When the user refuses a confirmation (decline, cancel, or the box left unticked), `install_skill` and `quick_check` answer in their own schema, flagged `isError`: a failed install with the refusal as `message`, or `quick_check`'s preview report (nothing read) with the refusal as `message`. The refusal was text only, so a code-mode script read an empty result. `sync_workspace_skills` and `prune_skills` answer text, as before.
+- A refusal says which answer the user gave in which form: "Decline", closed without answering, or submitted without ticking "Allow", and that the form came from this server apart from the chat. "The user did not allow" alone led a model, told by the same user to run the tool, to blame a setting instead.
 
 ### Changed
 

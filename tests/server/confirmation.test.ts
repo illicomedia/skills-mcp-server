@@ -28,14 +28,27 @@ function conforms(name: string, value: unknown): boolean {
   return ajv.validate(MODERN_TOOLS.find((t) => t.name === name)?.outputSchema ?? {}, value);
 }
 
+/** What every refusal adds: whose answer it was, and not to retry. */
+const FROM_THE_FORM =
+  " The form came from this server, through the user's client, apart from the chat. Do not retry unless the user asks for it.";
+
+/** The refusal message of `tool`, by the user's answer in the form. */
+const REFUSAL = {
+  decline: (tool: string) =>
+    `The user answered "Decline" in the confirmation form for "${tool}": nothing was changed.${FROM_THE_FORM}`,
+  cancel: (tool: string) =>
+    `The user closed the confirmation form for "${tool}" without answering: nothing was changed.${FROM_THE_FORM}`,
+  unticked: (tool: string) =>
+    `The user submitted the confirmation form for "${tool}" without ticking "Allow": nothing was changed.${FROM_THE_FORM}`,
+};
+
 /** The structured answer of a refused install of qa-core. */
-const REFUSED_INSTALL = {
+const refusedInstall = (message: string) => ({
   success: false,
   skillId: 'qa-core',
   installedFiles: [],
-  message:
-    'The user did not allow "install_skill": nothing was changed. Do not retry unless the user asks for it.',
-};
+  message,
+});
 
 /** The tools that take `confirm`: each one asks before it acts. */
 const CONFIRMABLE = ['install_skill', 'prune_skills', 'quick_check', 'sync_workspace_skills'];
@@ -114,22 +127,22 @@ describe('server › confirmation', () => {
   });
 
   test('the user declines, cancels or leaves the box unticked: nothing is changed', async () => {
-    const refusals: [string, unknown][] = [
-      ['decline', { action: 'decline' }],
-      ['cancel', { action: 'cancel' }],
-      ['unticked', { action: 'accept', content: { confirm: false } }],
-      ['no content', { action: 'accept' }],
-      ['empty content', { action: 'accept', content: {} }],
-      ['string "true"', { action: 'accept', content: { confirm: 'true' } }],
+    const refusals: [string, unknown, (tool: string) => string][] = [
+      ['decline', { action: 'decline' }, REFUSAL.decline],
+      ['cancel', { action: 'cancel' }, REFUSAL.cancel],
+      ['unticked', { action: 'accept', content: { confirm: false } }, REFUSAL.unticked],
+      ['no content', { action: 'accept' }, REFUSAL.unticked],
+      ['empty content', { action: 'accept', content: {} }, REFUSAL.unticked],
+      ['string "true"', { action: 'accept', content: { confirm: 'true' } }, REFUSAL.unticked],
     ];
-    for (const [label, reply] of refusals) {
+    for (const [label, reply, message] of refusals) {
       await withProject(async (project) => {
         const result = (await install(project, { inputResponses: { confirm: reply } }))
           .result as Result;
         assert.equal(result.resultType, 'complete', label);
         assert.equal(result.isError, true, label);
         // Structured like any answer of the tool: a code-mode script reads structuredContent.
-        assert.deepEqual(result.structuredContent, REFUSED_INSTALL, label);
+        assert.deepEqual(result.structuredContent, refusedInstall(message('install_skill')), label);
         assert.deepEqual(JSON.parse(result.content?.[0].text ?? ''), result.structuredContent);
         assert.ok(conforms('install_skill', result.structuredContent), label);
         assert.equal(installed(project), false, label);
@@ -152,7 +165,7 @@ describe('server › confirmation', () => {
       assert.ok(conforms('quick_check', report));
       assert.equal(report.previewOnly, true);
       assert.equal(report.totalChecks, 0, 'nothing was read');
-      assert.match(String(report.message), /did not allow "quick_check": nothing was changed/u);
+      assert.equal(report.message, REFUSAL.decline('quick_check'));
     });
   });
 
@@ -176,7 +189,7 @@ describe('server › confirmation', () => {
       ).result as Result;
       assert.equal(result.isError, true);
       assert.equal('structuredContent' in result, false);
-      assert.match(result.content?.[0].text ?? '', /did not allow "prune_skills"/u);
+      assert.equal(result.content?.[0].text, REFUSAL.decline('prune_skills'));
     });
   });
 

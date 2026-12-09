@@ -80,11 +80,14 @@ function malformed(detail: string): Gate {
   return { error: { code: INVALID_PARAMS, message: `Invalid params: inputResponses ${detail}.` } };
 }
 
+/** The user's answer in the form: yes, or which way they said no. */
+type Answer = 'yes' | 'decline' | 'cancel' | 'unticked';
+
 /**
- * The user's yes or no when `reply` is an ElicitResult (an action, and form content, if any, an
+ * The user's answer when `reply` is an ElicitResult (an action, and form content, if any, an
  * object); null when it is not one. Only "accept" with the box ticked is a yes.
  */
-function readAnswer(reply: unknown): boolean | null {
+function readAnswer(reply: unknown): Answer | null {
   if (!isObject(reply)) {
     return null;
   }
@@ -93,7 +96,23 @@ function readAnswer(reply: unknown): boolean | null {
   if (!ACTIONS.has(action) || (content !== undefined && !isObject(content))) {
     return null;
   }
-  return action === 'accept' && isObject(content) && own(content, 'confirm') === true;
+  if (action !== 'accept') {
+    return action as 'decline' | 'cancel';
+  }
+  return isObject(content) && own(content, 'confirm') === true ? 'yes' : 'unticked';
+}
+
+/**
+ * What the model is told when the user refuses: which answer the user gave in which form, so it
+ * does not take the refusal for a setting or a rule, and not to retry on its own.
+ */
+function refusalMessage(name: string, answer: Exclude<Answer, 'yes'>): string {
+  const what = {
+    decline: `answered "Decline" in the confirmation form for "${name}"`,
+    cancel: `closed the confirmation form for "${name}" without answering`,
+    unticked: `submitted the confirmation form for "${name}" without ticking "Allow"`,
+  }[answer];
+  return `The user ${what}: nothing was changed. The form came from this server, through the user's client, apart from the chat. Do not retry unless the user asks for it.`;
 }
 
 /**
@@ -128,14 +147,14 @@ function confirmationGate(
     return ask(question(validateSafeProjectPath(projectPathOf(args), name), args, catalog));
   }
   // An answer that is not an ElicitResult is a malformed request, never read as a yes.
-  const accepted = readAnswer(reply);
-  if (accepted === null) {
+  const answer = readAnswer(reply);
+  if (answer === null) {
     return malformed(`["${ANSWER_KEY}"] must be an elicitation result (accept, decline or cancel)`);
   }
-  if (accepted) {
+  if (answer === 'yes') {
     return { run: true };
   }
-  const text = `The user did not allow "${name}": nothing was changed. Do not retry unless the user asks for it.`;
+  const text = refusalMessage(name, answer);
   // Structured when the tool can say it in its own answer: a code-mode script reads that, not text.
   const project = validateSafeProjectPath(projectPathOf(args), name);
   return { refused: tool.refused ? tool.refused(project, args, text) : text };
