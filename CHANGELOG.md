@@ -6,6 +6,10 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+### Fixed
+
+- A failed call of a JSON tool (`success: false`, flagged `isError`) carries its answer in `structuredContent` too, in the MCP 2026-07-28 era, as a success does. A code-mode client hands a script the `structuredContent`, so a script calling `install_skill` read an empty result instead of the failure and its message (seen with Claude Code 2.1.340 in Code Mode).
+
 ### Changed
 
 - The tools' input and output schemas are a contract within a major version, written down in `docs/reference.md`: a minor or patch release may add an optional parameter, an answer field or a tool, and never removes a field, adds a value to an answer's enum or makes a parameter required. A test compares every build with the recorded 4.x contract.

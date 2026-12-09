@@ -67,8 +67,10 @@ function resolveCall(
  * A tool's answer as a result: text as is; a JSON object as text and, when `structured` (a
  * modern client), as the same object in structuredContent (2026-07-28: a tool with an
  * outputSchema returns structuredContent, and should also return it serialized as text).
- * An answer with `success: false` (a refused install or prune) is a failed call: flagged isError,
- * in both eras, with the text block only.
+ * An answer with `success: false` (a refused install) is a failed call: flagged isError in both
+ * eras, and structured like a success. The revision leaves structuredContent with isError
+ * unspecified, but the answer follows the tool's outputSchema, and a code-mode client hands a
+ * script the structuredContent: without it, the script would read an empty result.
  */
 function toolResult(
   id: JsonRpcId | undefined,
@@ -77,14 +79,15 @@ function toolResult(
 ): JsonRpcResponse {
   const json = typeof output !== 'string';
   const content = [{ type: 'text', text: json ? JSON.stringify(output, null, 2) : output }];
-  if (json && (output as { success?: unknown }).success === false) {
-    // The revision leaves structuredContent with isError unspecified: a failure is text only.
-    return { jsonrpc: '2.0', id, result: { content, isError: true } };
-  }
+  const failed = json && (output as { success?: unknown }).success === false;
   return {
     jsonrpc: '2.0',
     id,
-    result: structured && json ? { content, structuredContent: output } : { content },
+    result: {
+      content,
+      ...(structured && json ? { structuredContent: output } : {}),
+      ...(failed ? { isError: true } : {}),
+    },
   };
 }
 

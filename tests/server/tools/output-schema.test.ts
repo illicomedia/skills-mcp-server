@@ -60,11 +60,11 @@ function assertConforms(name: string, result: CallResult, label: string): void {
   const schemas = SCHEMAS.get(name);
   assert.ok(schemas, `${name} has an output schema`);
   const text = JSON.parse(result.content[0]?.text ?? '');
-  // A refusal (success: false) is a failed call: isError, text only (structuredContent with isError
-  // is unspecified); its text still follows the schema.
+  // A refusal (success: false) is a failed call, flagged isError, and structured like a success:
+  // a code-mode script reads structuredContent.
   const refused = text.success === false;
   assert.equal(result.isError, refused ? true : undefined, label);
-  const structured = refused ? text : result.structuredContent;
+  const structured = result.structuredContent;
   assert.ok(schemas.open(structured), `${label}: ${ajv.errorsText(schemas.open.errors)}`);
   assert.ok(schemas.closed(structured), `${label}: ${ajv.errorsText(schemas.closed.errors)}`);
   assert.deepEqual(structured, text, `${label}: same as text`);
@@ -175,12 +175,22 @@ describe('server › tools › output-schema', () => {
     });
   });
 
-  test('no structured content in the legacy era, for a text tool, or with isError', async () => {
+  test('no structured content in the legacy era or for a text tool', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     assert.deepEqual(Object.keys(await call(server, 'get_version', {}, true)), ['content']);
     assert.equal((await call(server, 'list_skills', {})).structuredContent, undefined, 'text tool');
-    const failed = await call(server, 'quick_check', { project_path: '/' });
-    assert.equal(failed.isError, true);
-    assert.equal(failed.structuredContent, undefined, 'isError');
+  });
+
+  test('a refused call keeps its structured content, in the modern era only', async () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    // An empty project: no source copy of the skill, so the install fails.
+    await withTempDir('fqa-output-', async (project) => {
+      const missing = { skill_id: 'qa-core', project_path: project, confirm: true };
+      const failed = await call(server, 'install_skill', missing);
+      assert.equal(failed.isError, true);
+      assertConforms('install_skill', failed, 'refused install');
+      const legacy = await call(server, 'install_skill', missing, true);
+      assert.deepEqual(Object.keys(legacy), ['content', 'isError']);
+    });
   });
 });

@@ -199,7 +199,7 @@ describe('server › protocol-modern', () => {
     }
   });
 
-  test('modern: a tool that answers success: false is flagged isError, as text only', async () => {
+  test('modern: a tool that answers success: false is flagged isError, structured too', async () => {
     const original = ToolExecutor.execute;
     const refusal = { success: false, skillId: 'qa-php', message: 'Failed to install skill' };
     ToolExecutor.execute = () => Promise.resolve(refusal);
@@ -207,11 +207,8 @@ describe('server › protocol-modern', () => {
       const result = resultOf(await modern('tools/call', { name: 'list_skills', arguments: {} }));
       assertModernResult(result);
       assert.equal(result.isError, true);
-      assert.equal(
-        result.structuredContent,
-        undefined,
-        'structuredContent with isError is unspecified',
-      );
+      // A code-mode script reads structuredContent: a failure without it reaches the script empty.
+      assert.deepEqual(result.structuredContent, refusal);
       const [block] = result.content as { text: string }[];
       assert.deepEqual(JSON.parse(block.text), refusal);
     } finally {
