@@ -81,8 +81,11 @@ Parameters, the protocol details and the audit's checks are in the
 Clients with a code mode, such as Claude Code's Code Mode, let the agent call these tools from a
 script it writes. There is nothing to set up: the script goes through the same MCP connection.
 
-- `quick_check`, `install_skill`, `verify_license` and `get_version` answer JSON that follows
-  their `outputSchema`; the other tools answer text.
+- Every tool declares an `outputSchema`, and every answer carries `structuredContent` that
+  follows it: a success, a failure, invalid arguments or a refused confirmation. A failed call is
+  flagged `isError`, and its reason is in `message`.
+- `quick_check`, `install_skill`, `verify_license` and `get_version` answer the same JSON as text;
+  the other tools keep their text for the chat and give the data beside it.
 - Within a major version these schemas only grow: no field is removed, and no answer gains a new
   enum value.
 - A script cannot approve for you: `confirm: true` still shows you the confirmation form on a

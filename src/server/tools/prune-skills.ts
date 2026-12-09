@@ -3,7 +3,9 @@ import { ARCHIVE_DIR } from '../../skills/paths.js';
 import { pruneSkills as pruneProjectSkills } from '../../skills/prune.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
-import { confirmOf, projectPathOf, quoted, quotedList, skillsDir } from './context.js';
+import { TextWithData } from './answer.js';
+import { confirmOf, givenText, projectPathOf, quoted, quotedList, skillsDir } from './context.js';
+import { BOOLEAN, objectOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -33,12 +35,45 @@ const definition = {
   },
 };
 
-function run({ args, catalog }: Parameters<ToolHandler['run']>[0]): string {
-  return pruneProjectSkills(projectPathOf(args), {
+/**
+ * What a prune did (or, in a preview, would do): the skills detected, archived and kept, by id;
+ * `message` is the summary a person reads. `success: false` is a failed call.
+ */
+const outputSchema = objectOf({
+  projectPath: STRING,
+  success: BOOLEAN,
+  previewOnly: BOOLEAN,
+  requiresConfirmation: BOOLEAN,
+  detectedSkills: STRINGS,
+  archivedSkills: STRINGS,
+  retainedSkills: STRINGS,
+  archiveDirectory: STRING,
+  message: STRING,
+});
+
+function run({ args, catalog }: Parameters<ToolHandler['run']>[0]): TextWithData {
+  const { summaryMessage, ...result } = pruneProjectSkills(projectPathOf(args), {
     confirm: confirmOf(args),
     keepSkills: args.keep_skills as string[] | undefined,
     catalog,
-  }).summaryMessage;
+  });
+  return new TextWithData(summaryMessage, { ...result, message: summaryMessage });
+}
+
+/** The answer of a call that failed or was refused: nothing archived, and why. */
+function failure(args: ToolArguments, message: string) {
+  const projectPath = givenText(args, 'project_path');
+  return {
+    projectPath,
+    success: false,
+    previewOnly: true,
+    requiresConfirmation: false,
+    detectedSkills: [],
+    archivedSkills: [],
+    retainedSkills: [],
+    archiveDirectory: path.join(projectPath, ...ARCHIVE_DIR),
+    message,
+  };
 }
 
 /** What the user is asked before skill folders are moved (modern clients that can show a form). */
@@ -50,6 +85,8 @@ function question(project: string, args: ToolArguments): string {
 
 const pruneSkills: ToolHandler = {
   question,
+  outputSchema,
+  failure,
   definition,
   title: 'Archive unneeded skills',
   annotations: OVERWRITES,

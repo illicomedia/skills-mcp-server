@@ -8,7 +8,8 @@ import { isObject, type JsonObject } from '../json.js';
 import type { Gate } from './confirmation.js';
 import type { ToolSession } from './executor.types.js';
 import type { JsonRpcId, JsonRpcRequest, JsonRpcResponse } from './protocol.types.js';
-import type { ToolHandler, ToolOutput } from './tools/types.js';
+import { TextWithData } from './tools/answer.js';
+import type { SharedTool, ToolHandler, ToolOutput } from './tools/types.js';
 import { validateToolParams } from './tools/validate.js';
 
 type Params = JsonRpcRequest['params'];
@@ -18,37 +19,48 @@ type Params = JsonRpcRequest['params'];
  * whether it keeps one, what confirms a write, and how it answers. Built per request, so nothing
  * of a modern request outlives it.
  */
-interface Era {
-  readonly find: (name: string) => ToolHandler | undefined;
+interface Era<T extends ToolHandler = ToolHandler> {
+  readonly find: (name: string) => T | undefined;
   readonly session: Pick<ToolSession, 'licenseKey' | 'keepLicense'>;
-  readonly gate: (tool: ToolHandler, args: JsonObject) => Gate;
+  readonly gate: (tool: T, args: JsonObject) => Gate;
   /** Arguments that fail the tool's input schema. */
-  readonly invalidArguments: (id: JsonRpcId | undefined, message: string) => JsonRpcResponse;
-  /** What a tool answered, as this era's result; `failed` flags it isError. */
-  readonly result: (
+  readonly invalidArguments: (
     id: JsonRpcId | undefined,
-    output: ToolOutput,
-    failed?: boolean,
+    message: string,
+    call: ResolvedCall<T>,
+  ) => JsonRpcResponse;
+  /** What a tool answered, as this era's result. */
+  readonly result: (id: JsonRpcId | undefined, output: ToolOutput) => JsonRpcResponse;
+  /**
+   * A call that ended without a normal answer (refused by the user, or the work threw): `text`
+   * for its content, `message` (why) for the tool's failure answer, in an era that structures it.
+   */
+  readonly failed: (
+    id: JsonRpcId | undefined,
+    call: ResolvedCall<T>,
+    text: string,
+    message: string,
   ) => JsonRpcResponse;
 }
 
 /** The legacy era runs a tool as asked: `confirm: true` from the client is the confirmation. */
 const RUN_AS_ASKED: Gate = { run: true };
 
-/** A tools/call whose arguments and tool are known and valid. */
-interface ResolvedCall {
-  readonly tool: ToolHandler;
+/** A tools/call whose tool is known: its arguments, valid unless said otherwise. */
+interface ResolvedCall<T extends ToolHandler = ToolHandler> {
+  readonly tool: T;
   readonly args: JsonObject;
 }
 
 /**
  * What a tools/call asks for, or why it cannot be served: a malformed call or an unknown tool, or
- * arguments that fail the tool's input schema (`invalidArguments`, answered as the era says).
+ * arguments that fail the tool's input schema (`invalidArguments`: the call, answered as the era
+ * says).
  */
-function resolveCall(
+function resolveCall<T extends ToolHandler>(
   params: Params,
-  era: Era,
-): ResolvedCall | { error: string; invalidArguments?: true } {
+  era: Era<T>,
+): ResolvedCall<T> | { error: string; invalidArguments?: ResolvedCall<T> } {
   const name = params?.name;
   if (typeof name !== 'string') {
     return { error: 'Invalid params: name must be a tool name (a string).' };
@@ -63,17 +75,29 @@ function resolveCall(
   }
   const invalid = validateToolParams(tool.definition, args);
   return invalid
-    ? { error: `Invalid params for tool '${name}': ${invalid}`, invalidArguments: true }
+    ? { error: `Invalid params for tool '${name}': ${invalid}`, invalidArguments: { tool, args } }
     : { tool, args };
 }
 
+/** An answer's two forms: its text, and its data when it has any (a JSON object's is itself). */
+function formsOf(output: ToolOutput): { text: string; data?: object } {
+  if (output instanceof TextWithData) {
+    return { text: output.text, data: output.data };
+  }
+  if (typeof output === 'string') {
+    return { text: output };
+  }
+  return { text: JSON.stringify(output, null, 2), data: output };
+}
+
 /**
- * A tool's answer as a result: text as is; a JSON object as text and, when `structured` (a
- * modern client), as the same object in structuredContent (2026-07-28: a tool with an
- * outputSchema returns structuredContent, and should also return it serialized as text).
- * An answer with `success: false` (a refused install), or one the caller says `failed` (the user's
- * refusal), is a failed call: flagged isError in both eras, and structured like a success. The
- * revision leaves structuredContent with isError unspecified, but the answer follows the tool's
+ * A tool's answer as a result. Text as is; a JSON object as text and, when `structured` (a modern
+ * client), as the same object in structuredContent (2026-07-28: a tool with an outputSchema returns
+ * structuredContent, and should also return it serialized as text); both forms (TextWithData) as
+ * its text, and its data in structuredContent.
+ * An answer whose data says `success: false` (a refused install), or one the caller says `failed`,
+ * is a failed call: flagged isError in both eras, and structured like a success. The revision
+ * leaves structuredContent with isError unspecified, but the answer follows the tool's
  * outputSchema, and a code-mode client hands a script the structuredContent: without it, the
  * script would read an empty result.
  */
@@ -81,20 +105,33 @@ function toolResult(
   id: JsonRpcId | undefined,
   output: ToolOutput,
   structured: boolean,
-  failed = typeof output !== 'string' && (output as { success?: unknown }).success === false,
+  failed?: boolean,
 ): JsonRpcResponse {
-  const json = typeof output !== 'string';
-  const content = [{ type: 'text', text: json ? JSON.stringify(output, null, 2) : output }];
+  const { text, data } = formsOf(output);
+  const isError = failed ?? (data as { success?: unknown } | undefined)?.success === false;
   return {
     jsonrpc: '2.0',
     id,
     result: {
-      content,
-      ...(structured && json ? { structuredContent: output } : {}),
-      ...(failed ? { isError: true } : {}),
+      content: [{ type: 'text', text }],
+      ...(structured && data !== undefined ? { structuredContent: data } : {}),
+      ...(isError ? { isError: true } : {}),
     },
   };
 }
 
+/**
+ * A failed call in the modern era: `text` as its content, the tool's failure answer
+ * (SharedTool.failure) as structuredContent, flagged isError.
+ */
+function failedResult(
+  id: JsonRpcId | undefined,
+  { tool, args }: ResolvedCall<SharedTool>,
+  text: string,
+  message: string,
+): JsonRpcResponse {
+  return toolResult(id, new TextWithData(text, tool.failure(args, message)), true, true);
+}
+
 export type { Era, ResolvedCall };
-export { RUN_AS_ASKED, resolveCall, toolResult };
+export { failedResult, RUN_AS_ASKED, resolveCall, toolResult };

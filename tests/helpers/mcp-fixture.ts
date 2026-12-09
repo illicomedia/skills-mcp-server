@@ -7,6 +7,7 @@ import { Readable, Writable } from 'node:stream';
 import { ToolExecutor } from '../../dist/server/executor.js';
 import type { ToolSession } from '../../dist/server/executor.types.js';
 import { FredoQaMcpServer } from '../../dist/server/server.js';
+import { TextWithData } from '../../dist/server/tools/answer.js';
 import { findTool } from '../../dist/server/tools/registry.js';
 import { installSkill } from '../../dist/skills/installer.js';
 import type { SkillCatalog } from '../../dist/skills/skill-catalog.js';
@@ -160,6 +161,11 @@ export function testSession(licenseKey?: string): ToolSession {
     catalog: FIXTURE_CATALOG,
   };
   return session;
+}
+
+/** The text of a tool's answer: itself, or the text of an answer given in both forms. */
+export function textOf(output: unknown): string {
+  return output instanceof TextWithData ? output.text : (output as string);
 }
 
 /** What tool `name` answers to `args` under `session`, run as the server runs it. */

@@ -11,8 +11,8 @@ JSON-RPC 2.0 over `stdio`. One server process answers both MCP revisions, in any
 | --- | --- | --- |
 | How a client starts | Each request carries `_meta` `io.modelcontextprotocol/protocolVersion` and `clientCapabilities`; a client may probe with `server/discover` | The `initialize` handshake |
 | State between requests | None: each request stands alone | The session license of `set_license_key` |
-| `tools/list` | Titles, `annotations` (`readOnlyHint`, `destructiveHint`, `openWorldHint: false`), `outputSchema` for JSON tools; cacheable (`ttlMs` one hour, `cacheScope: "public"`) | Names, descriptions and input schemas |
-| Tool results | `resultType`, `structuredContent` for JSON tools, the server identity in `_meta` | Text content |
+| `tools/list` | Titles, `annotations` (`readOnlyHint`, `destructiveHint`, `openWorldHint: false`), `outputSchema` for every tool; cacheable (`ttlMs` one hour, `cacheScope: "public"`) | Names, descriptions and input schemas |
+| Tool results | `resultType`, `structuredContent` for every answer, failures included, the server identity in `_meta` | Text content |
 | Arguments failing a tool's schema | A tool result with `isError: true`, so the agent can correct them | Error `-32602` |
 | Write confirmation | Your approval through elicitation when the client supports it; otherwise `confirm: true` | `confirm: true` |
 | Protocol errors | `-32602` for a missing `_meta` field; `-32022` for an unsupported version, with `data.supported` and `data.requested` | Standard JSON-RPC errors |

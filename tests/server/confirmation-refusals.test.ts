@@ -163,7 +163,14 @@ describe('server › confirmation-refusals', () => {
       },
     };
     const request = { capabilities: { elicitation: {} }, inputResponses: undefined };
-    const handler = { definition: tool, title: 'x', annotations: {}, run: () => '' };
+    const handler = {
+      definition: tool,
+      title: 'x',
+      annotations: {},
+      outputSchema: { type: 'object' },
+      failure: () => ({}),
+      run: () => '',
+    };
     assert.throws(
       () => confirmationGate(request, handler, { confirm: true }, SKILL_CATALOG),
       /No confirmation question for 'new_writing_tool': nothing was changed/u,

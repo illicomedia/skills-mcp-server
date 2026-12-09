@@ -1,5 +1,6 @@
 /**
- * Shared helpers for tool handlers: the project folder, the `confirm` argument, and the parts of
+ * Shared helpers for tool handlers: the project folder, the `confirm` argument, arguments as given
+ * (for failure answers), and the parts of
  * the questions a modern client shows the user before a write (confirmation.ts).
  */
 
@@ -15,6 +16,15 @@ const MAX_LISTED = 20;
 /** Project path from args, or the server's working directory. */
 export function projectPathOf(args: ToolArguments): string {
   return (args.project_path as string) || process.cwd();
+}
+
+/**
+ * An argument as given, for a failure answer: its text when it is one, '' otherwise. The call may
+ * have failed on that very argument, so it is neither checked nor resolved.
+ */
+export function givenText(args: ToolArguments, name: string): string {
+  const value = args[name];
+  return typeof value === 'string' ? value : '';
 }
 
 /** True only when the caller passed boolean `confirm: true` (never truthy strings/numbers). */

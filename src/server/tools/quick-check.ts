@@ -1,6 +1,7 @@
 import { previewReport, runComplianceAudit } from '../../audit/run-audit.js';
+import type { ToolArguments } from '../executor.types.js';
 import { READS_ANY_FOLDER } from './annotations.js';
-import { confirmOf, projectPathOf, quoted } from './context.js';
+import { confirmOf, givenText, projectPathOf, quoted } from './context.js';
 import { BOOLEAN, INTEGER, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
@@ -70,14 +71,18 @@ function question(project: string): string {
   return `Allow "quick_check" to read the files of ${quoted(project)} for its checks? Nothing is written.`;
 }
 
-/** The answer when the user refuses: the preview report, nothing read, saying so. */
-function refused(project: string, _args: unknown, message: string) {
-  return { ...previewReport(project), message };
+/**
+ * The answer of a call that failed or was refused: the preview report, nothing read, saying why.
+ * Its path is the argument as given: it may be the one refused.
+ */
+function failure(args: ToolArguments, message: string) {
+  const project = givenText(args, 'project_path');
+  return { ...previewReport(project), requiresConfirmation: false, recommendations: [], message };
 }
 
 const quickCheck: ToolHandler = {
   question,
-  refused,
+  failure,
   definition,
   title: 'Preflight QA audit',
   annotations: READS_ANY_FOLDER,

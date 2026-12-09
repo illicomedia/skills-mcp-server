@@ -1,5 +1,6 @@
 import type { LicenseValidationResult } from '../../license/license.types.js';
 import { PRICING_URL } from '../../links.js';
+import type { ToolArguments } from '../executor.types.js';
 import { adviceOf } from './advice.js';
 import { READ_ONLY } from './annotations.js';
 import { BOOLEAN, NULLABLE_STRING, objectOf, oneOf, STRING, TIER } from './output-schema.js';
@@ -70,7 +71,24 @@ function run({ license }: Parameters<ToolHandler['run']>[0]) {
   };
 }
 
+/** The answer of a call that failed: no license verified, the free tier's fallback, and why. */
+function failure(_args: ToolArguments, message: string) {
+  return {
+    status: 'FREE_TIER',
+    tier: 'FREE',
+    customer: '',
+    licenseId: null,
+    seatId: null,
+    validUntil: null,
+    updatesUntil: null,
+    fallbackMode: true,
+    message,
+    portal: PRICING_URL,
+  };
+}
+
 const verifyLicense: ToolHandler = {
+  failure,
   definition,
   title: 'Check the license',
   annotations: READ_ONLY,

@@ -45,15 +45,21 @@ const MODERN_TOOLS: readonly ModernTool[] = Object.freeze(
       ...definition,
       title,
       annotations,
-      ...(outputSchema === undefined ? {} : { outputSchema }),
+      outputSchema,
     }),
   ),
 );
 
+/** The shared tools by name: what a modern request can reach. */
+const SHARED_BY_NAME: ReadonlyMap<string, SharedTool> = new Map(
+  SHARED_TOOLS.map((tool) => [tool.definition.name, tool]),
+);
+
 /** The tool `name` names in an era, or undefined: a modern request reaches no legacy-only tool. */
+function findTool(name: string): ToolHandler | undefined;
+function findTool(name: string, modern: true): SharedTool | undefined;
 function findTool(name: string, modern = false): ToolHandler | undefined {
-  const tool = BY_NAME.get(name);
-  return modern && tool?.legacyOnly === true ? undefined : tool;
+  return (modern ? SHARED_BY_NAME : BY_NAME).get(name);
 }
 
 export { findTool, MCP_TOOLS, MODERN_TOOLS };

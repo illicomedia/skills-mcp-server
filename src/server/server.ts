@@ -28,8 +28,16 @@ import {
   serverCapabilities,
   toolError,
 } from './protocol.js';
-import { type Era, type ResolvedCall, RUN_AS_ASKED, resolveCall, toolResult } from './tool-call.js';
+import {
+  type Era,
+  failedResult,
+  type ResolvedCall,
+  RUN_AS_ASKED,
+  resolveCall,
+  toolResult,
+} from './tool-call.js';
 import { findTool, MCP_TOOLS, MODERN_TOOLS } from './tools/registry.js';
+import type { SharedTool, ToolHandler } from './tools/types.js';
 
 type Params = JsonRpcRequest['params'];
 
@@ -146,23 +154,25 @@ class FredoQaMcpServer {
       },
       gate: () => RUN_AS_ASKED,
       invalidArguments: (id, message) => errorResponse(id, INVALID_PARAMS, message),
-      result: (id, output, failed) => toolResult(id, output, false, failed),
+      result: (id, output) => toolResult(id, output, false),
+      failed: (id, _call, text) => toolError(id, text),
     };
   }
 
   /**
    * The modern era (2026-07-28): stateless, so the configured license only and nothing kept; the
    * user confirms writes when the client can ask; invalid arguments are a tool error the model can
-   * correct; JSON answers are structured too.
+   * correct; answers are structured too, a failed call's included, when the tool has a schema.
    */
-  #modernEra(params: JsonObject): Era {
+  #modernEra(params: JsonObject): Era<SharedTool> {
     const confirmation = confirmationContext(params);
     return {
       find: (name) => findTool(name, true),
       session: { licenseKey: this.configuredLicense },
       gate: (tool, args) => confirmationGate(confirmation, tool, args, this.catalog),
-      invalidArguments: (id, message) => toolError(id, message),
-      result: (id, output, failed) => toolResult(id, output, true, failed),
+      invalidArguments: (id, message, call) => failedResult(id, call, message, message),
+      result: (id, output) => toolResult(id, output, true),
+      failed: failedResult,
     };
   }
 
@@ -171,33 +181,38 @@ class FredoQaMcpServer {
    * arguments' check, the user's confirmation, then the tool. A tool that fails is a result
    * flagged isError.
    */
-  async #callTool(id: JsonRpcId | undefined, params: Params, era: Era): Promise<JsonRpcResponse> {
+  async #callTool<T extends ToolHandler>(
+    id: JsonRpcId | undefined,
+    params: Params,
+    era: Era<T>,
+  ): Promise<JsonRpcResponse> {
     const call = resolveCall(params, era);
     if ('error' in call) {
       return call.invalidArguments
-        ? era.invalidArguments(id, call.error)
+        ? era.invalidArguments(id, call.error, call.invalidArguments)
         : errorResponse(id, INVALID_PARAMS, call.error);
     }
     try {
       return await this.#runTool(id, call, era);
     } catch (error) {
-      const { name } = call.tool.definition;
-      return toolError(id, `Error executing tool '${name}': ${errorMessage(error)}`);
+      const message = errorMessage(error);
+      const text = `Error executing tool '${call.tool.definition.name}': ${message}`;
+      return era.failed(id, call, text, message);
     }
   }
 
   /** The confirmation step, then the tool; what either answers. */
-  async #runTool(
+  async #runTool<T extends ToolHandler>(
     id: JsonRpcId | undefined,
-    { tool, args }: ResolvedCall,
-    era: Era,
+    { tool, args }: ResolvedCall<T>,
+    era: Era<T>,
   ): Promise<JsonRpcResponse> {
     const gate = era.gate(tool, args);
     if ('error' in gate) {
       return errorResponse(id, gate.error.code, gate.error.message);
     }
     if ('refused' in gate) {
-      return era.result(id, gate.refused, true);
+      return era.failed(id, { tool, args }, gate.refused, gate.refused);
     }
     if ('answer' in gate) {
       return { jsonrpc: '2.0', id, result: gate.answer };

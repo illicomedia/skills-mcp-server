@@ -3,7 +3,14 @@ import { installSkill as installSkillIntoProject } from '../../skills/installer.
 import type { SkillCatalog } from '../../skills/skill-catalog.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
-import { confirmOf, projectPathOf, quoted, requireKnownSkills, skillsDir } from './context.js';
+import {
+  confirmOf,
+  givenText,
+  projectPathOf,
+  quoted,
+  requireKnownSkills,
+  skillsDir,
+} from './context.js';
 import { BOOLEAN, objectOf, oneOf, STRING, STRINGS } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
@@ -69,14 +76,14 @@ function question(project: string, args: ToolArguments, catalog: SkillCatalog): 
   return `Allow "install_skill" to install the skill ${quoted(args.skill_id)} into ${quoted(target)}? It writes SKILL.md and LICENSE there, replacing an existing copy.`;
 }
 
-/** The answer when the user refuses the install: a failed install, nothing written. */
-function refused(_project: string, args: ToolArguments, message: string) {
-  return { success: false, skillId: String(args.skill_id), installedFiles: [], message };
+/** The answer of a call that failed or was refused: a failed install, nothing written. */
+function failure(args: ToolArguments, message: string) {
+  return { success: false, skillId: givenText(args, 'skill_id'), installedFiles: [], message };
 }
 
 const installSkill: ToolHandler = {
   question,
-  refused,
+  failure,
   definition,
   title: 'Install a skill',
   annotations: OVERWRITES,

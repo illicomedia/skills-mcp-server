@@ -2,14 +2,17 @@ import type { SkillCatalog } from '../../skills/skill-catalog.js';
 import { syncWorkspaceSkills as syncSkills } from '../../skills/sync.js';
 import type { ToolArguments } from '../executor.types.js';
 import { OVERWRITES } from './annotations.js';
+import { TextWithData } from './answer.js';
 import {
   confirmOf,
+  givenText,
   projectPathOf,
   quoted,
   quotedList,
   requireKnownSkills,
   skillsDir,
 } from './context.js';
+import { BOOLEAN, objectOf, STRING, STRINGS, TIER } from './output-schema.js';
 import type { ToolHandler } from './types.js';
 
 const definition = {
@@ -44,11 +47,56 @@ const definition = {
   },
 };
 
-function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): string {
-  return syncSkills(projectPathOf(args), args.skills as string[] | undefined, license, {
-    confirm: confirmOf(args),
+/** A skill that could not be installed, and why. */
+const FAILED = objectOf({ skillId: STRING, message: STRING });
+
+/**
+ * What a sync did (or, in a preview, would do): the skills detected, installed, left out for the
+ * license, and failed, by id; `message` is the summary a person reads.
+ */
+const outputSchema = objectOf(
+  {
+    projectPath: STRING,
+    detectedSkills: STRINGS,
+    installed: STRINGS,
+    skippedUnauthorized: STRINGS,
+    failed: Object.freeze({ type: 'array', items: FAILED }),
+    previewOnly: BOOLEAN,
+    message: STRING,
+  },
+  { activeTier: TIER },
+);
+
+function run({ args, license, catalog }: Parameters<ToolHandler['run']>[0]): TextWithData {
+  const confirm = confirmOf(args);
+  const result = syncSkills(projectPathOf(args), args.skills as string[] | undefined, license, {
+    confirm,
     catalog,
-  }).summaryMessage;
+  });
+  const ids = (results: readonly { skillId: string }[]): string[] => results.map((r) => r.skillId);
+  return new TextWithData(result.summaryMessage, {
+    projectPath: result.projectPath,
+    activeTier: result.activeTier.toUpperCase(),
+    detectedSkills: result.detectedSkills,
+    installed: ids(result.installed),
+    skippedUnauthorized: ids(result.skippedUnauthorized),
+    failed: result.failed.map(({ skillId, message }) => ({ skillId, message })),
+    previewOnly: !confirm,
+    message: result.summaryMessage,
+  });
+}
+
+/** The answer of a call that failed or was refused: nothing installed, and why. */
+function failure(args: ToolArguments, message: string) {
+  return {
+    projectPath: givenText(args, 'project_path'),
+    detectedSkills: [],
+    installed: [],
+    skippedUnauthorized: [],
+    failed: [],
+    previewOnly: true,
+    message,
+  };
 }
 
 /** What the user is asked before the skills are written (modern clients that can show a form). */
@@ -61,6 +109,8 @@ function question(project: string, args: ToolArguments, catalog: SkillCatalog): 
 
 const syncWorkspaceSkills: ToolHandler = {
   question,
+  outputSchema,
+  failure,
   definition,
   title: 'Install the skills a project needs',
   annotations: OVERWRITES,

@@ -6,14 +6,20 @@ Add notes under `## Unreleased` as you work; `pnpm release` turns that section i
 
 ## Unreleased
 
+### Added
+
+- Full code-mode support: every tool declares an `outputSchema` and answers `structuredContent` in the MCP 2026-07-28 era. `list_skills` (the catalog, with each skill's tier and availability), `get_skill_rules` (the rules and their version, or why they are closed), `sync_workspace_skills` (what was installed, skipped or failed) and `prune_skills` (what was archived or kept) keep their text answer unchanged and add the data beside it.
+- Every way a call can end without its normal answer is structured too, in the tool's own schema and flagged `isError`: invalid arguments, an unknown skill, a license the website refuses, a refused confirmation. A script reads the reason in `message` instead of an empty result. The 2024-11-05 era answers as before.
+
 ### Fixed
 
 - A failed call of a JSON tool (`success: false`, flagged `isError`) carries its answer in `structuredContent` too, in the MCP 2026-07-28 era, as a success does. A code-mode client hands a script the `structuredContent`, so a script calling `install_skill` read an empty result instead of the failure and its message (seen with Claude Code 2.1.340 in Code Mode).
-- When the user refuses a confirmation (decline, cancel, or the box left unticked), `install_skill` and `quick_check` answer in their own schema, flagged `isError`: a failed install with the refusal as `message`, or `quick_check`'s preview report (nothing read) with the refusal as `message`. The refusal was text only, so a code-mode script read an empty result. `sync_workspace_skills` and `prune_skills` answer text, as before.
+- When the user refuses a confirmation (decline, cancel, or the box left unticked), `install_skill` and `quick_check` answer in their own schema, flagged `isError`: a failed install with the refusal as `message`, or `quick_check`'s preview report (nothing read) with the refusal as `message`. The refusal was text only, so a code-mode script read an empty result. `sync_workspace_skills` and `prune_skills` do the same (see Added).
 - A refusal says which answer the user gave in which form: "Decline", closed without answering, or submitted without ticking "Allow", and that the form came from this server apart from the chat. "The user did not allow" alone led a model, told by the same user to run the tool, to blame a setting instead.
 
 ### Changed
 
+- A `prune_skills` answer with `success: false` is flagged `isError`, as `install_skill`'s is.
 - The tools' input and output schemas are a contract within a major version, written down in `docs/reference.md`: a minor or patch release may add an optional parameter, an answer field or a tool, and never removes a field, adds a value to an answer's enum or makes a parameter required. A test compares every build with the recorded 4.x contract.
 
 ## 4.0.0 - 2026-12-08

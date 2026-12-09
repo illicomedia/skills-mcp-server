@@ -31,9 +31,9 @@ export interface McpTool {
   };
 }
 
-/** A tool as a modern client sees it: the same tool, with its title and annotations. */
+/** A tool as a modern client sees it: the same tool, with its title, annotations and output schema. */
 export interface ModernTool extends McpTool {
   title: string;
   annotations: ToolAnnotations;
-  outputSchema?: JsonSchema;
+  outputSchema: JsonSchema;
 }

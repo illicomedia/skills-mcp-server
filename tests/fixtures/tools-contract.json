@@ -10,6 +10,76 @@
           }
         },
         "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "ENTERPRISE"
+            ]
+          },
+          "accessibleCount": {
+            "type": "integer"
+          },
+          "listedCount": {
+            "type": "integer"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "tier": {
+                  "type": "string",
+                  "enum": [
+                    "free",
+                    "pro",
+                    "enterprise"
+                  ]
+                },
+                "category": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "tier",
+                "category",
+                "available"
+              ]
+            }
+          },
+          "category": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier",
+          "accessibleCount",
+          "listedCount",
+          "skills"
+        ]
       }
     },
     "get_skill_rules": {
@@ -27,6 +97,44 @@
           "skill_id"
         ],
         "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "skillId": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "updateNotice": {
+            "type": "string"
+          },
+          "currentTier": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "ENTERPRISE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "skillId",
+          "available"
+        ]
       }
     },
     "install_skill": {
@@ -133,6 +241,73 @@
           }
         },
         "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string"
+          },
+          "detectedSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skippedUnauthorized": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "skillId": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "skillId",
+                "message"
+              ]
+            }
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "activeTier": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "PRO",
+              "ENTERPRISE"
+            ]
+          }
+        },
+        "required": [
+          "projectPath",
+          "detectedSkills",
+          "installed",
+          "skippedUnauthorized",
+          "failed",
+          "previewOnly",
+          "message"
+        ]
       }
     },
     "prune_skills": {
@@ -153,6 +328,58 @@
           }
         },
         "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "previewOnly": {
+            "type": "boolean"
+          },
+          "requiresConfirmation": {
+            "type": "boolean"
+          },
+          "detectedSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archivedSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retainedSkills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "archiveDirectory": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectPath",
+          "success",
+          "previewOnly",
+          "requiresConfirmation",
+          "detectedSkills",
+          "archivedSkills",
+          "retainedSkills",
+          "archiveDirectory",
+          "message"
+        ]
       }
     },
     "verify_license": {
@@ -457,6 +684,9 @@
             "type": "string"
           },
           "updateAdvice": {
+            "type": "string"
+          },
+          "message": {
             "type": "string"
           }
         },

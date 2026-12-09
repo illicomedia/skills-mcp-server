@@ -5,7 +5,7 @@ import path from 'node:path';
 import test, { describe } from 'node:test';
 import { suiteProjects } from '../helpers/audit-fixture.ts';
 import { signedLicense } from '../helpers/license-fixture.ts';
-import { runTool, testSession } from '../helpers/mcp-fixture.ts';
+import { runTool, testSession, textOf } from '../helpers/mcp-fixture.ts';
 import { writeSkillSources } from '../helpers/skill-fixture.ts';
 
 describe('server › executor', () => {
@@ -13,16 +13,14 @@ describe('server › executor', () => {
 
   test('Executor: category filter and restricted skill prompt', async () => {
     // Category filter
-    const resCat = (await runTool('list_skills', { category: 'core' }, testSession())) as string;
+    const resCat = textOf(await runTool('list_skills', { category: 'core' }, testSession()));
     assert.match(resCat, /qa-core/u);
     assert.ok(!resCat.includes('qa-python'));
 
     // Access restricted prompt when asking for pro rules under free tier
-    const restrictedRes = (await runTool(
-      'get_skill_rules',
-      { skill_id: 'qa-security' },
-      testSession(),
-    )) as string;
+    const restrictedRes = textOf(
+      await runTool('get_skill_rules', { skill_id: 'qa-security' }, testSession()),
+    );
     assert.match(restrictedRes, /# Access Restricted: qa-security/u);
     assert.match(restrictedRes, /https:\/\/www\.illicomedia\.com\/qa-skills\/pricing/u);
   });
@@ -76,7 +74,7 @@ describe('server › executor', () => {
 
   test('tools: project tools use the given folder, or the working directory', async () => {
     const run = async (args: Record<string, unknown>) =>
-      (await runTool('prune_skills', args, testSession())) as string;
+      textOf(await runTool('prune_skills', args, testSession()));
     assert.match(await run({ project_path: project() }), /Nothing to do/u);
     assert.ok((await run({})).length > 0);
   });

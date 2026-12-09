@@ -55,29 +55,39 @@ async function call(
   return res.result as CallResult;
 }
 
-/** Asserts that a modern answer of `name` follows its schema, open and closed, and its text. */
-function assertConforms(name: string, result: CallResult, label: string): void {
+/** The tools whose text stays prose: their data goes in structuredContent only. */
+const PROSE_TOOLS = new Set([
+  'list_skills',
+  'get_skill_rules',
+  'sync_workspace_skills',
+  'prune_skills',
+]);
+
+/**
+ * Asserts that a modern answer of `name` follows its schema, open and closed, and its text: the
+ * same JSON for a JSON tool, prose for a prose tool. `failed`: a call that ended without a normal
+ * answer (its text is why); otherwise a failed call is one whose data says `success: false`. Either
+ * way it is flagged isError and structured like a success: a code-mode script reads that.
+ */
+function assertConforms(name: string, result: CallResult, label: string, failed?: true): void {
   const schemas = SCHEMAS.get(name);
   assert.ok(schemas, `${name} has an output schema`);
-  const text = JSON.parse(result.content[0]?.text ?? '');
-  // A refusal (success: false) is a failed call, flagged isError, and structured like a success:
-  // a code-mode script reads structuredContent.
-  const refused = text.success === false;
-  assert.equal(result.isError, refused ? true : undefined, label);
-  const structured = result.structuredContent;
+  const structured = result.structuredContent as Record<string, unknown>;
   assert.ok(schemas.open(structured), `${label}: ${ajv.errorsText(schemas.open.errors)}`);
   assert.ok(schemas.closed(structured), `${label}: ${ajv.errorsText(schemas.closed.errors)}`);
-  assert.deepEqual(structured, text, `${label}: same as text`);
+  const isError = failed ?? structured.success === false;
+  assert.equal(result.isError, isError ? true : undefined, label);
+  const text = result.content[0]?.text ?? '';
+  if (failed || PROSE_TOOLS.has(name)) {
+    assert.ok(text.length > 0, `${label}: text`);
+  } else {
+    assert.deepEqual(JSON.parse(text), structured, `${label}: same as text`);
+  }
 }
 
 describe('server › tools › output-schema', () => {
-  test('the tools that answer JSON, and only they, advertise an output schema', () => {
-    assert.deepEqual([...SCHEMAS.keys()].sort(), [
-      'get_version',
-      'install_skill',
-      'quick_check',
-      'verify_license',
-    ]);
+  test('every modern tool advertises an output schema', () => {
+    assert.deepEqual([...SCHEMAS.keys()].sort(), MODERN_TOOLS.map((tool) => tool.name).sort());
     for (const { name, outputSchema } of MODERN_TOOLS) {
       assert.ok(outputSchema === undefined || Object.isFrozen(outputSchema), name);
     }
@@ -175,10 +185,81 @@ describe('server › tools › output-schema', () => {
     });
   });
 
-  test('no structured content in the legacy era or for a text tool', async () => {
+  test('no structured content in the legacy era', async () => {
     const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
     assert.deepEqual(Object.keys(await call(server, 'get_version', {}, true)), ['content']);
-    assert.equal((await call(server, 'list_skills', {})).structuredContent, undefined, 'text tool');
+    assert.deepEqual(Object.keys(await call(server, 'list_skills', {}, true)), ['content']);
+  });
+
+  test('list_skills: the whole catalog and a category both follow the schema', async () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    const all = await call(server, 'list_skills', {});
+    assertConforms('list_skills', all, 'all');
+    const listed = all.structuredContent as { skills: { id: string; available: boolean }[] };
+    assert.equal(listed.skills.find((s) => s.id === 'qa-core')?.available, true);
+    assert.match(
+      all.content[0]?.text ?? '',
+      /^# Fredo QA Skills catalog/u,
+      'the text is unchanged',
+    );
+    assertConforms('list_skills', await call(server, 'list_skills', { category: 'core' }), 'core');
+  });
+
+  test('get_skill_rules: rules, a closed skill and an unknown one all follow the schema', async () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    await withTempDir('fqa-output-', async (project) => {
+      writeSkillSources(project, ['qa-core']);
+      const rules = await call(server, 'get_skill_rules', {
+        skill_id: 'qa-core',
+        project_path: project,
+      });
+      assertConforms('get_skill_rules', rules, 'rules');
+      const data = rules.structuredContent as { available: boolean; rules: string };
+      assert.equal(data.available, true);
+      assert.equal(rules.content[0]?.text, data.rules, 'the text is the rules, as before');
+    });
+    const restricted = await call(server, 'get_skill_rules', { skill_id: 'qa-security' });
+    assertConforms('get_skill_rules', restricted, 'restricted');
+    const unknown = await call(server, 'get_skill_rules', { skill_id: 'qa-nope' });
+    assertConforms('get_skill_rules', unknown, 'unknown', true);
+    assert.match(
+      String((unknown.structuredContent as { message: string }).message),
+      /Unknown skill/u,
+    );
+  });
+
+  test('sync_workspace_skills and prune_skills: previews and runs follow the schema', async () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    await withTempDir('fqa-output-', async (project) => {
+      writeSkillSources(project, ['qa-core']);
+      const base = { project_path: project, skills: ['qa-core'] };
+      assertConforms(
+        'sync_workspace_skills',
+        await call(server, 'sync_workspace_skills', base),
+        'sync preview',
+      );
+      const synced = await call(server, 'sync_workspace_skills', { ...base, confirm: true });
+      assertConforms('sync_workspace_skills', synced, 'sync');
+      assert.deepEqual((synced.structuredContent as { installed: string[] }).installed, [
+        'qa-core',
+      ]);
+      const prune = { project_path: project, keep_skills: [] };
+      assertConforms('prune_skills', await call(server, 'prune_skills', prune), 'prune preview');
+      assertConforms(
+        'prune_skills',
+        await call(server, 'prune_skills', { ...prune, confirm: true }),
+        'prune',
+      );
+    });
+  });
+
+  test('every tool answers invalid arguments in its own schema, flagged isError', async () => {
+    const server = new FredoQaMcpServer(undefined, TEST_LICENSE_OPTIONS, FIXTURE_CATALOG);
+    for (const { name } of MODERN_TOOLS) {
+      const result = await call(server, name, { no_such_argument: 1 });
+      assertConforms(name, result, `${name} invalid arguments`, true);
+      assert.match(result.content[0]?.text ?? '', /Invalid params/u, name);
+    }
   });
 
   test('a refused call keeps its structured content, in the modern era only', async () => {

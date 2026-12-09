@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { describe, test } from 'node:test';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { findTool, MODERN_TOOLS } from '../../dist/server/tools/registry.js';
+import { MODERN_TOOLS } from '../../dist/server/tools/registry.js';
 import { SKILL_CATALOG } from '../../dist/skills/skill-catalog.js';
 import {
   ACCEPT,
@@ -143,7 +143,7 @@ describe('server › confirmation', () => {
         assert.equal(result.isError, true, label);
         // Structured like any answer of the tool: a code-mode script reads structuredContent.
         assert.deepEqual(result.structuredContent, refusedInstall(message('install_skill')), label);
-        assert.deepEqual(JSON.parse(result.content?.[0].text ?? ''), result.structuredContent);
+        assert.equal(result.content?.[0].text, message('install_skill'), label);
         assert.ok(conforms('install_skill', result.structuredContent), label);
         assert.equal(installed(project), false, label);
       });
@@ -169,15 +169,7 @@ describe('server › confirmation', () => {
     });
   });
 
-  test('every confirming tool with an output schema has a structured refusal', () => {
-    for (const name of CONFIRMABLE) {
-      const tool = findTool(name);
-      assert.ok(tool, name);
-      assert.equal(tool.refused !== undefined, tool.outputSchema !== undefined, name);
-    }
-  });
-
-  test('a refused text tool answers the refusal as text', async () => {
+  test('a refused prune_skills is a failed prune in its own schema, the refusal as its text', async () => {
     await withProject(async (project) => {
       const result = (
         await call({
@@ -188,7 +180,9 @@ describe('server › confirmation', () => {
         })
       ).result as Result;
       assert.equal(result.isError, true);
-      assert.equal('structuredContent' in result, false);
+      const prune = result.structuredContent as { success: boolean; message: string };
+      assert.equal(prune.success, false);
+      assert.equal(prune.message, REFUSAL.decline('prune_skills'));
       assert.equal(result.content?.[0].text, REFUSAL.decline('prune_skills'));
     });
   });
